@@ -265,7 +265,7 @@ static class BattleChecks
         Save("30-goblins-ahead", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "skeleton", "rat", "rat"); g.Turn(0);
         Save("31-skeleton-and-rats", g, normal, null);
-        g.Level.Packs[0] = Group(6, 8, "spider", "spider"); g.Turn(0);
+        g.Level.Packs[0] = Group(6, 8, "spider", "spider", "spider"); g.Turn(0);
         Save("35-spiders", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "ooze"); g.Turn(0);
         Save("35-ooze", g, normal, null);
