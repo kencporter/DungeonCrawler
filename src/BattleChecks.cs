@@ -129,7 +129,7 @@ static class BattleChecks
         for (int i = 0; i < 10 && !spider.Acted; i++) b.MonsterStep();
         expect(Battle.Distance(spider.X, spider.Y, wizard.X, wizard.Y) == 1, "a spider runs past the fighter to reach the wizard");
 
-        var ooze = new Unit { Foe = new Monster { Kind = "ooze", Hp = 36 }, X = 7, Y = 7 };
+        var ooze = new Unit { Foe = new Monster { Kind = "ooze", Hp = 40 }, X = 7, Y = 7 };
         int mace = b.AttackOdds(fighter, ooze).Damage;
         (fighter.Hero!.Skills["Blades"], fighter.Hero.Weapon) = (1, "Short Sword");
         expect(b.AttackOdds(fighter, ooze).Damage * 2 <= mace + 1, "a sword does half as much to an ooze as a mace");
@@ -221,8 +221,8 @@ static class BattleChecks
             ("5 rats", 1, 2, 1, Dir.West, 1, 1, ["rat", "rat", "rat", "rat", "rat"]),
             ("3 skeletons", 1, 5, 6, Dir.North, 5, 5, ["skeleton", "skeleton", "skeleton"]),
             ("3 goblins + 2 archers", 1, 1, 9, Dir.East, 2, 9, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"]),
-            ("2 spiders", 1, 9, 5, Dir.West, 8, 5, ["spider", "spider"]),
-            ("1 ooze", 1, 2, 6, Dir.West, 1, 6, ["ooze"]),
+            ("3 spiders", 1, 9, 5, Dir.West, 8, 5, ["spider", "spider", "spider"]),
+            ("2 oozes", 1, 2, 6, Dir.West, 1, 6, ["ooze", "ooze"]),
             ("1 ogre", 1, 6, 9, Dir.West, 5, 9, ["ogre"])
         ];
         foreach (var (who, make) in new (string, Func<List<Character>>)[] { ("ready-made", Party.ReadyMade), ("classic", Classic) })
@@ -262,8 +262,10 @@ static class BattleChecks
         Save("30-goblins-ahead", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "skeleton", "rat", "rat"); g.Turn(0);
         Save("31-skeleton-and-rats", g, normal, null);
-        g.Level.Packs[0] = Group(6, 8, "spider", "ooze", "spider"); g.Turn(0);
-        Save("35-spiders-and-ooze", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "spider", "spider"); g.Turn(0);
+        Save("35-spiders", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "ooze"); g.Turn(0);
+        Save("35-ooze", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "ogre"); g.Turn(0);
         Save("36-ogre", g, normal, null);
         g.Level.Packs.Clear();
