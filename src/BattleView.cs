@@ -60,6 +60,18 @@ sealed class BattleView
 
     void StopAiming() { aiming = false; spell = null; }
 
+    // Worked out once for each position, not on every frame.
+    (Unit, int, int, int, bool, bool, Spell?) reachKey;
+    HashSet<(int X, int Y)> inReach = [];
+
+    /// <summary>The tiles whoever's turn it is could attack: from where they stand while aiming, or after walking.</summary>
+    HashSet<(int X, int Y)> Threatened(Unit u)
+    {
+        var key = (u, u.X, u.Y, u.StepsLeft, u.CanAct, aiming, spell);
+        if (key != reachKey) (reachKey, inReach) = (key, battle.InReach(u, aiming && spell != null ? spell.Range : aiming ? Math.Max(battle.Weapon(u).Range, battle.Sidearm(u)?.Range ?? 1) : battle.AttackRange(u), !aiming));
+        return inReach;
+    }
+
     void After() { StopAiming(); hint = ""; }
 
     List<(int X, int Y)> Targets() =>
@@ -191,7 +203,11 @@ sealed class BattleView
         {
             using var way = new SolidBrush(Color.FromArgb(70, 110, 190, 255));
             using var target = new SolidBrush(Color.FromArgb(90, 255, 90, 70));
-            if (!aiming && active.CanMove) foreach (var p in battle.Reach(active, active.StepsLeft).Keys) if (p != (active.X, active.Y)) g.FillRectangle(way, RectangleF.Inflate(At(p.X, p.Y), -2, -2));
+            var walk = !aiming && active.CanMove ? battle.Reach(active, active.StepsLeft).Keys.ToHashSet() : [];
+            foreach (var p in walk) if (p != (active.X, active.Y)) g.FillRectangle(way, RectangleF.Inflate(At(p.X, p.Y), -2, -2));
+            // Green: too far to walk, but within reach of an attack this turn.
+            using var reach = new SolidBrush(Color.FromArgb(50, 120, 235, 120));
+            if (spell?.Kind != "blink") foreach (var p in Threatened(active)) if (p != (active.X, active.Y) && !walk.Contains(p)) g.FillRectangle(reach, RectangleF.Inflate(At(p.X, p.Y), -2, -2));
             if (aiming && spell?.Kind == "blink")
             {
                 for (int y = 0; y < Battle.Size; y++) for (int x = 0; x < Battle.Size; x++) if (battle.ValidTarget(active, spell, x, y)) g.FillRectangle(way, RectangleF.Inflate(At(x, y), -2, -2));
@@ -316,13 +332,17 @@ sealed class BattleView
                 Line($"Hit {o.Solid}%  Graze {o.Glance}%", ui.Body, ui.Ink);
                 Line($"Miss {o.Miss}%  Damage {o.Low}-{o.High}", ui.Body, ui.Ink);
                 if (spell == null && sidearm != null) Line($"With the {battle.Weapon(active, u).Name.ToLower()}", ui.Small, ui.Faded);
-                if (!aiming && !battle.CanAttack(active, u)) Line("Out of reach", ui.Small, ui.Faded);
+                if (!aiming && !battle.CanAttack(active, u)) Line(Threatened(active).Contains((u.X, u.Y)) ? "Walk closer to attack" : "Out of reach this turn", ui.Small, ui.Faded);
             }
             else if (u.IsHero && spell?.Kind == "heal") Line($"Heals up to {Battle.HealAmount(active.Hero!, spell)}", ui.Body, ui.Ink);
             if (u.IsHero) Line($"Blocks {battle.Blocks(u)}{(u.Braced ? ", braced" : "")}{(u.Slowed > 0 ? ", slowed" : "")}", ui.Small, ui.Faded);
             else if (u.Slowed > 0) Line("Slowed", ui.Small, ui.Faded);
         }
-        else if (hint == "") Line(aiming ? "Arrows choose, F confirms" : "Click a blue tile to walk", ui.Small, ui.Faded);
+        else if (hint == "")
+        {
+            Line(aiming ? "Arrows choose, F confirms" : "Click a blue tile to walk", ui.Small, ui.Faded);
+            if (!aiming && active.CanAct) Line("Green tiles are in reach of an attack", ui.Small, ui.Faded);
+        }
         if (hint != "") Line(hint, ui.Small, ui.Gold);
     }
 }

@@ -163,6 +163,7 @@ static class BattleChecks
         Patrols(levels, expect);
         Listening(levels, expect);
         FromADistance(levels, expect);
+        WithinReach(levels, expect);
         Balance(levels);
         if (shots != null) Pictures(levels, shots, expect);
     }
@@ -211,6 +212,48 @@ static class BattleChecks
         Told(Turn(), "Now you can make out 2 goblins and a goblin archer to the ", ".");
         Place(5);
         expect(Turn() == "" && pack.Detail == Hearing.Exact, "they remember what they heard, and aren't told twice");
+    }
+
+    /// <summary>The green tiles must promise exactly what a character can really do this turn.</summary>
+    static void WithinReach(string levels, Action<bool, string> expect)
+    {
+        int right = 0, wrong = 0, near = 0;
+        for (int seed = 0; seed < 12; seed++)
+        {
+            var g = NewGame(levels, Classic(), 0, 5, 4, seed);
+            var b = Start(g, Group(3 + seed % 2, 4, "goblin"), Dir.West);
+            var foe = b.Foes.First();
+            foreach (var h in b.Heroes.ToList())
+            {
+                while (b.Active != h) b.EndTurn();
+                int range = b.AttackRange(h);
+                var reach = b.InReach(h, range);
+                near += b.InReach(h, range, false).Count(p => !reach.Contains(p));
+                var stops = b.Reach(h, h.StepsLeft).Keys.Where(p => b[p.X, p.Y] == Tile.Floor).Append((h.X, h.Y)).ToList();
+                var (hx, hy, fx, fy) = (h.X, h.Y, foe.X, foe.Y);
+                for (int i = 0; i < 256; i += 7)
+                {
+                    (foe.X, foe.Y) = (i % 16, i / 16);
+                    if (b[foe.X, foe.Y] != Tile.Floor || b.Units.Any(u => u != foe && u.Standing && (u.X, u.Y) == (foe.X, foe.Y))) continue;
+                    bool can = false;
+                    foreach (var p in stops) { (h.X, h.Y) = p; can |= p != (foe.X, foe.Y) && (b.CanAttack(h, foe) || h.Hero!.Spells.Any(s => s.Kind == "damage" && b.ValidTarget(h, s, foe.X, foe.Y))); }
+                    (h.X, h.Y) = (hx, hy);
+                    if (can == reach.Contains((foe.X, foe.Y))) right++; else wrong++;
+                }
+                (foe.X, foe.Y) = (fx, fy);
+            }
+        }
+        expect(right > 500 && wrong == 0 && near == 0, $"the green tiles match what can really be attacked ({right} right, {wrong} wrong)");
+
+        var game = NewGame(levels, Classic(), 0, 5, 4, 1);
+        var fight = Start(game, Group(3, 4, "goblin"), Dir.West);
+        var thief = fight.Heroes.First(h => h.Name == "Thief");
+        while (fight.Active != thief) fight.EndTurn();
+        int fresh = fight.InReach(thief, 9).Count;
+        thief.Hp = 1;
+        expect(fight.InReach(thief, 9).Count < fresh, "someone badly hurt can't walk and then attack");
+        thief.Acted = true;
+        expect(fight.InReach(thief, 9).Count == 0, "and nobody attacks twice");
     }
 
     /// <summary>Noticing the party, and being attacked from two squares away.</summary>
@@ -482,6 +525,11 @@ static class BattleChecks
         Save("39-in-range-small", distant, new Size(884, 600), null);
         distant.AttackFromHere();
         Save("39-battle-from-a-distance", distant, normal, new BattleView(distant));
+        foreach (var name in new[] { "Fighter", "Thief" })
+        {
+            while (distant.Battle!.Active.Name != name) if (distant.Battle.Active.IsHero) distant.Battle.EndTurn(); else distant.Battle.MonsterStep();
+            Save($"39-reach-{name.ToLower()}", distant, name == "Thief" ? new Size(884, 600) : normal, new BattleView(distant));
+        }
         g.Level.Packs[0] = Group(6, 8, "skeleton", "rat", "rat"); g.Turn(0);
         Save("31-skeleton-and-rats", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "spider", "spider", "spider"); g.Turn(0);
