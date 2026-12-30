@@ -14,7 +14,8 @@ sealed class MainForm : Form
     List<(RectangleF Area, Action Click)> spots = [];
 
     Game? game;                 // null on the title and creation screens
-    CreateScreen? creating, draft;      // the draft survives going back to the title
+    CreateScreen? creating, draft;      // the draft survives going back
+    bool starting;              // choosing between the ready-made party and a new one
     BattleView? battle;
     LevelEditor? editor;        // while this is open, any game being played is only a test
     string notice = "";
@@ -47,7 +48,7 @@ sealed class MainForm : Form
 
     void Play(Game g)
     {
-        (game, creating, overlay, started, queued, notice, battle) = (g, null, Overlay.None, -1, Keys.None, "", null);
+        (game, creating, starting, overlay, started, queued, notice, battle) = (g, null, false, Overlay.None, -1, Keys.None, "", null);
         from = to = CameraFor(g);
     }
 
@@ -76,6 +77,15 @@ sealed class MainForm : Form
     {
         overlay = who < 0 || (overlay == Overlay.Sheet && who == member) ? Overlay.None : Overlay.Sheet;
         if (who >= 0) member = who;
+    }
+
+    void ShowLog() => overlay = overlay == Overlay.Log ? Overlay.None : Overlay.Log;
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        if (game == null || (game.Battle == null && overlay != Overlay.Log)) return;
+        screen.Scroll(Math.Sign(e.Delta) * 3, game);
+        Invalidate();
     }
 
     void Step()
@@ -157,7 +167,9 @@ sealed class MainForm : Form
         base.OnFormClosing(e);
     }
 
-    void NewParty() => creating = draft ??= new CreateScreen(StartNew, () => creating = null);
+    void NewGame() => (starting, notice) = (true, "");
+    void PlayReadyMade() => StartNew(Party.ReadyMade());
+    void CreateParty() => creating = draft ??= new CreateScreen(StartNew, () => creating = null);
 
     void OpenEditor()
     {
@@ -186,12 +198,20 @@ sealed class MainForm : Form
 
     bool TitleKey(Keys key)
     {
+        if (starting)
+        {
+            if (key == Keys.Enter) PlayReadyMade();
+            else if (key == Keys.C) CreateParty();
+            else if (key == Keys.Escape) starting = false;
+            else return false;
+            return true;
+        }
         switch (key)
         {
-            case Keys.N: NewParty(); return true;
+            case Keys.N: NewGame(); return true;
             case Keys.L: OpenEditor(); return true;
             case Keys.C or Keys.Enter when File.Exists(savePath): Continue(); return true;
-            case Keys.Enter: NewParty(); return true;
+            case Keys.Enter: NewGame(); return true;
             default: return false;
         }
     }
@@ -222,6 +242,7 @@ sealed class MainForm : Form
         {
             case Keys.F5: if (Save()) game.Say("Game saved."); return true;
             case Keys.M: overlay = overlay == Overlay.Map ? Overlay.None : Overlay.Map; return true;
+            case Keys.L: ShowLog(); return true;
             case Keys.C: ShowSheet(member); return true;
             case Keys.Escape:
                 if (overlay != Overlay.None) overlay = Overlay.None;
@@ -269,7 +290,8 @@ sealed class MainForm : Form
         using var ui = new Ui(e.Graphics, ClientSize);
         if (creating != null) creating.Draw(ui);
         else if (Editing) editor!.Draw(ui);
-        else if (game == null) DrawTitle(ui, screen, backdrop, Now, File.Exists(savePath), notice, NewParty, Continue, OpenEditor);
+        else if (game == null && starting) StartScreen.Draw(ui, File.Exists(savePath), PlayReadyMade, CreateParty, () => starting = false);
+        else if (game == null) DrawTitle(ui, screen, backdrop, Now, File.Exists(savePath), notice, NewGame, Continue, OpenEditor);
         else
         {
             var cam = to;
@@ -279,7 +301,7 @@ sealed class MainForm : Form
                 cam = new Camera(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t, from.Angle + (to.Angle - from.Angle) * t,
                     strafing ? 0.4 * Math.Abs(1 - 2 * t) : 0.4);    // slip through the middle of doorways
             }
-            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle);
+            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog);
         }
         spots = ui.Spots;
     }
@@ -294,7 +316,7 @@ sealed class MainForm : Form
         ui.Centre("Dungeon Crawler", big, ui.Gold, new RectangleF(0, h * 0.2f, w, h * 0.16f));
         float bw = ui.Body.Size * 18, bh = ui.Body.Height * 2, x = (w - bw) / 2, y = h * 0.48f;
         if (canContinue) { ui.Button("Continue (C)", new RectangleF(x, y, bw, bh), resume); y += bh + ui.Pad; }
-        ui.Button("New party (N)", new RectangleF(x, y, bw, bh), newParty); y += bh + ui.Pad;
+        ui.Button("New game (N)", new RectangleF(x, y, bw, bh), newParty); y += bh + ui.Pad;
         ui.Button("Level editor (L)", new RectangleF(x, y, bw, bh), edit);
         ui.Centre(notice, ui.Body, ui.Ink, new RectangleF(0, y + bh + ui.Pad, w, bh));
     }

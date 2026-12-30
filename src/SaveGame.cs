@@ -54,14 +54,18 @@ sealed class SaveGame
     static void ReplaceHeavyWeapons(Character c)
     {
         if (c.Skills.Remove("Heavy Weapons", out int rank)) c.Skills["Bludgeons"] = rank;
-        c.Pack.AddRange(Rules.Current.Items.Where(i => i.Kind == "weapon" && c.CanUse(i) && !c.Pack.Contains(i.Name)).Select(i => i.Name).ToList());
-        if (Rules.Current.Item(c.Weapon) is { } held && !c.CanUse(held))
-            c.Weapon = c.Pack.Select(Rules.Current.Item).OfType<Item>().Where(i => i.Kind == "weapon" && c.CanUse(i)).MaxBy(i => i.Damage)?.Name;
+        c.Pack.AddRange(Rules.Current.Items.Where(i => i.Kind == "weapon" && c.Trained(i) && !c.Pack.Contains(i.Name)).Select(i => i.Name).ToList());
+        if (Rules.Current.Item(c.Weapon) is { } held && !c.Trained(held)) c.Weapon = c.BestWeapon();
     }
 
-    /// <summary>Sets the current save aside before a new party starts.</summary>
+    const int Backups = 5;
+
+    /// <summary>Sets the current save aside before a new party starts, keeping the last few parties.</summary>
     public static void KeepBackup(string path)
     {
-        if (File.Exists(path)) File.Copy(path, Path.Combine(Path.GetDirectoryName(path)!, "previous-party.json"), true);
+        if (!File.Exists(path)) return;
+        string Old(int n) => Path.Combine(Path.GetDirectoryName(path)!, n == 1 ? "previous-party.json" : $"previous-party-{n}.json");
+        for (int n = Backups; n > 1; n--) if (File.Exists(Old(n - 1))) File.Move(Old(n - 1), Old(n), true);
+        File.Copy(path, Old(1), true);
     }
 }

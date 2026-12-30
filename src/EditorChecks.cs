@@ -75,6 +75,9 @@ static class EditorChecks
             expect(e.Editing[0, 11].Stairs == 0 && e.Editing[11, 0].Stairs == -1, "a level has only one set of stairs each way");
             e.Key(Keys.D8); Click(7.5, 8.5);
             expect(e.Editing.StartPacks is [{ X: 7, Y: 8, Members.Count: 1 }], "monsters can be placed");
+            expect(!e.Editing.StartPacks[0].Patrol, "they stay near home");
+            e.Key(Keys.R); Click(7.5, 8.5); Draw();
+            expect(e.Editing.StartPacks is [{ Patrol: true }] && e.Editing.ToText().Contains("patrol 7,8 rat*1") && e.Editing.Route(e.Editing.StartPacks[0]).Count == 4, "unless told to walk a route");
             Click(11.5, 0.5); expect(e.Editing.StartPacks.Count == 1, "but not on the stairs");
             e.Key(Keys.D7); Drag(6.5, 9.5, 9.5, 9.5); Drag(6.5, 10.5, 9.5, 10.5);
             expect(Enumerable.Range(6, 4).All(x => e.Editing[x, 9].MagicDark && e.Editing[x, 10].MagicDark) && e.Editing.ToText().Contains("dark 6,9 9,10"), "darkness is painted, and written as one box");

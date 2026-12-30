@@ -12,6 +12,8 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Auto-map limits:** some special areas or conditions can disrupt the auto-map.
 - **Lighting varies by place:** some areas have wall torches, others are dark. Players can improve the light with carried torches or spells.
 - **Torches take up a hand:** whoever carries one can't use a shield or a two-handed weapon.
+- **Listening:** the sharpest Perception in the party counts, and they hear things up to Perception minus 2 squares away. At 4 they notice a noise, at 5 its direction, at 6 the kind of monster, at 7 roughly how many, and at 8 exactly who is there. A sound in the nearer half of their hearing counts as one Perception higher. The map marks it with a "?", or the number of monsters once they know it.
+- **Patrols:** some groups walk a fixed route through the level, opening and closing doors, so you can learn it and avoid or ambush them. Others stay near home, and go back there after a chase. Routes keep away from where the party comes in.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
@@ -33,7 +35,16 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Health and armor are separate:** Endurance gives more HP. Skill points unlock better armor, which reduces the damage taken (plate reduces physical damage, for example) by a fixed amount per hit.
 - **Weapon skills go by type:** Blades (daggers, swords, axes), Bludgeons (clubs, maces, mauls) and Ranged. Two-handed weapons come at higher ranks.
 - **Three damage types:** slashing, piercing and bludgeoning. Monsters can be weak or resistant to each, and bludgeoning ignores some armor.
-- **Known spells are limited:** Intellect decides how many spells a character can know.
+- **Every weapon has its own damage range:** daggers are steady, axes and mauls are wild. At the same rank, swords do more damage than bludgeons, which are better against heavy armor and bone.
+- **Capstone weapons at rank 5:** Blades unlocks the longsword (leaves a hand for a shield) and the two-handed sword; Bludgeons unlocks the great hammer.
+- **Strength hits, Agility avoids being hit:** all melee weapons use Strength, except daggers, which use Agility when it is higher. Agility also gives extra steps and earlier turns.
+- **Heavy armor limits dodging:** at most 6 Agility counts in chain and 4 in plate, so soaking up damage and staying nimble are two different ways to survive.
+- **Gear needs strength as well as training:** weapons and armor ask for Strength, bows for Agility.
+- **Anyone can equip anything, but badly:** each attribute point or skill rank they are short costs 10% to hit with a weapon or shield, or a step per turn in armor. Armor and shields they can't handle also give spells a 15% chance per point to fail in a fight, up to 95%. A mage strong enough and trained for plate casts normally in it.
+- **Slings for everyone:** a weak ranged weapon that needs no training, with unlimited stones. It is used automatically when nobody is within reach of the weapon in hand.
+- **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage.
+- **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch and fire a weak free bolt; each school's staff also strengthens its own spells.
+- **Known spells are limited:** every attribute point spent on Intellect or Spirit, whichever is higher, lets a character know one more spell. Points that cost double (beyond 6) therefore give two. At average (4) they know none, and training in magic does not help.
 - **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost gold.
 - **Saving only in town:** reloading can't undo a bad moment in the dungeon. (Saving anywhere stays in for now, to help with testing.)
 - **Death comes in stages:**
@@ -48,11 +59,14 @@ All code, names, art, maps, monsters and spells in this project are original.
 - Risk versus reward: push deeper, or head back to town?
 - Limited magic, so every spell is a real decision
 - Getting lost is part of the game
-- Awareness in stages: nothing, a faint sound, direction and distance, full identification
+- Next for Perception (agreed): sharp eyes catch movement just beyond the torchlight; secret doors are sensed in passing
 - Monsters have to notice you too; whoever notices first gets the advantage
 - Light and noise affect who notices whom
 - Traps, monsters and other effects can put torches out
-- Better light later on: spells, and a mid-to-late game staff that glows
+- Better light later on: spells, besides the glowing magic staffs
+- Throwing knives (one hand, short range, Ranged 1) and longbows (Agility 7)
+- Better-made weapons for ranks 3 and 4, sold in town or found
+- Monsters weak to slashing (slimes?) and to piercing (giant spiders?)
 - The battlefield matches where the fight starts (corridor, room, doorway)
 - Battlefields around 14x14 (a 3x3 area of the map), fewer but more meaningful fights, and fleeing by reaching the edge
 
@@ -62,7 +76,11 @@ Double-click `play.cmd` (needs the .NET 10 SDK).
 
 **Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
-All the numbers for characters, gear, spells, combat and monsters are in `src/data/rules.json`. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new party keeps the previous one there as `previous-party.json`.
+**Fights:** monsters of the same kind are numbered, the battle log on the right scrolls with the mouse wheel, and P changes the pace (Slow, Normal or Fast). While exploring, L shows all messages.
+
+All the numbers for characters, gear, spells, combat and monsters are in `src/data/rules.json`. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new game keeps the last five parties there, the latest as `previous-party.json`.
+
+**New game:** play right away with the ready-made party (a fighter, healer, wizard and thief, good for testing and for newcomers), or create your own four.
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 

@@ -3,16 +3,18 @@ namespace DungeonCrawler;
 /// <summary>Tests for combat, and automatic fights that show how hard the monsters are.</summary>
 static class BattleChecks
 {
-    /// <summary>A party in the style of a fighter, healer, wizard and thief.</summary>
-    static List<Character> Classic()
+    static List<Character> Classic() => Party.ReadyMade();
+
+    /// <summary>A different party, with a mace and only one kind of healing magic, to see how others get on.</summary>
+    static List<Character> Others()
     {
         static Character Make(string name, Dictionary<string, int> a, Dictionary<string, int> s) { var c = new Character { Name = name, Attributes = a, Skills = s }; c.Outfit(); return c; }
         return
         [
-            Make("Fighter", new() { ["Strength"] = 8, ["Endurance"] = 6 }, new() { ["Bludgeons"] = 1, ["Shields"] = 1, ["Armor"] = 1 }),
-            Make("Healer", new() { ["Spirit"] = 7, ["Intellect"] = 5, ["Perception"] = 6, ["Strength"] = 5 }, new() { ["Hexes"] = 1, ["Warding"] = 1, ["Restoration"] = 1 }),
-            Make("Wizard", new() { ["Intellect"] = 8, ["Endurance"] = 6 }, new() { ["Elemental"] = 2 }),
-            Make("Thief", new() { ["Perception"] = 7, ["Endurance"] = 6, ["Agility"] = 6 }, new() { ["Ranged"] = 1, ["Thievery"] = 1, ["Stealth"] = 1 })
+            Make("Brann", new() { ["Strength"] = 7, ["Endurance"] = 7, ["Spirit"] = 5, ["Intellect"] = 3 }, new() { ["Bludgeons"] = 1, ["Shields"] = 1, ["Armor"] = 1 }),
+            Make("Wren", new() { ["Perception"] = 7, ["Agility"] = 7 }, new() { ["Ranged"] = 1, ["Stealth"] = 1, ["Thievery"] = 1 }),
+            Make("Odile", new() { ["Spirit"] = 7, ["Intellect"] = 6, ["Endurance"] = 5, ["Perception"] = 5 }, new() { ["Restoration"] = 2 }),
+            Make("Cassian", new() { ["Intellect"] = 7, ["Perception"] = 6, ["Spirit"] = 5, ["Agility"] = 5 }, new() { ["Elemental"] = 2 })
         ];
     }
 
@@ -46,13 +48,52 @@ static class BattleChecks
         expect(Enumerable.Range(0, 16).Any(i => b[i, 0] == Tile.Exit || b[0, i] == Tile.Exit || b[i, 15] == Tile.Exit), "there are ways to escape");
 
         Unit Find(string name) => b.Units.First(u => u.Name.EndsWith(name));
-        var (fighter, thief, wizard, goblin) = (Find("Fighter"), Find("Thief"), Find("Wizard"), Find("the goblin"));
+        var (fighter, thief, wizard, goblin) = (Find("Fighter"), Find("Thief"), Find("Wizard"), Find("goblin 1"));
+        // A strong fighter with a mace, whatever the ready-made one carries.
+        fighter.Hero!.Attributes = new() { ["Strength"] = 8, ["Endurance"] = 6 };
+        fighter.Hero.Skills = new() { ["Bludgeons"] = 1, ["Shields"] = 1, ["Armor"] = 1 };
+        fighter.Hero.Outfit();
         void Put(Unit u, int x, int y) => (u.X, u.Y) = (x, y);
         foreach (var u in b.Units.ToList()) u.Gone = u != fighter && u != thief && u != wizard && u != goblin;
         g.Bearer = wizard.Index;       // somebody has to hold the light
         Put(goblin, 8, 7); Put(fighter, 7, 7); Put(thief, 6, 6); Put(wizard, 7, 8);
         expect(b.AttackOdds(fighter, goblin) is { Solid: 65, Glance: 20, Miss: 15 }, "fighter against goblin: 65 / 20 / 15");
         expect(b.AttackOdds(wizard, goblin) is { Solid: 40, Glance: 20, Miss: 40 }, "wizard with a cudgel: 40 / 20 / 40");
+        Put(wizard, 6, 8);
+        expect(b.Weapon(wizard, goblin).Name == "Sling" && b.CanAttack(wizard, goblin) && b.AttackOdds(wizard, goblin) is { Solid: 40, Low: 2, High: 4 }, "from a distance the wizard uses a sling, aimed with Perception");
+        Put(wizard, 7, 8);
+        expect(b.Weapon(wizard, goblin).Name == "Cudgel" && b.Weapon(thief, goblin).Name == "Shortbow", "and the cudgel up close; archers just use their bow");
+        expect(b.AttackOdds(fighter, goblin) is { Low: 5, High: 9 }, "a mace does 3-7, plus 2 for Strength 8");
+        fighter.Hero!.Skills["Blades"] = 1; fighter.Hero.Weapon = "Short Sword";
+        expect(b.AttackOdds(fighter, goblin) is { Solid: 65, Low: 5, High: 9 }, "swords hit with Strength too: 65%, and 4-8 plus 2, less 1 for armor");
+        Put(thief, 8, 6); thief.Hero!.Weapon = "Dagger"; thief.Hero.Skills["Blades"] = 1;
+        expect(b.AttackOdds(thief, goblin) is { Solid: 55, Low: 3, High: 5 }, "a dagger uses the thief's Agility, which is higher than their Strength");
+        int open = b.AttackOdds(goblin, thief).Solid;
+        thief.Hero.Attributes["Agility"] = 8; thief.Hero.Armor = "Leather Armor";
+        expect(b.AttackOdds(goblin, thief).Solid == open - 10, "Agility makes you harder to hit");
+        thief.Hero.Armor = "Chain Shirt"; expect(b.AttackOdds(goblin, thief).Solid == open, "but chain only lets 6 of it count");
+        thief.Hero.Armor = "Plate Armor"; expect(b.AttackOdds(goblin, thief).Solid == open + 10, "and plate 4");
+        thief.Hero.Attributes["Agility"] = 6; thief.Hero.Skills["Blades"] = 0; thief.Hero.Outfit();
+        Put(thief, 6, 6);
+        fighter.Hero.Skills["Blades"] = 0; fighter.Hero.Weapon = "Mace";
+        var before = (fighter.Hero!.Weapon, wizard.Hero!.Armor);
+        fighter.Hero.Weapon = "Two-Handed Sword";
+        expect(b.AttackOdds(fighter, goblin).Solid == 5 && fighter.Hero.Lacks(Rules.Current.Item("Two-Handed Sword")!).Count == 2, "an untrained fighter can swing a two-handed sword, but hardly ever hits");
+        wizard.Hero.Armor = "Plate Armor";
+        expect(b.SpellFailure(wizard) == 95 && wizard.MaxSteps == 1, "a weak, untrained wizard in plate can barely walk or cast");
+        int fizzled = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            while (b.Active != wizard) b.EndTurn();
+            (goblin.Hp, wizard.Hero.Magic, wizard.Acted) = (18, 7, false);
+            if (b.Cast(wizard.Hero.Spells.First(), goblin.X, goblin.Y) && goblin.Hp == 18 && g.Log[^1].Text.Contains("fizzles")) fizzled++;
+        }
+        expect(fizzled is >= 33 and < 41, "almost every spell fizzles");
+        wizard.Hero.Attributes["Strength"] = 8; wizard.Hero.Skills["Armor"] = 3;
+        expect(b.SpellFailure(wizard) == 0 && wizard.MaxSteps == 3, "a strong, trained one casts freely, and only feels the weight");
+        wizard.Hero.Attributes["Strength"] = 4; wizard.Hero.Skills["Armor"] = 0;
+        (fighter.Hero.Weapon, wizard.Hero.Armor) = before;
+        (goblin.Hp, wizard.Hero.Magic) = (18, 7);
         expect(b.AttackOdds(thief, goblin) is { Solid: 60, Glance: 20, Miss: 20 }, "thief with a bow: 60 / 20 / 20");
         int near = b.AttackOdds(thief, goblin).Solid;
         Put(thief, 7, 6);
@@ -106,8 +147,93 @@ static class BattleChecks
         g.Move(0); expect(g.Battle == null && pack.Hunting == false, "resting monsters don't notice you");
         g.Wait(); expect(g.Battle != null && (g.X, g.Y) == (4, 4), "hungry ones come for you, without entering your square");
 
+        Patrols(levels, expect);
+        Listening(levels, expect);
         Balance(levels);
-        if (shots != null) Pictures(levels, shots);
+        if (shots != null) Pictures(levels, shots, expect);
+    }
+
+    /// <summary>What the party is told about a group behind their backs, at different levels of Perception.</summary>
+    static void Listening(string levels, Action<bool, string> expect)
+    {
+        Game g = null!;
+        Pack pack = null!;
+        void Place(int squares)
+        {
+            var walk = g.Level.Distances(g.X, g.Y, true);
+            var spots = from y in Enumerable.Range(0, g.Level.Height) from x in Enumerable.Range(0, g.Level.Width)
+                        where walk[x, y] == squares && (x - g.X) * Dirs.Dx[(int)g.Facing] + (y - g.Y) * Dirs.Dy[(int)g.Facing] <= 0
+                        select (x, y);
+            (pack.X, pack.Y) = spots.First();
+            pack.Hunting = false; pack.Resting = 100;
+        }
+        string Hear(int perception, int squares, params string[] kinds)
+        {
+            g = NewGame(levels, Classic(), 0, 7, 8, 0);
+            g.TorchLit = false;
+            foreach (var c in g.Party) c.Attributes["Perception"] = perception;
+            pack = Group(0, 0, kinds); pack.Heard = false;
+            g.Level.Packs.Add(pack);
+            Place(squares);
+            return Turn();
+        }
+        string Turn()
+        {
+            int before = g.Said;
+            g.Wait();
+            return string.Join(" ", g.Log.TakeLast(g.Said - before).Select(l => l.Text).Where(t => !t.StartsWith("You wait")));
+        }
+        string[] band = ["goblin", "goblin", "goblin archer"];
+        void Told(string heard, string start, string end) => expect(heard.StartsWith(start) && heard.EndsWith(end), $"\"{heard}\"");
+
+        Told(Hear(4, 2, band), "You hear muttering somewhere near.", "somewhere near.");
+        Told(Hear(5, 3, band), "You hear muttering to the west.", "to the west.");
+        Told(Hear(6, 4, band), "You hear muttering to the ", ". It sounds like goblins.");
+        Told(Hear(7, 5, band), "You hear muttering to the ", ". It sounds like a few goblins.");
+        Told(Hear(8, 6, band), "You hear muttering to the ", ". It sounds like 2 goblins and a goblin archer.");
+        Told(Hear(7, 5, "skeleton"), "You hear the click of bones to the ", ". It sounds like a single skeleton.");
+        expect(Hear(7, 6, band) == "", "nothing is heard beyond Perception minus 2 squares");
+        Hear(7, 5, band); Place(2);
+        Told(Turn(), "Now you can make out 2 goblins and a goblin archer to the ", ".");
+        Place(5);
+        expect(Turn() == "" && pack.Detail == Hearing.Exact, "they remember what they heard, and aren't told twice");
+    }
+
+    static void Patrols(string levels, Action<bool, string> expect)
+    {
+        // The party waits in the sealed room on level 1 while goblins walk around outside.
+        var g = NewGame(levels, Classic(), 0, 3, 0, 11);
+        g.TorchLit = false;
+        var pack = Group(7, 8, "goblin", "goblin archer"); (pack.Patrol, pack.Hunting, pack.Heard) = (true, false, false);
+        g.Level.Packs.Add(pack);
+        var route = g.Level.Route(pack);
+        expect(route.Count == 4 && route.SequenceEqual(g.Level.Route(pack)) && route.All(s => g.Level[s.X, s.Y].Stairs == 0 && Math.Abs(s.X - g.Level.StartX) + Math.Abs(s.Y - g.Level.StartY) > 3), "a patrol has a fixed route of four stops, away from the entrance");
+        var been = new HashSet<(int, int)>();
+        int open = 0, turns = 0;
+        for (; turns < 400 && g.Battle == null; turns++)
+        {
+            g.Wait();
+            been.Add((pack.X, pack.Y));
+            open = Math.Max(open, Enumerable.Range(0, g.Level.Width * g.Level.Height).Sum(i => g.Level[i % g.Level.Width, i / g.Level.Width].Sides.Count(e => e is { Kind: EdgeKind.Door, IsOpen: true })));
+            if (pack.RouteStep >= 8) break;
+        }
+        expect(route.All(been.Contains) && pack.RouteStep >= 8, $"it walks all of it, twice round in {turns} turns, through closed doors");
+        expect(open <= 2, "and closes doors behind it");      // each door has two sides
+
+        // Chased away from home, others walk back.
+        pack.Patrol = false; (pack.HomeX, pack.HomeY) = (7, 8); (pack.X, pack.Y) = (8, 4);
+        int back = 0;
+        while (back++ < 200 && Math.Abs(pack.X - 7) + Math.Abs(pack.Y - 8) > 2) g.Wait();
+        expect(back < 200, "a group that lost the party goes home again");
+
+        // A saved patrol carries on where it was.
+        pack.Patrol = true; pack.RouteStep = 2;
+        var level = Level.Load(Game.LevelFiles(levels)[0]);
+        level.StartPacks.Clear(); level.SetPack(7, 8, ["goblin"], true);
+        var state = System.Text.Json.JsonSerializer.Deserialize<SaveGame.LevelState>(System.Text.Json.JsonSerializer.Serialize(g.Level.Capture()))!;
+        expect(level.Restore(state) && level.Packs is [{ Patrol: true, RouteStep: 2 }], "saved games remember where a patrol is on its route");
+        foreach (var l in new Game(levels, Classic()).Levels)
+            foreach (var p in l.StartPacks.Where(p => p.Patrol)) expect(l.Route(p).Count >= 3, $"the patrol in {l.Name} has somewhere to go");
     }
 
     /// <summary>Plays one hero's turn sensibly, if not brilliantly.</summary>
@@ -130,11 +256,13 @@ static class BattleChecks
             }
         }
         if (b.Fallen() != null && b.Help()) return;
-        var target = foes.Where(f => b.CanAttack(u, f)).MinBy(f => f.Hp);
+        // Trained fighters close in first, and only use a sling when they can't get there.
+        bool brawler = b.Weapon(u) is { Range: 1, Skill: not "" };
+        var target = foes.Where(f => b.CanAttack(u, f) && (!brawler || u.Moved || !u.CanMove || Battle.Distance(u.X, u.Y, f.X, f.Y) <= 1)).MinBy(f => f.Hp);
         if (target != null && u.CanAct) { b.Attack(target); return; }
         if (u.CanAct && u.CanMove && !u.Moved)
         {
-            int range = b.Weapon(u).Range;
+            int range = brawler ? 1 : Math.Max(b.Weapon(u).Range, b.Sidearm(u)?.Range ?? 1);
             var ways = b.Reach(u, 99).Where(r => b[r.Key.X, r.Key.Y] == Tile.Floor).ToList();
             var near = b.Reach(u, u.StepsLeft).Where(r => b[r.Key.X, r.Key.Y] == Tile.Floor).ToList();
             var ready = near.Where(r => foes.Any(f => Battle.Distance(r.Key.X, r.Key.Y, f.X, f.Y) <= range && b.Sees(r.Key.X, r.Key.Y, f.X, f.Y))).OrderBy(r => r.Value.Steps).ToList();
@@ -161,9 +289,11 @@ static class BattleChecks
             ("3 skeletons", 1, 5, 6, Dir.North, 5, 5, ["skeleton", "skeleton", "skeleton"]),
             ("3 goblins + 2 archers", 1, 1, 9, Dir.East, 2, 9, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"])
         ];
-        foreach (var (who, make) in new (string, Func<List<Character>>)[] { ("ready-made", Party.ReadyMade), ("classic", Classic) })
-            foreach (var f in fights)
+        // Every fight has its own game and dice, so they can run side by side with the same results each time.
+        var runs = new (string, Func<List<Character>>)[] { ("others", Others), ("ready-made", Party.ReadyMade) }.SelectMany(p => fights.Select(f => (Who: p.Item1, Make: p.Item2, Fight: f)));
+        foreach (var line in runs.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).Select(run =>
             {
+                var (who, make, f) = run;
                 const int tries = 150;
                 int won = 0, stuck = 0, rounds = 0, downs = 0, dead = 0; double health = 0;
                 for (int seed = 0; seed < tries; seed++)
@@ -177,11 +307,11 @@ static class BattleChecks
                     if (b.Outcome == Outcome.Won) won++;
                     health += g.Party.Sum(c => c.Hp) / (double)g.Party.Sum(c => c.MaxHp);
                 }
-                Console.WriteLine($"     {who,-10} v {f.Name,-22} won {won * 100 / tries,3}%   rounds {rounds / (double)tries,4:0.0}   health left {health * 100 / tries,3:0}%   fallen {downs / (double)tries:0.00}   dead {dead / (double)tries:0.00}{(stuck > 0 ? $"   STUCK {stuck}" : "")}");
-            }
+                return $"     {who,-10} v {f.Name,-22} won {won * 100 / tries,3}%   rounds {rounds / (double)tries,4:0.0}   health left {health * 100 / tries,3:0}%   fallen {downs / (double)tries:0.00}   dead {dead / (double)tries:0.00}{(stuck > 0 ? $"   STUCK {stuck}" : "")}";
+            })) Console.WriteLine(line);
     }
 
-    static void Pictures(string levels, string shots)
+    static void Pictures(string levels, string shots, Action<bool, string> expect)
     {
         void Save(string name, Game g, Size size, BattleView? view, double time = 1)
         {
@@ -206,6 +336,8 @@ static class BattleChecks
         var view = new BattleView(g);
         b.Effects.Clear();
         Save("32-battle-doorway", g, normal, view);
+        // A monster's turn is announced, and every monster of a kind can be told apart.
+        expect(g.Log.Any(l => l is { Tone: Tone.Foe } && l.Text.StartsWith("Goblin 1 ")) && g.Log.Any(l => l is { Tone: Tone.Foe } && l.Text.StartsWith("Goblin 2 ")), "the log tells which goblin did what");
         view.Key(Keys.F);
         Save("33-battle-aiming-small", g, new Size(884, 600), view);
 
@@ -215,5 +347,19 @@ static class BattleChecks
         b.Heroes.First(h => h.Name == "Thief").Hp = 6; b.Heroes.First(h => h.Name == "Fighter").Warded = 2;
         while (!b.Active.IsHero || b.Active.Name == "Wizard") if (b.Active.IsHero) b.EndTurn(); else b.MonsterStep();
         Save("34-battle-hall-fallen", g, normal, new BattleView(g));
+
+        // A long fight fills the log; then a monster strikes, frozen halfway.
+        g = NewGame(levels, Classic(), 0, 3, 4, 8);
+        b = Start(g, Group(2, 4, "rat", "rat", "rat", "skeleton"), Dir.West);
+        view = new BattleView(g);
+        double now = 0;
+        int seen = 0;
+        while (b.Outcome == Outcome.None && now < 200)
+        {
+            view.Tick(now += 0.03);
+            if (b.Active.IsHero) { Play(b); continue; }
+            if (b.Effects.Any(e => e.Melee) && b.Active.Acted && b.Round > 2 && ++seen == 1) { view.Tick(now += 0.12); Save("35-battle-strike", g, normal, view, now); }
+        }
+        expect(seen > 0 && b.Outcome != Outcome.None, "a fight watched on screen plays to its end");
     }
 }

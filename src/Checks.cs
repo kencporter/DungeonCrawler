@@ -44,10 +44,10 @@ static class Checks
 
         Place(0, 5, 4, Dir.East); g.Move(0);
         Expect(g.Here.MagicDark && !g.Here.Seen, "magical darkness is never mapped");
-        g.Move(0); Expect(g.X == 7 && g.Log[^1] == "You step forward.", "steps in magical darkness are announced");
-        g.Move(0); Expect(g.X == 8 && g.Log[^1] == "You step forward. (x2)", "and repeats are counted");
-        g.Turn(-1); Expect(g.Log[^1] == "You turn left.", "so are turns");
-        g.Move(0); g.Move(0); g.Move(0); Expect(g.Y == 3 && g.Log[^2] == "You step forward." && g.Log[^1] == "You bump into a wall ahead. (x2)", "bumps are clearly different from steps");
+        g.Move(0); Expect(g.X == 7 && g.Log[^1].Text == "You step forward.", "steps in magical darkness are announced");
+        g.Move(0); Expect(g.X == 8 && g.Log[^1].Text == "You step forward. (x2)", "and repeats are counted");
+        g.Turn(-1); Expect(g.Log[^1].Text == "You turn left.", "so are turns");
+        g.Move(0); g.Move(0); g.Move(0); Expect(g.Y == 3 && g.Log[^2].Text == "You step forward." && g.Log[^1].Text == "You bump into a wall ahead. (x2)", "bumps are clearly different from steps");
         Shot("7-magic-dark");
 
         Place(0, 9, 1, Dir.North); Shot("8-stairs-down");
@@ -87,6 +87,19 @@ static class Checks
         n.Outfit();
         Expect(n.Hands(false) is ({ Name: "Mace" }, { Name: "Wooden Shield" }), "a mace leaves a hand for a shield");
         Expect(n.TorchStows() == "Wooden Shield" && n.Hands(true) is ({ Name: "Mace" }, null), "a torch replaces a shield, not a one-handed weapon");
+        var mage = new Character { Name = "Mage", Skills = new() { ["Bludgeons"] = 1 } };
+        mage.Outfit();
+        Expect(mage.Weapon == "Staff" && mage.Blocks(false) == 1 && mage.Blocks(true) == 0, "a staff blocks 1, but not while holding a torch");
+        Expect(mage.Sidearm(false)?.Name == "Sling" && mage.Lacks(Rules.Current.Item("Mace")!) is ["Strength 5"], "everyone gets a sling, and a mace takes some strength");
+        mage.Pack.Add("Plate Armor"); mage.ToggleEquip(Rules.Current.Item("Plate Armor")!);
+        Expect(mage.Armor == "Plate Armor", "anyone can put on anything");
+        var dabbler = new Character { Name = "Dabbler", Skills = new() { ["Elemental"] = 1, ["Hexes"] = 1 } };
+        Expect(dabbler.SpellsKnown == 0 && !dabbler.Spells.Any() && dabbler.MaxMagic == 0 && dabbler.SpellsMissed == 2, "average Intellect and Spirit allow no spells, whatever the skills");
+        dabbler.Attributes["Spirit"] = 5; Expect(dabbler.Spells.Count() == 1 && dabbler.MaxMagic > 0, "one point more allows one");
+        dabbler.Attributes["Intellect"] = 6; Expect(dabbler.Spells.Count() == 2 && dabbler.SpellsMissed == 0, "and the higher of the two counts");
+        var known = Enumerable.Range(2, 7).Select(v => new Character { Attributes = new() { ["Intellect"] = v } }.SpellsKnown);
+        Expect(known.SequenceEqual([0, 0, 0, 1, 2, 4, 6]), "points that cost double give two spells");
+        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.SpellsKnown}")) == "0/0 3/4 1/6 0/0", "the ready-made party keeps its spells, and the Fighter and Thief have none");
         n.Skills["Bludgeons"] = 2; n.Outfit();
         Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
@@ -119,6 +132,9 @@ static class Checks
             Expect((h.X, h.Y, h.Facing, h.Turns, h.TorchLeft, h.Bearer) == (g.X, g.Y, g.Facing, g.Turns, g.TorchLeft, g.Bearer), "a save restores place, turn and torch");
             Expect(h.Party[2].Hp == g.Party[2].Hp && h.Party[0].Weapon == g.Party[0].Weapon, "and the party");
             Expect(h.Levels.Zip(g.Levels).All(p => p.First.Capture() is var a && p.Second.Capture() is var b && a.Edges == b.Edges && a.Cells == b.Cells && a.Torches == b.Torches), "and the map, doors and wall torches");
+            for (int i = 1; i <= 7; i++) { File.WriteAllText(file, $"party {i}"); SaveGame.KeepBackup(file); }
+            string Kept(string name) => File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!, name));
+            Expect(Kept("previous-party.json") == "party 7" && Kept("previous-party-5.json") == "party 3" && Directory.GetFiles(Path.GetDirectoryName(file)!).Length == 6, "starting new games keeps the last five parties");
             s.Levels[0].Map = "edited";
             var moved = new Game(levels, s.Party, s);
             Expect((moved.X, moved.Y) == (moved.Level.StartX, moved.Level.StartY), "an edited level sends the party back to the entrance");
@@ -145,10 +161,21 @@ static class Checks
         }
         var normal = new Size(1280, 800);
         Shot("20-title", normal, ui => MainForm.DrawTitle(ui, new Screen(), g, 1, true, "", () => { }, () => { }, () => { }));
+        Shot("29-start", normal, ui => StartScreen.Draw(ui, true, () => { }, () => { }, () => { }));
+        Shot("29-start-small", new Size(884, 600), ui => StartScreen.Draw(ui, true, () => { }, () => { }, () => { }));
+        var magic = new CreateScreen(_ => { }, () => { });
+        foreach (char ch in "Dabbler") magic.Type(ch);
+        for (int i = 0; i < Rules.Current.Attributes.Count + Rules.Current.Skills.FindIndex(s => s.Name == "Elemental"); i++) magic.Key(Keys.Down);
+        magic.Key(Keys.Right);
+        Shot("21-create-no-spells-small", new Size(884, 600), magic.Draw);
         Shot("21-create", normal, blank.Draw);
         Shot("22-create-ready-small", new Size(884, 600), full.Draw);
         Shot("23-party", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { }));
         Shot("24-sheet", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 0, _ => { }));
+        Shot("26-messages", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Log, 0, _ => { }));
+        g.Party[2].Pack.AddRange(["Plate Armor", "Two-Handed Sword"]); g.Party[2].Armor = "Plate Armor"; g.Party[2].Weapon = "Two-Handed Sword";
+        Shot("27-sheet-clumsy", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 2, _ => { }));
+        Shot("28-sheet-clumsy-small", new Size(884, 600), ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 2, _ => { }));
         Shot("25-sheet-small", new Size(884, 600), ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 1, _ => { }));
     }
 

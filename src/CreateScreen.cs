@@ -107,7 +107,8 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         float fy = left.Top + (R.Attributes.Count + 2) * row + pad;
         foreach (var text in new[]
                  {
-                     $"Health: {preview.MaxHp}", $"Spells they can know: {preview.SpellsKnown}", $"Damage blocked: {preview.Blocks(false)}",
+                     $"Health: {preview.MaxHp}", preview.SpellsMissed > 0 ? $"Spells: {(preview.Spells.Any() ? string.Join(", ", preview.Spells.Select(s => s.Name)) + ", but more" : "none, magic")} needs Intellect or Spirit"
+                         : preview.Spells.Any() ? $"Spells: {string.Join(", ", preview.Spells.Select(s => s.Name))} (can know {preview.SpellsKnown})" : $"Spells they can know: {preview.SpellsKnown}", $"Damage blocked: {preview.Blocks(false)}",
                      $"Starts with: {string.Join(", ", preview.Pack)}"
                  })
         {

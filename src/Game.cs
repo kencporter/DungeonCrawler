@@ -1,5 +1,9 @@
 namespace DungeonCrawler;
 
+/// <summary>Whose turn a message comes from, which decides its color.</summary>
+enum Tone { Plain, Party, Foe, Heading }
+readonly record struct LogLine(string Text, Tone Tone);
+
 /// <summary>The rules: where the party is, what each turn does, and what they have seen. No drawing here.</summary>
 sealed class Game
 {
@@ -13,7 +17,8 @@ sealed class Game
     public bool TorchLit = true;
     public Dir Facing;
     public readonly List<Character> Party;
-    public readonly List<string> Log = [];
+    public readonly List<LogLine> Log = [];
+    public int Said;            // how many messages there have ever been
 
     public Level Level => Levels[Depth];
     public Cell Here => Level[X, Y];
@@ -87,13 +92,14 @@ sealed class Game
     int repeats;
 
     /// <summary>Adds a message. Repeats are counted on one line, so each one still shows.</summary>
-    public void Say(string text)
+    public void Say(string text, Tone tone = Tone.Plain)
     {
+        Said++;
         repeats = text == lastSaid ? repeats + 1 : 1;
         lastSaid = text;
-        if (repeats > 1) Log[^1] = $"{text} (x{repeats})";
-        else Log.Add(text);
-        if (Log.Count > 50) Log.RemoveAt(0);
+        if (repeats > 1) Log[^1] = new($"{text} (x{repeats})", tone);
+        else Log.Add(new(text, tone));
+        if (Log.Count > 300) Log.RemoveAt(0);
     }
 
     public void Turn(int quarterTurns)
@@ -255,7 +261,7 @@ sealed class Game
         foreach (var p in Level.Packs.ToList())
         {
             if (p.Resting > 0) { p.Resting--; p.Hunting = false; continue; }
-            bool canOpen = p.Members.All(m => m.Rule.OpensDoors);
+            bool canOpen = p.OpensDoors;
             var d = canOpen ? doors : walk;
             int away = d[p.X, p.Y], sight = Here.MagicDark ? 0 : lit > 0.27 ? 6 : 3;
             double line = Math.Sqrt((p.X - X) * (p.X - X) + (p.Y - Y) * (p.Y - Y));
@@ -264,10 +270,27 @@ sealed class Game
             else if (away is < 0 or > 8) p.Hunting = false;
 
             int best = -1;
-            if (p.Hunting)
+            int Closer(int[,] to)
             {
-                for (int s = 0; s < 4; s++) if (CanEnter(p, s, canOpen) && d[p.X + Dirs.Dx[s], p.Y + Dirs.Dy[s]] == away - 1) best = s;
+                int found = -1;
+                for (int s = 0; s < 4; s++) if (CanEnter(p, s, canOpen) && to[p.X + Dirs.Dx[s], p.Y + Dirs.Dy[s]] == to[p.X, p.Y] - 1) found = s;
+                return found;
             }
+            int[,]? home = p.Hunting || p.Patrol ? null : Level.Distances(p.HomeX, p.HomeY, canOpen);
+            if (p.Hunting) best = Closer(d);
+            else if (p.Patrol)
+            {
+                // Walks its route, with a pause now and then, and a longer one at each stop.
+                var route = Level.Route(p);
+                var stop = route[p.RouteStep % route.Count];
+                if ((p.X, p.Y) == stop) { if (Random.Next(4) == 0) p.RouteStep++; }
+                else if (Random.Next(4) > 0)
+                {
+                    best = Closer(Level.Distances(stop.X, stop.Y, canOpen));
+                    if (best < 0) p.RouteStep++;        // something is in the way, so try elsewhere
+                }
+            }
+            else if (home![p.X, p.Y] > 2) { if (Random.Next(2) == 0) best = Closer(home); }       // back from a chase
             else if (Random.Next(3) == 0)
             {
                 int s = Random.Next(4), nx = p.X + Dirs.Dx[s], ny = p.Y + Dirs.Dy[s];
@@ -279,12 +302,14 @@ sealed class Game
             {
                 edge.IsOpen = true;
                 Level.UpdateLight();
-                Say("Somewhere close by, a door creaks open.");
+                if (doors[p.X, p.Y] is >= 0 and var far && far <= HearingRange) Say("Somewhere close by, a door creaks open.");
                 continue;
             }
             int tx = p.X + Dirs.Dx[best], ty = p.Y + Dirs.Dy[best];
             if ((tx, ty) == (X, Y)) { Fight(p, ((Dir)best).Turn(2)); return; }
             (p.X, p.Y) = (tx, ty);
+            // Patrols close doors behind them, so they don't slowly open up the whole level.
+            if (p.Patrol && !p.Hunting && edge.Kind == EdgeKind.Door) { edge.IsOpen = false; Level.UpdateLight(); }
         }
     }
 
@@ -343,26 +368,38 @@ sealed class Game
         Look();
     }
 
+    int SharpestPerception => Party.Where(c => !c.Dead).Select(c => c.Attribute("Perception")).DefaultIfEmpty(0).Max();
+    /// <summary>How many squares away, on foot, the party can hear something.</summary>
+    int HearingRange => SharpestPerception - 2;
+    /// <summary>How much they can tell from a sound: more with Perception, and one step more once it is close.</summary>
+    Hearing Clarity(int squares) => (Hearing)Math.Clamp(SharpestPerception - 4 + (squares * 2 <= HearingRange ? 1 : 0), 0, (int)Hearing.Exact);
+
     /// <summary>Works out which monsters the party can see, and which they can only hear.</summary>
     void Sense()
     {
         double fx = Dirs.Dx[(int)Facing], fy = Dirs.Dy[(int)Facing];
-        int perception = Party.Where(c => !c.Dead).Select(c => c.Attribute("Perception")).DefaultIfEmpty(0).Max();
         var walk = Level.Distances(X, Y, true);
         foreach (var p in Level.Packs)
         {
             double dx = p.X - X, dy = p.Y - Y, ahead = dx * fx + dy * fy, across = Math.Abs(dx * fy - dy * fx);
             bool visible = !Here.MagicDark && !Level[p.X, p.Y].MagicDark && ahead > 0 && across <= ahead * Math.Tan(FieldOfView / 2) + 0.4
                 && LightInCell(p.X, p.Y) > 0.07 && Level.Clear(X, Y, p.X, p.Y);
-            bool heard = walk[p.X, p.Y] >= 0 && walk[p.X, p.Y] <= perception - 2;
+            bool heard = walk[p.X, p.Y] >= 0 && walk[p.X, p.Y] <= HearingRange;
+            // Once they have seen or worked out something, they don't forget it until the sound is gone.
+            bool known = p.Visible || p.Heard;
+            var before = p.Visible ? Hearing.Exact : p.Heard ? p.Detail : Hearing.Noise;
+            var detail = visible ? Hearing.Exact : heard ? (Hearing)Math.Max((int)before, (int)Clarity(walk[p.X, p.Y])) : Hearing.Noise;
             if (visible && !p.Visible) Say($"You see {p.Describe()}.");
-            else if (heard && !p.Heard && !visible && !p.Visible)
+            else if (heard && !visible && (!known || detail > before))
             {
-                // Sharp ears can tell where it came from.
-                string where = Here.MagicDark || perception < 6 ? "somewhere near" : "to the " + (Math.Abs(dx) > Math.Abs(dy) ? dx > 0 ? "east" : "west" : dy > 0 ? "south" : "north");
-                Say($"You hear {p.Members[0].Rule.Sound} {where}.");
+                bool placed = detail >= Hearing.Direction && !Here.MagicDark;
+                string side = Math.Abs(dx) > Math.Abs(dy) ? dx > 0 ? "east" : "west" : dy > 0 ? "south" : "north";
+                string where = placed ? $"to the {side}" : "somewhere near";
+                if (!known) Say($"You hear {p.Members[0].Rule.Sound} {where}.{(detail >= Hearing.Kind ? $" It sounds like {p.Guess(detail)}." : "")}");
+                else if (detail >= Hearing.Kind) Say($"Now you can make out {p.Guess(detail)} {where}.");
+                else if (placed) Say($"The sound is coming from the {side}.");
             }
-            (p.Visible, p.Heard) = (visible, heard);
+            (p.Visible, p.Heard, p.Detail) = (visible, heard, detail);
         }
     }
 

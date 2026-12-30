@@ -2,12 +2,13 @@ using System.Drawing.Drawing2D;
 
 namespace DungeonCrawler;
 
-enum Overlay { None, Map, Sheet }
+enum Overlay { None, Map, Sheet, Log }
 
 /// <summary>Lays out the exploring screen: view, auto-map, status, messages and the party.</summary>
 sealed class Screen
 {
     readonly Renderer renderer = new();
+    int scroll, said = -1;      // how many messages back the full log is showing
     static readonly Color Ink = Ui.InkColor, Faded = Ui.FadedColor, Gold = Ui.GoldColor;
 
     /// <summary>Just the first-person view, filling an area.</summary>
@@ -21,7 +22,7 @@ sealed class Screen
         g.PixelOffsetMode = PixelOffsetMode.Default;
     }
 
-    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null)
+    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null, Action? showLog = null)
     {
         var g = ui.G;
         g.Clear(Ui.BackColor);
@@ -34,11 +35,71 @@ sealed class Screen
         var status = Rectangle.FromLTRB(map.Left, map.Bottom + pad, map.Right, h - cards - 2 * pad);
         var messages = Rectangle.FromLTRB(pad, view.Bottom + pad, view.Right, status.Bottom);
 
+        if (game.Said != said) (said, scroll) = (game.Said, 0);
         if (overlay == Overlay.Map) DrawAllMaps(g, view, game, ui.Bold, ui.Gold, ui.Panel);
         else if (overlay == Overlay.Sheet) SheetView.Draw(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, member, showSheet);
+        else if (overlay == Overlay.Log) DrawLog(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, "Messages   (mouse wheel scrolls, L closes)");
         else if (battle != null) battle.Draw(ui, view, time);
         else DrawView(g, view, game, cam, time);
 
+        if (battle != null)
+        {
+            // A fight needs its messages more than the map.
+            DrawLog(ui, Rectangle.FromLTRB(map.Left, map.Top, map.Right, status.Bottom), game, "Battle log");
+            float bw = ui.Body.Size * 9.5f, bh = ui.Bold.Height * 1.2f;
+            ui.Button($"Pace: {BattleView.PaceName} (P)", new RectangleF(map.Right - pad / 2f - bw, map.Top + pad / 2f, bw, bh), BattleView.NextPace);
+        }
+        else DrawStatus(ui, game, map, status);
+
+        if (overlay is not (Overlay.Sheet or Overlay.Log))
+        {
+            g.FillRectangle(ui.Panel, messages);
+            for (int i = 0; i < 3; i++)
+            {
+                var row = new RectangleF(messages.Left + pad, messages.Top + pad / 2f + i * ui.Body.Height * 1.1f, messages.Width - 2 * pad, ui.Body.Height);
+                if (battle != null) ui.Text(BattleHelp[i], ui.Small, ui.Faded, row);
+                else if (game.Log.Count - Math.Min(3, game.Log.Count) + i is var n && n < game.Log.Count) ui.Text(game.Log[n].Text, ui.Body, n == game.Log.Count - 1 ? ui.Ink : ui.Faded, row);
+            }
+            if (battle == null && showLog != null) ui.Spot(messages, showLog);
+        }
+
+        float cw = (w - pad * (Party.Size + 1f)) / Party.Size;
+        for (int i = 0; i < game.Party.Count; i++)
+            Card(ui, new RectangleF(pad + i * (cw + pad), h - cards - pad, cw, cards), game, i, battle != null ? i == battle.ActiveHero : overlay == Overlay.Sheet && i == member, showSheet);
+    }
+
+    static readonly string[] BattleHelp =
+    [
+        "Arrows  step      F  attack, F again to confirm      1-9  cast      Space  end turn",
+        "B  brace: harder to hit      R  run: move again, no action      H  help the fallen",
+        "Gold tiles  escape      Mouse  point for odds, click to act, wheel scrolls the log      P  pace"
+    ];
+
+    /// <summary>Scrolls the full log, by messages.</summary>
+    public void Scroll(int by, Game game) => scroll = Math.Clamp(scroll + by, 0, Math.Max(0, game.Log.Count - 1));
+
+    /// <summary>As many messages as fit, wrapped, with the newest at the bottom.</summary>
+    void DrawLog(Ui ui, Rectangle area, Game game, string title)
+    {
+        var g = ui.G;
+        int pad = ui.Pad;
+        g.FillRectangle(ui.Panel, area);
+        ui.Text(title, ui.Bold, ui.Gold, new RectangleF(area.Left + pad, area.Top + pad / 2f, area.Width - 2 * pad, ui.Bold.Height * 1.2f));
+        float top = area.Top + pad + ui.Bold.Height * 1.2f, y = area.Bottom - pad / 2f, width = area.Width - 2 * pad;
+        using var foe = new SolidBrush(Color.FromArgb(236, 140, 122));
+        for (int i = game.Log.Count - 1 - scroll; i >= 0; i--)
+        {
+            var (text, tone) = game.Log[i];
+            float height = g.MeasureString(text, ui.Body, (int)width).Height;
+            if ((y -= height) < top) break;
+            g.DrawString(text, ui.Body, tone switch { Tone.Heading => ui.Gold, Tone.Foe => foe, Tone.Party => ui.Ink, _ => ui.Faded }, new RectangleF(area.Left + pad, y, width, height + 1));
+        }
+    }
+
+    static void DrawStatus(Ui ui, Game game, Rectangle map, Rectangle status)
+    {
+        var g = ui.G;
+        int pad = ui.Pad;
         g.FillRectangle(ui.Panel, map);
         DrawMap(g, Rectangle.Inflate(map, -pad, -pad), game, game.Depth);
 
@@ -55,22 +116,9 @@ sealed class Screen
         Row($"Light: {game.LightName}", ui.Body, ui.Ink);
         Row($"Torches: {game.Torches}     Turn: {game.Turns}     XP: {game.Xp}", ui.Body, ui.Ink);
         y += pad / 2f;
-        foreach (var help in battle != null ? ["Arrows   step", "F   attack, F again to confirm", "1-9   cast a spell", "B   brace: harder to hit", "R   run: move again, no action", "H   help the fallen", "Space   end turn", "Gold tiles   escape", "Mouse   point for odds, click to act"] : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
-                     "T   light or put out torch", "1-4   pass the torch", "X   wait a turn", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave" })
+        foreach (var help in new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
+                     "T   light or put out torch", "1-4   pass the torch", "X   wait a turn", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave" })
             Row(help, ui.Small, ui.Faded);
-
-        if (overlay != Overlay.Sheet)
-        {
-            g.FillRectangle(ui.Panel, messages);
-            var recent = game.Log.TakeLast(3).ToList();
-            for (int i = 0; i < recent.Count; i++)
-                ui.Text(recent[i], ui.Body, i == recent.Count - 1 ? ui.Ink : ui.Faded,
-                    new RectangleF(messages.Left + pad, messages.Top + pad / 2f + i * ui.Body.Height * 1.1f, messages.Width - 2 * pad, ui.Body.Height));
-        }
-
-        float cw = (w - pad * (Party.Size + 1f)) / Party.Size;
-        for (int i = 0; i < game.Party.Count; i++)
-            Card(ui, new RectangleF(pad + i * (cw + pad), h - cards - pad, cw, cards), game, i, battle != null ? i == battle.ActiveHero : overlay == Overlay.Sheet && i == member, showSheet);
     }
 
     static void Card(Ui ui, RectangleF area, Game game, int i, bool chosen, Action<int> showSheet)
@@ -177,7 +225,8 @@ sealed class Screen
                 float px = ox + (p.X + 0.5f) * s, py = oy + (p.Y + 0.5f) * s;
                 using var danger = new SolidBrush(Color.FromArgb(226, 74, 58));
                 if (p.Visible) g.FillEllipse(danger, px - s * 0.24f, py - s * 0.24f, s * 0.48f, s * 0.48f);
-                else if (!game.Here.MagicDark) g.DrawString("?", font, danger, px, py, centre);
+                else if (!game.Here.MagicDark && p.Detail >= Hearing.Direction)
+                    g.DrawString(p.Detail == Hearing.Exact ? $"{p.Members.Count}" : "?", font, danger, px, py, centre);
             }
 
         if (depth != game.Depth || game.Here.MagicDark) return;

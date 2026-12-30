@@ -20,8 +20,13 @@ sealed class Character
     public int Skill(string name) => Skills.GetValueOrDefault(name);
     public int MaxHp => R.BaseHp + R.HpPerEndurance * Attribute("Endurance");
     public int MaxMagic => Spells.Any() ? R.BaseMagic + R.MagicPerRank * R.Spells.Select(s => s.Skill).Distinct().Sum(Skill) : 0;
-    public IEnumerable<Spell> Spells => R.Spells.Where(s => Skill(s.Skill) >= s.Rank);
-    public int SpellsKnown => Math.Max(1, R.BaseSpellsKnown + Attribute("Intellect") - R.StartAttribute);
+    IEnumerable<Spell> Studied => R.Spells.Where(s => Skill(s.Skill) >= s.Rank);
+    /// <summary>The spells they know: those their skills allow, best schools first, as many as they can keep in mind.</summary>
+    public IEnumerable<Spell> Spells => Studied.OrderByDescending(s => Skill(s.Skill)).Take(SpellsKnown);
+    /// <summary>How many spells they can know: one for each point spent on Intellect or Spirit, whichever is higher. Nobody of average mind and spirit can learn any.</summary>
+    public int SpellsKnown => Math.Max(0, R.BaseSpellsKnown + R.AttributeCost(Math.Max(Attribute("Intellect"), Attribute("Spirit"))));
+    /// <summary>Spells their skills allow but their Intellect or Spirit doesn't.</summary>
+    public int SpellsMissed => Studied.Count() - Spells.Count();
 
     public int AttributePointsLeft => R.AttributePoints - R.Attributes.Sum(a => R.AttributeCost(Attribute(a.Name)));
     public int SkillPointsLeft => R.SkillPoints - R.Skills.Sum(s => Rules.SkillCost(Skill(s.Name)));
@@ -47,25 +52,69 @@ sealed class Character
         return false;
     }
 
-    public bool CanUse(Item item) => item.Skill == "" || Skill(item.Skill) >= item.Rank;
+    public bool Trained(Item item) => item.Skill == "" || Skill(item.Skill) >= item.Rank;
+
+    /// <summary>What an item asks for that they don't have. Anything can be used anyway, but badly.</summary>
+    public List<string> Lacks(Item item)
+    {
+        var lacks = (item.Needs ?? []).Where(n => Attribute(n.Key) < n.Value).Select(n => $"{n.Key} {n.Value}").ToList();
+        if (!Trained(item)) lacks.Add($"{item.Skill} {item.Rank}");
+        return lacks;
+    }
+
+    /// <summary>How many attribute points and skill ranks they are short of handling an item well.</summary>
+    public int Shortfall(Item? item) => item == null ? 0
+        : (item.Needs ?? []).Sum(n => Math.Max(0, n.Value - Attribute(n.Key))) + (item.Skill == "" ? 0 : Math.Max(0, item.Rank - Skill(item.Skill)));
+
+    /// <summary>The attribute a weapon is used with. Light ones suit the quick as well as the strong.</summary>
+    public string AttackAttribute(Item weapon) => weapon.Range > 1 ? "Perception"
+        : weapon.Light && Attribute("Agility") > Attribute("Strength") ? "Agility" : "Strength";
+
+    /// <summary>How well they avoid being hit: Agility, as far as their armor lets them use it.</summary>
+    public int Dodge => Math.Min(Attribute("Agility"), R.Item(Armor)?.MaxDodge ?? 99);
+
+    /// <summary>Steps lost to armor: its weight, and more when it is too much for them.</summary>
+    public int ArmorSteps => R.Item(Armor) is { } worn ? worn.Slows + Shortfall(worn) * R.Combat.UntrainedSteps : 0;
+
+    /// <summary>Steps in a turn when healthy.</summary>
+    public int Steps => Math.Max(1, R.Combat.Steps + R.Combat.ExtraStepAt.Count(a => Attribute("Agility") >= a) - ArmorSteps);
+
+    /// <summary>Added to the chance to hit, for a weapon or shield they can't handle well.</summary>
+    public int HandlingHit(Item weapon, bool torch) => (Shortfall(weapon) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedHit;
+
+    /// <summary>The chance, in percent, that armor and a shield they can't handle ruin a spell.</summary>
+    public int SpellFailure(bool torch) => Math.Min(95, (Shortfall(R.Item(Armor)) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedSpell);
+
+    /// <summary>A one-handed ranged weapon in the pack, for when nobody is within reach of the one in hand.</summary>
+    public Item? Sidearm(bool torch) => (Hands(torch).Main?.Range ?? 1) > 1 ? null
+        : Pack.Select(R.Item).OfType<Item>().Where(i => i is { Kind: "weapon", Range: > 1, TwoHanded: false }).MaxBy(i => i.Average - Shortfall(i));
+
+    Item? Best(string kind, Func<Item, double> worth) =>
+        Pack.Select(R.Item).OfType<Item>().Where(i => i.Kind == kind && Trained(i)).MaxBy(i => worth(i) - 2 * Shortfall(i));
+
+    /// <summary>The strongest weapon they are trained with. Slings and the like stay in the pack until needed.</summary>
+    public string? BestWeapon()
+    {
+        bool shield = Pack.Select(R.Item).Any(i => i is { Kind: "shield" });
+        return Best("weapon", i => i.Average - (i is { Range: > 1, TwoHanded: false } ? 10 : 0) + (shield && !i.TwoHanded ? 1 : 0))?.Name;
+    }
 
     public void Recover() { Hp = MaxHp; Magic = MaxMagic; Dead = false; }
 
-    /// <summary>Gives a new character full health and everything their skills let them use.</summary>
+    /// <summary>Gives a new character full health and everything they are trained to use.</summary>
     public void Outfit()
     {
         Recover();
-        var gear = R.Items.Where(CanUse).ToList();
-        Pack = gear.Select(i => i.Name).ToList();
-        Weapon = gear.Where(i => i.Kind == "weapon").MaxBy(i => i.Damage)?.Name;
-        Shield = gear.Where(i => i.Kind == "shield").MaxBy(i => i.Blocks)?.Name;
-        Armor = gear.Where(i => i.Kind == "armor").MaxBy(i => i.Blocks)?.Name;
+        Pack = R.Items.Where(Trained).Select(i => i.Name).ToList();
+        Weapon = BestWeapon();
+        Shield = Best("shield", i => i.Blocks)?.Name;
+        Armor = Best("armor", i => i.Blocks)?.Name;
     }
 
     /// <summary>Readies an item, or puts it away if it was already in use.</summary>
     public void ToggleEquip(Item item)
     {
-        if (!CanUse(item) || !Pack.Contains(item.Name)) return;
+        if (!Pack.Contains(item.Name)) return;
         string? Swap(string? current) => current == item.Name ? null : item.Name;
         switch (item.Kind)
         {
@@ -84,7 +133,7 @@ sealed class Character
     }
 
     /// <summary>Damage stopped from each physical hit.</summary>
-    public int Blocks(bool torch) => (R.Item(Armor)?.Blocks ?? 0) + (Hands(torch).Off?.Blocks ?? 0);
+    public int Blocks(bool torch) => (R.Item(Armor)?.Blocks ?? 0) + (Hands(torch).Off?.Blocks ?? 0) + (Hands(torch).Main?.Blocks ?? 0);
 
     /// <summary>What holding a torch stops them using, or null if nothing.</summary>
     public string? TorchStows()

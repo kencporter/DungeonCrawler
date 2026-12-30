@@ -7,6 +7,9 @@ sealed class Monster
     public MonsterRule Rule => Rules.Current.Monster(Kind) ?? throw new InvalidDataException($"rules.json has no monster called '{Kind}'");
 }
 
+/// <summary>How much the party can tell about monsters they only hear. Each step includes the ones before it.</summary>
+enum Hearing { Noise, Direction, Kind, Number, Exact }
+
 /// <summary>A group of monsters sharing one square of the dungeon.</summary>
 sealed class Pack
 {
@@ -16,13 +19,26 @@ sealed class Pack
     public int HomeY { get; set; }
     public bool Hunting { get; set; }
     public int Resting { get; set; }            // turns before it moves again
+    public int RouteStep { get; set; }          // which stop of its route a patrol is heading for
     public List<Monster> Members { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore] public bool Patrol;     // the level decides this, not the save
+    [System.Text.Json.Serialization.JsonIgnore] public bool OpensDoors => Members.All(m => m.Rule.OpensDoors);
 
     // What the party knows about it right now.
     [System.Text.Json.Serialization.JsonIgnore] public bool Visible;
     [System.Text.Json.Serialization.JsonIgnore] public bool Heard;
+    [System.Text.Json.Serialization.JsonIgnore] public Hearing Detail;      // how much they can tell while they hear it
 
-    public Pack Fresh() => new() { X = HomeX, Y = HomeY, HomeX = HomeX, HomeY = HomeY, Members = Members.Select(m => new Monster { Kind = m.Kind, Hp = m.Rule.Hp }).ToList() };
+    /// <summary>What the group sounds like. Only the best ears can pick out an archer among goblins.</summary>
+    public string Guess(Hearing detail)
+    {
+        if (detail == Hearing.Exact) return Describe();
+        var loudest = Members.GroupBy(m => m.Rule.Sound).MaxBy(g => g.Count())!;
+        string kind = Rules.Current.Monsters.First(m => m.Sound == loudest.Key).Name;
+        return detail < Hearing.Number ? $"{kind}s" : loudest.Count() switch { 1 => $"a single {kind}", <= 3 => $"a few {kind}s", _ => $"a lot of {kind}s" };
+    }
+
+    public Pack Fresh() => new() { X = HomeX, Y = HomeY, HomeX = HomeX, HomeY = HomeY, Patrol = Patrol, Members = Members.Select(m => new Monster { Kind = m.Kind, Hp = m.Rule.Hp }).ToList() };
 
     public string Describe() => string.Join(" and ", Members.GroupBy(m => m.Kind).Select(g => g.Count() == 1 ? $"a {g.Key}" : $"{g.Count()} {g.Key}s"));
 }

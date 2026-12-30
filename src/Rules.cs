@@ -4,13 +4,20 @@ namespace DungeonCrawler;
 
 sealed record AttributeRule(string Name, string About);
 sealed record SkillRule(string Name, string Attribute, string About);
-sealed record Item(string Name, string Kind, int Damage = 0, int Blocks = 0, string Skill = "", int Rank = 0, bool TwoHanded = false, string Type = "", int Range = 1, int Slows = 0);
+sealed record Item(string Name, string Kind, int[]? Damage = null, int Blocks = 0, string Skill = "", int Rank = 0, bool TwoHanded = false, string Type = "", int Range = 1, int Slows = 0,
+    Dictionary<string, int>? Needs = null, bool Light = false, int MaxDodge = 99)
+{
+    public int Low => Damage?[0] ?? 0;
+    public int High => Damage?[1] ?? 0;
+    public double Average => (Low + High) / 2.0;
+}
 sealed record Spell(string Name, string Skill, string Attribute, int Rank, int Cost, string Kind, int Power, int Range, string About);
-sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int Damage, string Type, int Steps, int Xp, string Sound,
+sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
     int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, string WeakTo = "", string Resists = "");
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
-    int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds);
-sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills);
+    int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds,
+    int UntrainedHit, int UntrainedSteps, int UntrainedSpell);
+sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "");
 
 /// <summary>The numbers from data/rules.json.</summary>
 sealed record Rules(
@@ -35,6 +42,15 @@ sealed record Rules(
             throw new InvalidDataException($"rules.json needs attributes, skills, items, combat, spells, monsters and a readyMade party of {Party.Size}");
         foreach (var i in r.Items)
             if (i.Kind == "weapon" && i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"rules.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
+        static bool Range(int[]? d) => d is [var low, var high] && low >= 1 && high >= low;
+        foreach (var i in r.Items)
+        {
+            if (i.Kind == "weapon" && !Range(i.Damage)) throw new InvalidDataException($"rules.json: {i.Name} needs damage like [4, 8]");
+            foreach (var need in i.Needs?.Keys.ToList() ?? [])
+                if (r.Attributes.All(a => a.Name != need)) throw new InvalidDataException($"rules.json: {i.Name} needs an unknown attribute, {need}");
+        }
+        foreach (var m in r.Monsters)
+            if (!Range(m.Damage)) throw new InvalidDataException($"rules.json: {m.Name} needs damage like [4, 8]");
         foreach (var i in r.Items)
             if (i.Skill != "" && r.Skills.All(s => s.Name != i.Skill)) throw new InvalidDataException($"rules.json: {i.Name} needs an unknown skill, {i.Skill}");
         foreach (var name in r.ReadyMade.SelectMany(p => p.Attributes.Keys).Except(r.Attributes.Select(a => a.Name))
