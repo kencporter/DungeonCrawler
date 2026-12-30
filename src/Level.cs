@@ -56,6 +56,7 @@ sealed class Level
     const double TorchRadius = 4.6;
 
     public string Name = "";
+    string signature = "";
     public int Width, Height, StartX = -1, StartY;
     public Dir StartFacing;
     Cell[,] cells = new Cell[0, 0];
@@ -120,8 +121,43 @@ sealed class Level
                 default: throw Bad($"unknown line '{line}'");
             }
         }
+        level.signature = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines))))[..16];
         level.UpdateLight();
         return level;
+    }
+
+    IEnumerable<Cell> AllCells() { for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) yield return cells[x, y]; }
+
+    /// <summary>What the party has discovered and changed here.</summary>
+    public SaveGame.LevelState Capture() => new()
+    {
+        Map = signature,
+        Cells = string.Concat(AllCells().Select(c => (c.Seen ? 1 : 0) + (c.Visited ? 2 : 0))),
+        Edges = string.Concat(AllCells().SelectMany(c => c.Sides).Select(e => (e.Known ? 1 : 0) + (e.IsOpen ? 2 : 0) + (e.Kind == EdgeKind.Door ? 4 : 0))),
+        Torches = string.Concat(AllCells().SelectMany(c => c.Torches).Select(t => t is { Lit: true } ? 1 : 0))
+    };
+
+    /// <summary>Puts a saved state back. Returns false if the map file has changed since, leaving the level fresh.</summary>
+    public bool Restore(SaveGame.LevelState s)
+    {
+        int n = Width * Height;
+        if (s.Map != signature || s.Cells.Length != n || s.Edges.Length != 4 * n || s.Torches.Length != 4 * n) return false;
+        int i = 0;
+        foreach (var c in AllCells())
+        {
+            (c.Seen, c.Visited) = ((s.Cells[i] & 1) != 0, (s.Cells[i] & 2) != 0);
+            for (int d = 0; d < 4; d++)
+            {
+                int bits = s.Edges[4 * i + d] - '0';
+                c.Sides[d].Known = (bits & 1) != 0;
+                c.Sides[d].IsOpen = (bits & 2) != 0;
+                if ((bits & 4) != 0 && c.Sides[d].Kind == EdgeKind.Secret) c.Sides[d].Kind = EdgeKind.Door;
+                if (c.Torches[d] is { } t) t.Lit = s.Torches[4 * i + d] == '1';
+            }
+            i++;
+        }
+        UpdateLight();
+        return true;
     }
 
     /// <summary>Follows a ray until something blocks it. Distances are in multiples of (dx, dy).</summary>

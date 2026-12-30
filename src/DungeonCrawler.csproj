@@ -8,6 +8,6 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="levels\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="levels\*.txt;data\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

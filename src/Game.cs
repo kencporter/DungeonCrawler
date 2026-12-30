@@ -3,29 +3,55 @@ namespace DungeonCrawler;
 /// <summary>The rules: where the party is, what each turn does, and what they have seen. No drawing here.</summary>
 sealed class Game
 {
-    public const int TorchSteps = 150;
     public const double CarriedRadius = 4.2, FieldOfView = 80 * Math.PI / 180;
 
     public readonly List<Level> Levels;
-    public int Depth, X, Y, Turns, Torches = 3, TorchLeft = TorchSteps;
+    public int Depth, X, Y, Turns, Torches = Rules.Current.Torches, TorchLeft = Rules.Current.TorchSteps, Bearer;
     public bool TorchLit = true;
     public Dir Facing;
+    public readonly List<Character> Party;
     public readonly List<string> Log = [];
 
     public Level Level => Levels[Depth];
     public Cell Here => Level[X, Y];
     public Edge Ahead => Here.Sides[(int)Facing];
+    public Character TorchBearer => Party[Bearer];
+    public bool HoldsTorch(int member) => TorchLit && member == Bearer;
 
-    public Game(string folder)
+    public Game(string folder, List<Character> party, SaveGame? save = null)
     {
+        Party = party;
+        Bearer = DungeonCrawler.Party.BestBearer(party);
         Levels = Directory.GetFiles(folder, "level*.txt")
             .OrderBy(f => int.Parse(string.Concat(Path.GetFileName(f).Where(char.IsDigit))))
             .Select(Level.Load).ToList();
         if (Levels.Count == 0 || Levels[0].StartX < 0) throw new InvalidDataException("level1.txt needs a 'start' line");
         (X, Y, Facing) = (Level.StartX, Level.StartY, Level.StartFacing);
-        Say("You descend into the Upper Halls. Your torch hisses softly.");
+        if (save != null) Resume(save);
+        else Say($"You descend into {Level.Name}. {TorchBearer.Name} holds the torch high.");
         Look();
     }
+
+    void Resume(SaveGame s)
+    {
+        bool unchanged = true;
+        for (int i = 0; i < Levels.Count; i++)
+            if (i >= s.Levels.Count || !Levels[i].Restore(s.Levels[i])) unchanged &= i != s.Depth;
+        (Turns, Torches, TorchLeft, TorchLit) = (s.Turns, s.Torches, s.TorchLeft, s.TorchLit && s.Torches > 0);
+        Bearer = Math.Clamp(s.Bearer, 0, Party.Count - 1);
+        if (unchanged && s.Depth < Levels.Count && Levels[s.Depth].Contains(s.X, s.Y))
+        {
+            (Depth, X, Y, Facing) = (s.Depth, s.X, s.Y, s.Facing);
+            Say($"Your party gathers itself and presses on. {Level.Name}, turn {Turns}.");
+        }
+        else Say("The dungeon has shifted since you were last here. You start again from the entrance.");
+    }
+
+    public SaveGame Save() => new()
+    {
+        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns,
+        Torches = Torches, TorchLeft = TorchLeft, TorchLit = TorchLit, Levels = Levels.Select(l => l.Capture()).ToList()
+    };
 
     public void Say(string text) { Log.Add(text); if (Log.Count > 50) Log.RemoveAt(0); }
 
@@ -102,9 +128,22 @@ sealed class Game
 
     public void ToggleTorch()
     {
-        if (TorchLit) { TorchLit = false; Say("You put out your torch."); }
+        if (TorchLit) { TorchLit = false; Say($"{TorchBearer.Name} puts out the torch."); }
         else if (Torches == 0) { Say("You have no torches left."); return; }
-        else { TorchLit = true; Say("You light a torch."); }
+        else { TorchLit = true; Say($"{TorchBearer.Name} lights a torch{Stowing()}."); }
+        EndTurn();
+    }
+
+    string Stowing() => TorchBearer.TorchStows() is { } item ? $" and puts away the {item}" : "";
+
+    /// <summary>Gives the torch, or the job of carrying it, to another party member.</summary>
+    public void PassTorch(int member)
+    {
+        if (member == Bearer) { Say($"{TorchBearer.Name} already has the torch."); return; }
+        string from = TorchBearer.Name;
+        Bearer = member;
+        if (!TorchLit) { Say($"{TorchBearer.Name} will carry the next torch."); return; }
+        Say($"{from} hands the torch to {TorchBearer.Name}{(TorchBearer.TorchStows() is { } item ? $", who puts away the {item}" : "")}.");
         EndTurn();
     }
 
@@ -114,7 +153,7 @@ sealed class Game
         if (TorchLit && --TorchLeft <= 0)
         {
             Torches--;
-            TorchLeft = Torches > 0 ? TorchSteps : 0;
+            TorchLeft = Torches > 0 ? Rules.Current.TorchSteps : 0;
             TorchLit = false;
             Say(Torches > 0 ? "Your torch gutters out. Press T to light another." : "Your last torch gutters out.");
         }

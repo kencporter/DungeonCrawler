@@ -1,0 +1,67 @@
+{
+  // Every number for characters lives here. Change one, save, and run the game again.
+
+  "startAttribute": 4,          // what each attribute begins at
+  "attributePoints": 8,         // points to spend on a new character
+  "minAttribute": 2,            // lowering an attribute gives its points back
+  "maxStartAttribute": 8,
+  "expensiveFrom": 6,           // raising an attribute beyond this costs 2 points instead of 1
+
+  "skillPoints": 3,             // rank 1 costs 1 point, rank 2 costs 2 more, and so on
+  "maxStartRank": 2,
+  "maxRank": 5,
+
+  "baseHp": 10,
+  "hpPerEndurance": 3,
+  "baseSpellsKnown": 3,         // plus or minus 1 for each point of Intellect away from startAttribute
+  "torchSteps": 150,
+  "torches": 3,
+
+  "attributes": [
+    { "name": "Strength",   "about": "Melee damage, pushing enemies and forcing stuck doors." },
+    { "name": "Agility",    "about": "Acting early in a fight, dodging and moving quietly." },
+    { "name": "Endurance",  "about": "More health. Resists poison and other hazards." },
+    { "name": "Perception", "about": "Ranged accuracy. Senses monsters, traps and secret doors." },
+    { "name": "Intellect",  "about": "How many spells you know, and the power of offensive magic." },
+    { "name": "Spirit",     "about": "Power of healing, buffs and debuffs. Resists fear and magic." }
+  ],
+
+  "skills": [
+    { "name": "Blades",        "attribute": "Agility",    "about": "Swords and daggers: quick, and light enough to use with a shield or torch." },
+    { "name": "Heavy Weapons", "attribute": "Strength",   "about": "Mauls and greatswords. Terrible damage, but they need both hands." },
+    { "name": "Ranged",        "attribute": "Perception", "about": "Bows and crossbows. Strong at a distance, but they need both hands." },
+    { "name": "Shields",       "attribute": "Strength",   "about": "Block blows and hold a doorway for the people behind you." },
+    { "name": "Armor",         "attribute": "",           "about": "Heavier armor blocks more physical damage from every hit." },
+    { "name": "Stealth",       "attribute": "Agility",    "about": "Slip past monsters, or reach them before they notice you." },
+    { "name": "Thievery",      "attribute": "Agility",    "about": "Pick locks and disarm traps." },
+    { "name": "Elemental",     "attribute": "Intellect",  "about": "Fire, frost and lightning. Mind where your friends are standing." },
+    { "name": "Arcane",        "attribute": "Intellect",  "about": "Teleport, reveal the map and unravel enemy magic." },
+    { "name": "Restoration",   "attribute": "Spirit",     "about": "Heal wounds, cure poison and bring back the fallen." },
+    { "name": "Warding",       "attribute": "Spirit",     "about": "Shields of light, protection and strength for your allies." },
+    { "name": "Hexes",         "attribute": "Spirit",     "about": "Slow, blind, weaken and frighten your enemies." }
+  ],
+
+  // kind: weapon, shield or armor. New characters get every item their skills allow.
+  "items": [
+    { "name": "Cudgel",         "kind": "weapon", "damage": 3 },
+    { "name": "Short Sword",    "kind": "weapon", "damage": 5, "skill": "Blades",        "rank": 1 },
+    { "name": "Maul",           "kind": "weapon", "damage": 8, "skill": "Heavy Weapons", "rank": 1, "twoHanded": true },
+    { "name": "Shortbow",       "kind": "weapon", "damage": 5, "skill": "Ranged",        "rank": 1, "twoHanded": true },
+    { "name": "Wooden Shield",  "kind": "shield", "blocks": 1, "skill": "Shields",       "rank": 1 },
+    { "name": "Travel Clothes", "kind": "armor",  "blocks": 0 },
+    { "name": "Leather Armor",  "kind": "armor",  "blocks": 2, "skill": "Armor",         "rank": 1 },
+    { "name": "Chain Shirt",    "kind": "armor",  "blocks": 3, "skill": "Armor",         "rank": 2 }
+  ],
+
+  // Anything not listed stays at startAttribute, or rank 0.
+  "readyMade": [
+    { "name": "Brann",   "attributes": { "Strength": 7, "Endurance": 7, "Spirit": 5, "Intellect": 3 },
+                         "skills": { "Blades": 1, "Shields": 1, "Armor": 1 } },
+    { "name": "Wren",    "attributes": { "Perception": 7, "Agility": 7 },
+                         "skills": { "Ranged": 1, "Stealth": 1, "Thievery": 1 } },
+    { "name": "Odile",   "attributes": { "Spirit": 7, "Intellect": 6, "Endurance": 5, "Perception": 5 },
+                         "skills": { "Restoration": 2 } },
+    { "name": "Cassian", "attributes": { "Intellect": 7, "Perception": 6, "Spirit": 5, "Agility": 5 },
+                         "skills": { "Elemental": 2 } }
+  ]
+}

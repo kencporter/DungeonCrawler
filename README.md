@@ -17,7 +17,22 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
 - **Thin walls on the map:** walls sit between squares, so every square is usable. Each side of a square can be open, a wall, a door or a secret door.
 - **Combat zooms in:** each map square becomes 4x4 battle tiles (to be tested), and thin walls become solid tiles. This leaves room for bigger groups and large monsters.
-- **Party of four**, chosen from 6-8 classes with different strengths and weaknesses.
+- **Party of four, no fixed classes:** each character becomes what you make of them.
+- **Shared XP:** picking a lock, winning a battle and so on earn every party member the same XP, so everyone levels up together.
+- **Diminishing returns:** easy challenges give less XP as you level, down to nothing. To keep advancing, take on harder monsters, locks and traps.
+- **Choices at level-up:** improve attributes and skills, and unlock new weapons, armor and spells.
+- **Leveling up happens in town and costs gold:** you earn the XP in the dungeon, but have to get home to use it.
+- **Separate points:** attributes and skills each have their own points, so they never compete.
+- **Rising costs:** each improvement costs more than the last. A character can reach at most 2-3 capstone abilities, and a generalist won't max out any tree.
+- **Health and armor are separate:** Endurance gives more HP. Skill points unlock better armor, which reduces the damage taken (plate reduces physical damage, for example) by a fixed amount per hit.
+- **Known spells are limited:** Intellect decides how many spells a character can know.
+- **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost gold.
+- **Death comes in stages:**
+  - *Down:* at 0 HP a character falls and has 3 rounds to be healed or stabilized by an ally next to them.
+  - *Dead:* the body must be carried home (using both of the carrier's hands) and revived for gold, or revived with rare, powerful Restoration magic.
+  - *Lost:* a body left behind has to be recovered from the dungeon.
+- **Replacements:** recruits hired in town join at the party's level.
+- **If the whole party falls:** they wake up in town, having lost gold and perhaps some gear. In hard mode, new recruits must go down and find the bodies instead.
 
 ## Ideas to explore
 
@@ -34,21 +49,22 @@ All code, names, art, maps, monsters and spells in this project are original.
 
 Double-click `play.cmd` (needs the .NET 10 SDK). Levels are plain text files in `src/levels`; edit one and run again to see the change.
 
+All the numbers for characters, skills and gear are in `src/data/rules.json`. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new party keeps the previous one there as `previous-party.json`.
+
 To test the rules and maps: `dotnet run --project src -- --check`
 
 ## Milestones
 
 - [x] 1. Walk around small levels in first person (prototype: two 10x10 levels)
-- [ ] 2. Create a party
+- [x] 2. Create a party, with a torch bearer, character sheets and saving
 - [ ] 3. Fight something on the tactical grid
 - [ ] 4. Return to town, heal, shop and save
 - [ ] 5. Add more levels, monsters and story
 
 ## Still to decide
 
-- The class list
+- What each skill rank and capstone gives (the draft attributes, skills and costs are in `src/data/rules.json`)
 - Setting
 - Final visual style (the prototype uses simple stone textures)
-- What happens when a character dies
 - Hand-designed levels, random levels, or a mix
 - The twist that makes this game its own

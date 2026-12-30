@@ -8,7 +8,8 @@ static class Checks
 
     public static int Run(string levels, string? shots)
     {
-        var g = new Game(levels);
+        var g = new Game(levels, Party.ReadyMade());
+        PartyRules(levels);
         for (int i = 0; i < g.Levels.Count; i++) Expect(Unreachable(g.Levels[i]) == 0, $"level {i + 1}: every square can be reached");
 
         void Shot(string name, bool big = false)
@@ -16,7 +17,7 @@ static class Checks
             if (shots == null) return;
             Directory.CreateDirectory(shots);
             using var bmp = new Bitmap(1280, 800);
-            using (var gr = Graphics.FromImage(bmp)) new Screen().Draw(gr, bmp.Size, g, MainForm.CameraFor(g), 1, big);
+            using (var gr = Graphics.FromImage(bmp)) { using var ui = new Ui(gr, bmp.Size); new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, big ? Overlay.Map : Overlay.None, 0, _ => { }); }
             bmp.Save(Path.Combine(shots, name + ".png"));
         }
 
@@ -27,7 +28,7 @@ static class Checks
         Shot("2-door-open");
         g.Move(0); Expect(g.Y == 6, "then you can walk through");
         g.Move(0); Expect(g.Y == 6, "walls block you");
-        Expect(g.TorchLeft == Game.TorchSteps - 3, "bumping a wall costs nothing; the torch burned 3 turns");
+        Expect(g.TorchLeft == Rules.Current.TorchSteps - 3, "bumping a wall costs nothing; the torch burned 3 turns");
 
         void Place(int depth, int x, int y, Dir d) { (g.Depth, g.X, g.Y, g.Facing) = (depth, x, y, d); g.Turn(0); }
         Place(0, 5, 4, Dir.West); g.ToggleTorch(); Shot("3-dark-corridor-lit-hall");
@@ -52,13 +53,82 @@ static class Checks
         while (g.Torches > 0) { if (!g.TorchLit) g.ToggleTorch(); g.Search(); }
         g.ToggleTorch(); Expect(!g.TorchLit, "torches run out");
 
-        g = new Game(levels);
+        Screens(levels, shots);
+        g = new Game(levels, Party.ReadyMade());
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var r = new Renderer();
         for (int i = 0; i < 60; i++) r.Render(g, MainForm.CameraFor(g) with { Angle = i * 0.1 }, 1000, 660, 0);
         Console.WriteLine($"average frame: {sw.Elapsed.TotalMilliseconds / 60:0.0} ms");
         Console.WriteLine(failures == 0 ? "All checks passed." : $"{failures} FAILED");
         return failures;
+    }
+
+    static void PartyRules(string levels)
+    {
+        foreach (var c in Party.ReadyMade())
+            Expect(Party.Problem(c) == null && c.AttributePointsLeft == 0 && c.SkillPointsLeft == 0, $"ready-made {c.Name} spends exactly the points allowed");
+        var made = Party.ReadyMade();
+        Expect(made.SelectMany(c => c.Skills.Where(s => s.Value > 0)).All(s => s.Value <= Rules.Current.MaxStartRank), "and starts within the rank limit");
+
+        var n = new Character { Name = "Test" };
+        for (int i = 0; i < 20; i++) n.AdjustAttribute("Strength", 1);
+        Expect(n.Attribute("Strength") == 8 && n.AttributePointsLeft == 2, "attributes stop at the limit and cost more past 6");
+        for (int i = 0; i < 20; i++) n.AdjustAttribute("Agility", 1);
+        Expect(n.AttributePointsLeft == 0 && n.Attribute("Agility") == 6, "points cannot be overspent");
+        n.AdjustSkill("Shields", 1); n.AdjustSkill("Heavy Weapons", 1); n.AdjustSkill("Heavy Weapons", 1);
+        Expect(n.Skill("Heavy Weapons") == 1 && n.SkillPointsLeft == 1, "a second rank costs 2 points");
+        n.Outfit();
+        Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
+        Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
+        n.ToggleEquip(Rules.Current.Item("Cudgel")!);
+        Expect(n.Hands(false).Off?.Name == "Wooden Shield" && n.Hands(true) is ({ Name: "Cudgel" }, null), "a torch replaces a shield, not a one-handed weapon");
+
+        var g = new Game(levels, Party.ReadyMade());
+        Expect(g.TorchBearer.TorchStows() == null, "the torch starts with someone who loses nothing by holding it");
+        g.PassTorch(0); Expect(g.Bearer == 0 && g.Turns == 1 && g.HoldsTorch(0), "passing a lit torch takes a turn");
+        g.PassTorch(0); Expect(g.Turns == 1, "passing it to its holder does not");
+        g.Move(0); g.Move(0); g.Move(0); g.Party[2].Hp -= 4; g.Turn(1);
+
+        string file = Path.Combine(Path.GetTempPath(), $"dc-check-{Guid.NewGuid():N}", "save.json");
+        try
+        {
+            g.Save().Write(file);
+            var s = SaveGame.Read(file);
+            var h = new Game(levels, s.Party, s);
+            Expect((h.X, h.Y, h.Facing, h.Turns, h.TorchLeft, h.Bearer) == (g.X, g.Y, g.Facing, g.Turns, g.TorchLeft, g.Bearer), "a save restores place, turn and torch");
+            Expect(h.Party[2].Hp == g.Party[2].Hp && h.Party[0].Weapon == g.Party[0].Weapon, "and the party");
+            Expect(h.Levels.Zip(g.Levels).All(p => p.First.Capture() is var a && p.Second.Capture() is var b && a.Edges == b.Edges && a.Cells == b.Cells && a.Torches == b.Torches), "and the map, doors and wall torches");
+            s.Levels[0].Map = "edited";
+            var moved = new Game(levels, s.Party, s);
+            Expect((moved.X, moved.Y) == (moved.Level.StartX, moved.Level.StartY), "an edited level sends the party back to the entrance");
+        }
+        finally { if (Directory.Exists(Path.GetDirectoryName(file))) Directory.Delete(Path.GetDirectoryName(file)!, true); }
+    }
+
+    static void Screens(string levels, string? shots)
+    {
+        if (shots == null) return;
+        var g = new Game(levels, Party.ReadyMade());
+        g.PassTorch(0);
+        var blank = new CreateScreen(_ => { }, () => { });
+        foreach (char c in "Mira") blank.Type(c);
+        blank.Key(Keys.Right); blank.Key(Keys.Right);
+        var full = new CreateScreen(_ => { }, () => { });
+        full.UseReadyMade();
+        blank.UseReadyMade();
+        void Shot(string name, Size size, Action<Ui> draw)
+        {
+            using var bmp = new Bitmap(size.Width, size.Height);
+            using (var gr = Graphics.FromImage(bmp)) using (var ui = new Ui(gr, size)) draw(ui);
+            bmp.Save(Path.Combine(shots, name + ".png"));
+        }
+        var normal = new Size(1280, 800);
+        Shot("20-title", normal, ui => MainForm.DrawTitle(ui, new Screen(), g, 1, true, "", () => { }, () => { }));
+        Shot("21-create", normal, blank.Draw);
+        Shot("22-create-ready-small", new Size(884, 600), full.Draw);
+        Shot("23-party", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { }));
+        Shot("24-sheet", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 0, _ => { }));
+        Shot("25-sheet-small", new Size(884, 600), ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 1, _ => { }));
     }
 
     static int Unreachable(Level l)

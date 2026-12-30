@@ -2,64 +2,94 @@ using System.Drawing.Drawing2D;
 
 namespace DungeonCrawler;
 
-/// <summary>Lays out the whole screen: view, auto-map, status and messages.</summary>
+enum Overlay { None, Map, Sheet }
+
+/// <summary>Lays out the exploring screen: view, auto-map, status, messages and the party.</summary>
 sealed class Screen
 {
     readonly Renderer renderer = new();
-    static readonly Color Back = Color.FromArgb(18, 17, 20), Panel = Color.FromArgb(30, 28, 33),
-        Ink = Color.FromArgb(222, 214, 196), Faded = Color.FromArgb(140, 133, 122), Gold = Color.FromArgb(232, 178, 84);
+    static readonly Color Ink = Ui.InkColor, Faded = Ui.FadedColor, Gold = Ui.GoldColor;
 
-    public void Draw(Graphics g, Size size, Game game, Camera cam, double time, bool bigMap)
+    /// <summary>Just the first-person view, filling an area.</summary>
+    public void DrawView(Graphics g, Rectangle area, Game game, Camera cam, double time)
     {
-        g.Clear(Back);
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        int pad = Math.Max(8, size.Height / 80), side = Math.Clamp(size.Width / 4, 200, 460), log = Math.Max(90, size.Height / 6);
-        var view = new Rectangle(pad, pad, size.Width - side - 3 * pad, size.Height - log - 3 * pad);
-        var map = new Rectangle(view.Right + pad, pad, side, side);
-        var status = Rectangle.FromLTRB(map.Left, map.Bottom + pad, map.Right, size.Height - pad);
-        var messages = Rectangle.FromLTRB(pad, view.Bottom + pad, view.Right, size.Height - pad);
+        int rw = Math.Min(area.Width, 1000), rh = Math.Max(1, rw * area.Height / area.Width);
+        var image = renderer.Render(game, cam, rw, rh, time);
+        g.InterpolationMode = InterpolationMode.Bilinear;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.DrawImage(image, area);
+        g.PixelOffsetMode = PixelOffsetMode.Default;
+    }
+
+    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet)
+    {
+        var g = ui.G;
+        g.Clear(Ui.BackColor);
+        int pad = ui.Pad, w = ui.Size.Width, h = ui.Size.Height, side = Math.Clamp(w / 4, 200, 460);
+        int cards = (int)(ui.Bold.Height + ui.Small.Height * 2.3f + pad * 3), log = (int)(ui.Body.Height * 3.3f + pad);
+        var view = Rectangle.FromLTRB(pad, pad, w - side - 2 * pad, h - cards - log - 3 * pad);
         if (view.Width < 50 || view.Height < 50) return;
+        side = Math.Min(side, view.Height);
+        var map = new Rectangle(view.Right + pad, pad, w - view.Right - 2 * pad, side);
+        var status = Rectangle.FromLTRB(map.Left, map.Bottom + pad, map.Right, h - cards - 2 * pad);
+        var messages = Rectangle.FromLTRB(pad, view.Bottom + pad, view.Right, status.Bottom);
 
-        using var panel = new SolidBrush(Panel);
-        using var font = new Font("Segoe UI", Math.Max(12, size.Height / 48f), GraphicsUnit.Pixel);
-        using var bold = new Font(font, FontStyle.Bold);
-        using var small = new Font("Segoe UI", Math.Max(11, size.Height / 60f), GraphicsUnit.Pixel);
-        using var ink = new SolidBrush(Ink);
-        using var faded = new SolidBrush(Faded);
-        using var gold = new SolidBrush(Gold);
+        if (overlay == Overlay.Map) DrawAllMaps(g, view, game, ui.Bold, ui.Gold, ui.Panel);
+        else if (overlay == Overlay.Sheet) SheetView.Draw(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, member, showSheet);
+        else DrawView(g, view, game, cam, time);
 
-        if (bigMap) DrawAllMaps(g, view, game, bold, gold, panel);
-        else
-        {
-            int rw = Math.Min(view.Width, 1000), rh = Math.Max(1, rw * view.Height / view.Width);
-            var image = renderer.Render(game, cam, rw, rh, time);
-            g.InterpolationMode = InterpolationMode.Bilinear;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(image, view);
-            g.PixelOffsetMode = PixelOffsetMode.Default;
-        }
-
-        g.FillRectangle(panel, map);
+        g.FillRectangle(ui.Panel, map);
         DrawMap(g, Rectangle.Inflate(map, -pad, -pad), game, game.Depth);
 
-        g.FillRectangle(panel, status);
-        float y = status.Top + pad, x = status.Left + pad, line = font.Height * 1.15f;
-        void Row(string text, Font f, Brush b) { g.DrawString(text, f, b, x, y); y += line * f.Size / font.Size; }
-        Row($"Level {game.Depth + 1}: {game.Level.Name}", bold, gold);
-        Row(game.Here.MagicDark ? "Facing: ???" : $"Facing: {game.Facing}", font, ink);
-        Row($"Light: {game.LightName}", font, ink);
-        Row($"Torch: {(game.Torches == 0 ? "none left" : $"{(game.TorchLit ? "lit" : "out")}, {game.TorchLeft} turns")}", font, ink);
-        Row($"Torches: {game.Torches}     Turn: {game.Turns}", font, ink);
-        y += pad;
-        foreach (var help in new[] { "Up/Down or W/S   move", "Left/Right or Q/E   turn", "A/D   sidestep", "Space   use door or wall torch",
-                     "F   search the wall ahead", "T   light or put out torch", "M   full map" })
-            if (y + small.Height < status.Bottom) Row(help, small, faded);
+        g.FillRectangle(ui.Panel, status);
+        float y = status.Top + pad / 2f;
+        void Row(string text, Font f, Brush b)
+        {
+            if (y + f.Height > status.Bottom) return;
+            ui.Text(text, f, b, new RectangleF(status.Left + pad, y, status.Width - 2 * pad, f.Height));
+            y += f.Height * 1.08f;
+        }
+        Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
+        Row(game.Here.MagicDark ? "Facing: ???" : $"Facing: {game.Facing}", ui.Body, ui.Ink);
+        Row($"Light: {game.LightName}", ui.Body, ui.Ink);
+        Row($"Torches: {game.Torches}     Turn: {game.Turns}", ui.Body, ui.Ink);
+        y += pad / 2f;
+        foreach (var help in new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
+                     "T   light or put out torch", "1-4   pass the torch", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave" })
+            Row(help, ui.Small, ui.Faded);
 
-        g.FillRectangle(panel, messages);
-        int lines = Math.Max(1, (int)((messages.Height - pad) / line));
-        var recent = game.Log.TakeLast(lines).ToList();
-        for (int i = 0; i < recent.Count; i++)
-            g.DrawString(recent[i], font, i == recent.Count - 1 ? ink : faded, messages.Left + pad, messages.Top + pad / 2f + i * line);
+        if (overlay != Overlay.Sheet)
+        {
+            g.FillRectangle(ui.Panel, messages);
+            var recent = game.Log.TakeLast(3).ToList();
+            for (int i = 0; i < recent.Count; i++)
+                ui.Text(recent[i], ui.Body, i == recent.Count - 1 ? ui.Ink : ui.Faded,
+                    new RectangleF(messages.Left + pad, messages.Top + pad / 2f + i * ui.Body.Height * 1.1f, messages.Width - 2 * pad, ui.Body.Height));
+        }
+
+        float cw = (w - pad * (Party.Size + 1f)) / Party.Size;
+        for (int i = 0; i < game.Party.Count; i++)
+            Card(ui, new RectangleF(pad + i * (cw + pad), h - cards - pad, cw, cards), game, i, overlay == Overlay.Sheet && i == member, showSheet);
+    }
+
+    static void Card(Ui ui, RectangleF area, Game game, int i, bool chosen, Action<int> showSheet)
+    {
+        var c = game.Party[i];
+        bool torch = game.HoldsTorch(i);
+        float pad = ui.Pad, x = area.X + pad, y = area.Y + pad, w = area.Width - 2 * pad;
+        ui.G.FillRectangle(ui.Panel, area);
+        if (chosen || torch) using (var pen = new Pen(chosen ? Ui.InkColor : Ui.GoldColor, 2)) ui.G.DrawRectangle(pen, area.X, area.Y, area.Width, area.Height);
+        ui.Text($"{i + 1}  {c.Name}", ui.Bold, ui.Ink, new RectangleF(x, y, w * 0.68f, ui.Bold.Height));
+        ui.Text($"{c.Hp}/{c.MaxHp}", ui.Body, ui.Ink, new RectangleF(x + w * 0.72f, y, w * 0.28f, ui.Bold.Height));
+        y += ui.Bold.Height + pad / 4;
+        ui.Bar(new RectangleF(x, y, w, pad * 0.6f), (double)c.Hp / c.MaxHp, ui.Red);
+        y += pad;
+        var (main, off) = c.Hands(torch);
+        ui.Text(main?.Name ?? "Empty hand", ui.Small, ui.Faded, new RectangleF(x, y, w, ui.Small.Height));
+        y += ui.Small.Height * 1.1f;
+        ui.Text(torch ? $"Torch, {game.TorchLeft} turns" : main is { TwoHanded: true } ? "(both hands)" : off?.Name ?? "Empty hand",
+            ui.Small, torch ? ui.Gold : ui.Faded, new RectangleF(x, y, w, ui.Small.Height));
+        ui.Spot(area, () => showSheet(i));
     }
 
     static void DrawAllMaps(Graphics g, Rectangle area, Game game, Font font, Brush gold, Brush panel)
