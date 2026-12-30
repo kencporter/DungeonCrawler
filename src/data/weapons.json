@@ -1,0 +1,11 @@
+// New characters get every weapon their skills allow.
+// type: slashing, piercing or bludgeoning. Monsters can be weak to or resist each one.
+[
+  { "name": "Cudgel",         "kind": "weapon", "damage": 3, "type": "bludgeoning" },
+  { "name": "Dagger",         "kind": "weapon", "damage": 3, "type": "piercing",    "skill": "Blades",    "rank": 1 },
+  { "name": "Short Sword",    "kind": "weapon", "damage": 5, "type": "slashing",    "skill": "Blades",    "rank": 1 },
+  { "name": "Hand Axe",       "kind": "weapon", "damage": 6, "type": "slashing",    "skill": "Blades",    "rank": 2 },
+  { "name": "Mace",           "kind": "weapon", "damage": 5, "type": "bludgeoning", "skill": "Bludgeons", "rank": 1 },
+  { "name": "Maul",           "kind": "weapon", "damage": 8, "type": "bludgeoning", "skill": "Bludgeons", "rank": 2, "twoHanded": true },
+  { "name": "Shortbow",       "kind": "weapon", "damage": 5, "type": "piercing",    "skill": "Ranged",    "rank": 1, "twoHanded": true, "range": 9 }
+]
