@@ -93,12 +93,12 @@ static class BattleChecks
         b.Foes.First().Hp = 0; b.EndTurn(); g.FinishBattle();
         expect(hero.Hp == 1 && g.Battle == null && g.Xp == 0 && g.Level.Packs.Count == 0, "and are back on their feet after a win");
 
-        // Losing, and camping.
+        // Losing.
         g = NewGame(levels, Classic(), 1, 6, 7, 4);
         b = Start(g, Group(5, 7, "goblin"), Dir.West);
         foreach (var h in b.Heroes) h.Hp = 0;
         b.EndTurn(); g.FinishBattle();
-        expect(b.Outcome == Outcome.Lost && g.Depth == 0 && g.Party.All(c => !c.Dead && c.Hp > 0), "a beaten party wakes by the entrance");
+        expect(b.Outcome == Outcome.Lost && g.InTown && g.Party.All(c => !c.Dead && c.Hp > 0), "a beaten party wakes in town");
 
         // Running into monsters.
         g = NewGame(levels, Classic(), 0, 5, 4, 5);

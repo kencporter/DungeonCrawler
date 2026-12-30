@@ -20,6 +20,7 @@ sealed class SaveGame
     public int TorchLeft { get; set; }
     public bool TorchLit { get; set; }
     public int Xp { get; set; }
+    public bool InTown { get; set; }
     public List<LevelState> Levels { get; set; } = [];
 
     public static string DefaultPath => Path.Combine(

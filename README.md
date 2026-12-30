@@ -66,7 +66,9 @@ All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json`
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 
-Still simplified: camping at the entrance stairs stands in for town (it heals, revives and refills torches, but monsters return), the fallen are carried along automatically, and XP is counted but not spent. Quick actions and reactions arrive with leveling up.
+The stairs up from the first level lead to town, to rest, revive the dead and save. Monsters return each time you go back down.
+
+Still simplified: everything in town is free, the fallen are carried along automatically, and XP is counted but not spent. Quick actions and reactions arrive with leveling up.
 
 ## Milestones
 

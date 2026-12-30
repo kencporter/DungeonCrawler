@@ -21,7 +21,7 @@ sealed class Screen
         g.PixelOffsetMode = PixelOffsetMode.Default;
     }
 
-    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null)
+    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null, Action<Keys>? press = null)
     {
         var g = ui.G;
         g.Clear(Ui.BackColor);
@@ -37,6 +37,7 @@ sealed class Screen
         if (overlay == Overlay.Map) DrawAllMaps(g, view, game, ui.Bold, ui.Gold, ui.Panel);
         else if (overlay == Overlay.Sheet) SheetView.Draw(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, member, showSheet);
         else if (battle != null) battle.Draw(ui, view, time);
+        else if (game.InTown) TownView.Draw(ui, view, game, time, press ?? (_ => { }));
         else DrawView(g, view, game, cam, time);
 
         g.FillRectangle(ui.Panel, map);
@@ -50,12 +51,17 @@ sealed class Screen
             ui.Text(text, f, b, new RectangleF(status.Left + pad, y, status.Width - 2 * pad, f.Height));
             y += f.Height * 1.08f;
         }
-        Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
-        Row(game.Here.MagicDark ? "Facing: ???" : $"Facing: {game.Facing}", ui.Body, ui.Ink);
-        Row($"Light: {game.LightName}", ui.Body, ui.Ink);
+        if (game.InTown) Row("Town", ui.Bold, ui.Gold);
+        else
+        {
+            Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
+            Row(game.Here.MagicDark ? "Facing: ???" : $"Facing: {game.Facing}", ui.Body, ui.Ink);
+            Row($"Light: {game.LightName}", ui.Body, ui.Ink);
+        }
         Row($"Torches: {game.Torches}     Turn: {game.Turns}     XP: {game.Xp}", ui.Body, ui.Ink);
         y += pad / 2f;
-        foreach (var help in battle != null ? ["Arrows   step", "F   attack, F again to confirm", "1-9   cast a spell", "B   brace: harder to hit", "R   run: move again, no action", "H   help the fallen", "Space   end turn", "Gold tiles   escape", "Mouse   point for odds, click to act"] : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
+        foreach (var help in battle != null ? ["Arrows   step", "F   attack, F again to confirm", "1-9   cast a spell", "B   brace: harder to hit", "R   run: move again, no action", "H   help the fallen", "Space   end turn", "Gold tiles   escape", "Mouse   point for odds, click to act"]
+                 : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave"] : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
                      "T   light or put out torch", "1-4   pass the torch", "X   wait a turn", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave" })
             Row(help, ui.Small, ui.Faded);
 
@@ -171,6 +177,7 @@ sealed class Screen
                     }
             }
 
+        if (game.InTown) return;
         if (depth == game.Depth)
             foreach (var p in level.Packs.Where(p => p.Visible || p.Heard))
             {
