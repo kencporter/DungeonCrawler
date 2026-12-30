@@ -14,7 +14,7 @@
 
   "baseHp": 10,
   "hpPerEndurance": 3,
-  "baseSpellsKnown": 3,         // plus or minus 1 for each point of Intellect away from startAttribute
+  "baseSpellsKnown": 0,         // plus 1 for each point spent on Intellect or Spirit (whichever is higher), so costly points give more
   "torchSteps": 150,
   "torches": 3,
   "torchPrice": 5,
@@ -37,20 +37,25 @@
     "slowedSteps": 2,
     "wardBlocks": 3,
     "spellRounds": 3,           // how long wards and hexes last
-    "downRounds": 3             // how long a fallen character can wait for help
+    "downRounds": 3,            // how long a fallen character can wait for help
+
+    // For each skill rank or attribute point someone is short of what an item needs:
+    "untrainedHit": -10,        // weapons and shields: chance to hit
+    "untrainedSteps": 1,        // armor: steps lost each turn
+    "untrainedSpell": 15        // armor and shields: chance, in percent, that a spell fails (95 at most)
   },
 
   "attributes": [
-    { "name": "Strength",   "about": "Melee damage, pushing enemies and forcing stuck doors." },
-    { "name": "Agility",    "about": "Acting early in a fight, dodging and moving quietly." },
+    { "name": "Strength",   "about": "Hitting hard and true in melee, and handling heavy gear." },
+    { "name": "Agility",    "about": "Dodging, extra steps, acting early in a fight, and bows." },
     { "name": "Endurance",  "about": "More health. Resists poison and other hazards." },
     { "name": "Perception", "about": "Ranged accuracy. Senses monsters, traps and secret doors." },
-    { "name": "Intellect",  "about": "How many spells you know, and the power of offensive magic." },
-    { "name": "Spirit",     "about": "Power of healing, buffs and debuffs. Resists fear and magic." }
+    { "name": "Intellect",  "about": "Power of offensive magic. Each point you spend lets you know one more spell." },
+    { "name": "Spirit",     "about": "Power of healing and protection. Each point you spend lets you know one more spell." }
   ],
 
   "skills": [
-    { "name": "Blades",        "attribute": "Agility",    "about": "Daggers, swords and axes. They cut and stab, but struggle against heavy armor." },
+    { "name": "Blades",        "attribute": "Strength",   "about": "Swords, axes and daggers (which can use Agility). Weaker against heavy armor." },
     { "name": "Bludgeons",     "attribute": "Strength",   "about": "Clubs, maces and mauls. They crush bone and shrug off armor." },
     { "name": "Ranged",        "attribute": "Perception", "about": "Bows and crossbows. Strong at a distance, but they need both hands." },
     { "name": "Shields",       "attribute": "Strength",   "about": "Block blows and hold a doorway for the people behind you." },
@@ -66,13 +71,17 @@
 
   // Anything not listed stays at startAttribute, or rank 0.
   "readyMade": [
-    { "name": "Brann",   "attributes": { "Strength": 7, "Endurance": 7, "Spirit": 5, "Intellect": 3 },
-                         "skills": { "Blades": 1, "Shields": 1, "Armor": 1 } },
-    { "name": "Wren",    "attributes": { "Perception": 7, "Agility": 7 },
-                         "skills": { "Ranged": 1, "Stealth": 1, "Thievery": 1 } },
-    { "name": "Odile",   "attributes": { "Spirit": 7, "Intellect": 6, "Endurance": 5, "Perception": 5 },
-                         "skills": { "Restoration": 2 } },
-    { "name": "Cassian", "attributes": { "Intellect": 7, "Perception": 6, "Spirit": 5, "Agility": 5 },
-                         "skills": { "Elemental": 2 } }
+    { "name": "Fighter", "attributes": { "Strength": 8, "Endurance": 6 },
+                         "skills": { "Blades": 1, "Shields": 1, "Armor": 1 },
+                         "about": "Tough and strong. Stands in front and protects the others." },
+    { "name": "Healer",  "attributes": { "Spirit": 7, "Perception": 6, "Intellect": 5, "Strength": 5 },
+                         "skills": { "Restoration": 1, "Warding": 1, "Hexes": 1 },
+                         "about": "Heals the wounded, shields allies and slows enemies." },
+    { "name": "Wizard",  "attributes": { "Intellect": 8, "Endurance": 6 },
+                         "skills": { "Elemental": 2 },
+                         "about": "Burns enemies from afar. Best kept at the back." },
+    { "name": "Thief",   "attributes": { "Perception": 7, "Agility": 6, "Endurance": 6 },
+                         "skills": { "Ranged": 1, "Thievery": 1, "Stealth": 1 },
+                         "about": "Quick on their feet, and shoots a bow from a distance." }
   ]
 }

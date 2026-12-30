@@ -37,17 +37,22 @@ static class TownChecks
 
         // Shopping.
         var r = Rules.Current;
-        Item rapier = r.Item("Rapier")!, robe = r.Item("Padded Robe")!, staff = r.Item("Quarterstaff")!, sword = r.Item("Long Sword")!;
+        Item rapier = r.Item("Rapier")!, robe = r.Item("Padded Robe")!, staff = r.Item("Staff")!, sword = r.Item("Broadsword")!, master = r.Item("Longsword")!;
+        g.Party[0].Attributes["Agility"] = 6;
+        g.Party[2].Skills["Bludgeons"] = 1;
         expect(g.Party.All(c => c.Pack.All(i => !r.Item(i)!.ShopOnly)), "nobody starts with what the shop keeps for itself");
         g.Buy(0, rapier);
         expect(g.Gold == 0 && !g.Party[0].Pack.Contains("Rapier"), "nothing can be bought without the gold");
         g.Gold = 400;
+        g.Buy(0, master);
+        expect(g.Gold == 400, "master weapons aren't for sale");
         g.Buy(0, sword);
-        expect(g.Gold == 400, "nor without the skill to use it");
+        expect(g.Gold == 400 - sword.Price && g.Party[0].Weapon == "Short Sword", "gear they can't handle well can be bought, but isn't readied");
+        g.Gold = 400;
         g.Buy(0, rapier); g.Buy(0, rapier);
         expect(g.Gold == 400 - rapier.Price && g.Party[0].Weapon == "Rapier" && g.Party[0].Pack.Count(i => i == "Rapier") == 1, "better gear is bought once and readied");
         g.Buy(2, staff);
-        expect(g.Party[2].Pack.Contains("Quarterstaff") && g.Party[2].Weapon == "Cudgel", "but the torch bearer doesn't take up a two-handed weapon");
+        expect(g.Party[2].Pack.Contains("Staff") && g.Party[2].Weapon == "Cudgel", "but the torch bearer doesn't take up a two-handed weapon");
         int gold = g.Gold;
         g.Sell(0, rapier);
         expect(g.Gold == gold + rapier.Price / 2 && g.Party[0].Weapon == null && !g.Party[0].Pack.Contains("Rapier"), "selling gives back half, and empties their hand");
@@ -58,6 +63,8 @@ static class TownChecks
         save = g.Save().Copy();
         expect(new Game(levels, save.Party, save).Gold == g.Gold, "gold is saved");
         Shot("52-shop", new Size(1280, 800), Overlay.Shop);
+        g.Gold = 300;
+        Shot("54-shop-healer", new Size(1280, 800), Overlay.Shop, 1);
         g.Gold = 55;
         Shot("53-shop-small", new Size(884, 600), Overlay.Shop, 3);
 

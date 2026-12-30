@@ -13,6 +13,16 @@ sealed class BattleView
     (int X, int Y)? hover;
     RectangleF grid;
     double nextStep;
+    Unit? watched;              // the monster whose turn has been pointed out
+    readonly Dictionary<Unit, PointF> shown = [];       // where units are drawn while they glide to their tile
+    double drawn = -1;
+
+    static readonly (string Name, double Speed)[] Paces = [("Slow", 0.65), ("Normal", 1), ("Fast", 2)];
+    static int pace = 1;        // kept from fight to fight
+    static double Wait(double seconds) => seconds / Paces[pace].Speed;
+    public static string PaceName => Paces[pace].Name;
+    public static void NextPace() => pace = (pace + 1) % Paces.Length;
+    const double StepTime = 0.32, EffectTime = 1.5;
     string hint = "";
 
     public BattleView(Game game) { (this.game, battle) = (game, game.Battle!); nextStep = -1; }
@@ -27,18 +37,22 @@ sealed class BattleView
     public bool Tick(double now)
     {
         foreach (var e in battle.Effects) if (e.Born < 0) e.Born = now;
-        battle.Effects.RemoveAll(e => now - e.Born > 1.1);
+        battle.Effects.RemoveAll(e => now - e.Born > Wait(EffectTime));
         if (nextStep < 0) nextStep = now + 0.7;     // a moment to take in the scene
         if (now < nextStep) return false;
         if (battle.Outcome != Outcome.None) return battle.Effects.Count == 0;
         var u = battle.Active;
         if (!u.IsHero)
         {
+            // First show whose turn it is, then one thing at a time.
+            if (watched != u) { watched = u; nextStep = now + Wait(0.6); return false; }
             bool acted = u.Acted;
+            var (x, y) = (u.X, u.Y);
             battle.MonsterStep();
-            nextStep = now + (battle.Outcome != Outcome.None ? 0.6 : u.Acted && !acted ? 0.55 : 0.16);
+            nextStep = now + (u.Acted && !acted ? Wait(1.2) : (u.X, u.Y) != (x, y) ? Wait(StepTime) : 0.1);
+            if (battle.Outcome != Outcome.None || battle.Active != u) watched = null;
         }
-        else if (battle.Finished) { StopAiming(); battle.EndTurn(); nextStep = now + 0.35; }
+        else if (battle.Finished) { StopAiming(); battle.EndTurn(); nextStep = now + Wait(0.6); }
         return false;
     }
 
@@ -88,6 +102,7 @@ sealed class BattleView
 
     public bool Key(Keys key)
     {
+        if (key == Keys.P) { NextPace(); return true; }
         if (!PlayersTurn) return key is not (Keys.F5 or Keys.Escape);
         Dir? d = key switch { Keys.Up or Keys.W => Dir.North, Keys.Right or Keys.D => Dir.East, Keys.Down or Keys.S => Dir.South, Keys.Left or Keys.A => Dir.West, _ => null };
         if (d is { } dir)
@@ -195,15 +210,35 @@ sealed class BattleView
             g.Restore(state);
             ui.Centre(u.Hero!.Dead ? "✝" : u.Stable ? "✓" : u.DownRounds.ToString(), ui.Bold, u.Stable ? ui.Gold : ui.Red, r);
         }
+        float glide = drawn < 0 ? 0 : (float)((time - drawn) / Wait(StepTime * 0.8));
+        drawn = time;
         foreach (var u in battle.Units.Where(u => u.Standing))
         {
-            var r = At(u.X, u.Y);
+            // Single steps glide; longer walks and spells jump, so nobody slides through a wall.
+            var p = shown.GetValueOrDefault(u, new PointF(u.X, u.Y));
+            float dx = u.X - p.X, dy = u.Y - p.Y, far = Math.Abs(dx) + Math.Abs(dy);
+            p = far > 1.5f || far <= glide ? new PointF(u.X, u.Y) : new PointF(p.X + dx / far * glide, p.Y + dy / far * glide);
+            shown[u] = p;
+            var r = new RectangleF(grid.X + p.X * s, grid.Y + p.Y * s, s, s);
+            // Whoever strikes lunges at the target.
+            if (battle.Effects.FindLast(e => e.Melee && e.Born >= 0 && (e.FromX, e.FromY) == (u.X, u.Y)) is { } blow && time - blow.Born < 0.3)
+            {
+                float lunge = 0.45f * s * (float)Math.Sin((time - blow.Born) / 0.3 * Math.PI);
+                r.Offset(Math.Sign(blow.X - u.X) * lunge, Math.Sign(blow.Y - u.Y) * lunge);
+            }
             if (u == active) { using var glow = new SolidBrush(Color.FromArgb(110, Ui.GoldColor)); g.FillRectangle(glow, r); }
             if (u.Warded > 0) { using var ward = new Pen(Color.FromArgb(200, 150, 190, 255), 2); g.DrawEllipse(ward, r.X + 1, r.Y + 1, s - 3, s - 3); }
             (u.IsHero ? Sprite.Of(u.Hero!, u.Index, game.HoldsTorch(u.Index)) : Sprite.Of(u.Foe!.Kind)).Draw(g, new RectangleF(r.X + s * 0.05f, r.Y, s * 0.9f, s * 0.9f));
             g.FillRectangle(Brushes.Black, r.X + 2, r.Bottom - 4, s - 4, 3);
             using var life = new SolidBrush(u.Wound switch { Wound.Critical => Color.FromArgb(240, 70, 55), Wound.Wounded => Color.FromArgb(240, 180, 60), _ => Color.FromArgb(110, 200, 90) });
             g.FillRectangle(life, r.X + 2, r.Bottom - 4, (s - 4) * (float)u.Hp / u.MaxHp, 3);
+            if (u.Number > 0)
+            {
+                var tag = new RectangleF(r.X, r.Y, ui.Small.Height * 0.8f, ui.Small.Height * 0.85f);
+                using var back = new SolidBrush(Color.FromArgb(170, 0, 0, 0));
+                g.FillRectangle(back, tag);
+                ui.Centre(u.Number.ToString(), ui.Small, ui.Ink, tag);
+            }
         }
         if (aiming) { using var pick = new Pen(Color.White, 2); var r = At(cursor.X, cursor.Y); g.DrawRectangle(pick, r.X, r.Y, s, s); }
 
@@ -213,7 +248,8 @@ sealed class BattleView
             var to = At(e.X, e.Y);
             if (e.FromX >= 0)
             {
-                if (age > 0.22) continue;
+                if (age < Wait(0.9)) { using var mark = new Pen(Color.FromArgb(255, 90, 70), 2); g.DrawRectangle(mark, to.X, to.Y, s, s); }
+                if (e.Melee || age > 0.22) continue;
                 var from = At(e.FromX, e.FromY);
                 float t = (float)Math.Clamp(age / 0.22, 0, 1), px = from.X + (to.X - from.X) * t + s / 2f, py = from.Y + (to.Y - from.Y) * t + s / 2f;
                 using var shot = new SolidBrush(e.Color);
@@ -222,7 +258,7 @@ sealed class BattleView
             }
             // Several messages on one tile stack upwards.
             int above = battle.Effects.TakeWhile(o => o != e).Count(o => o.FromX < 0 && o.X == e.X && o.Y == e.Y);
-            var spot = new RectangleF(to.X - 60, to.Y - (float)(age * s * 0.7) - above * ui.Bold.Height * 0.9f, s + 120, s);
+            var spot = new RectangleF(to.X - 60, to.Y - (float)(age / Wait(EffectTime) * s * 0.77) - above * ui.Bold.Height * 0.9f, s + 120, s);
             ui.Centre(e.Text, ui.Bold, Brushes.Black, new RectangleF(spot.X + 1.5f, spot.Y + 1.5f, spot.Width, spot.Height));
             using var text = new SolidBrush(e.Color);
             ui.Centre(e.Text, ui.Bold, text, spot);
@@ -257,7 +293,8 @@ sealed class BattleView
         }
         y += 3;
         bool can = active.CanAct;
-        Order($"F  Attack ({battle.Weapon(active).Name})", () => Aim(null), can, aiming && spell == null);
+        var sidearm = battle.Sidearm(active);
+        Order($"F  Attack ({battle.Weapon(active).Name}{(sidearm == null ? "" : $" or {sidearm.Name}")})", () => Aim(null), can, aiming && spell == null);
         int n = 1;
         foreach (var s in active.Hero!.Spells) { var each = s; Order($"{n++}  {s.Name} ({s.Cost})", () => Aim(each), battle.CanCast(active, s), aiming && spell == s); }
         if (battle.Fallen() is { } friend) Order($"H  Help {friend.Name}", () => Do(battle.Help, ""), can);
@@ -265,6 +302,8 @@ sealed class BattleView
         Order("R  Run", () => Do(battle.Dash, ""), can && active.Wound != Wound.Critical);
         Order("Space  End turn", EndTurn, true);
         y += 4;
+
+        if (active.Hero!.Spells.Any() && battle.SpellFailure(active) is > 0 and var fail) Line($"Armor: spells fail {fail}%", ui.Small, ui.Red);
 
         // What the mouse or the aim is on.
         var at = aiming ? cursor : hover ?? (-1, -1);
@@ -275,7 +314,8 @@ sealed class BattleView
             {
                 var o = spell == null ? battle.AttackOdds(active, u) : battle.SpellOdds(active, spell, u);
                 Line($"Hit {o.Solid}%  Graze {o.Glance}%", ui.Body, ui.Ink);
-                Line($"Miss {o.Miss}%  Damage ~{o.Damage}", ui.Body, ui.Ink);
+                Line($"Miss {o.Miss}%  Damage {o.Low}-{o.High}", ui.Body, ui.Ink);
+                if (spell == null && sidearm != null) Line($"With the {battle.Weapon(active, u).Name.ToLower()}", ui.Small, ui.Faded);
                 if (!aiming && !battle.CanAttack(active, u)) Line("Out of reach", ui.Small, ui.Faded);
             }
             else if (u.IsHero && spell?.Kind == "heal") Line($"Heals up to {Battle.HealAmount(active.Hero!, spell)}", ui.Body, ui.Ink);

@@ -38,6 +38,6 @@ torch 3,9 west unlit
 dark 6,3 8,5
 # Monsters: a square, then how many of each. Changing these doesn't disturb saved games.
 monsters 2,4 rat*3
-monsters 7,8 goblin*2 goblin_archer*1
+patrol 7,8 goblin*2 goblin_archer*1
 monsters 1,0 skeleton*1
 monsters 7,1 rat*4

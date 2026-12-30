@@ -122,10 +122,10 @@ sealed class Level
             }
             var (cx, cy) = At(p[1]);
             var cell = level.cells[cx, cy];
-            if (p[0] == "monsters")
+            if (p[0] is "monsters" or "patrol")
             {
                 if (cell.Stairs != 0) throw Bad($"'{line}' is on the stairs, which are kept safe");
-                var pack = new Pack { X = cx, Y = cy, HomeX = cx, HomeY = cy };
+                var pack = new Pack { X = cx, Y = cy, HomeX = cx, HomeY = cy, Patrol = p[0] == "patrol" };
                 foreach (var group in p.Skip(2))
                 {
                     var parts = group.Split('*');
@@ -154,7 +154,7 @@ sealed class Level
                 default: throw Bad($"unknown line '{line}'");
             }
         }
-        level.oldSignature = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines.Where(l => !l.StartsWith("monsters"))))))[..16];
+        level.oldSignature = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines.Where(l => !l.StartsWith("monsters") && !l.StartsWith("patrol"))))))[..16];
         level.signature = Hash(level.Structure());
         level.ResetPacks();
         level.UpdateLight();
@@ -246,7 +246,7 @@ sealed class Level
         var lines = comments.Concat(MapLines()).Append("name " + (Name.Trim() == "" ? "Unnamed" : Name.Trim()));
         if (StartX >= 0) lines = lines.Append($"start {StartX},{StartY} {Side(StartFacing)}");
         lines = lines.Concat(Features(true)).Concat(startPacks.Select(p =>
-            $"monsters {p.X},{p.Y} " + string.Join(" ", p.Members.GroupBy(m => m.Kind).Select(g => $"{g.Key.Replace(' ', '_')}*{g.Count()}"))));
+            $"{(p.Patrol ? "patrol" : "monsters")} {p.X},{p.Y} " + string.Join(" ", p.Members.GroupBy(m => m.Kind).Select(g => $"{g.Key.Replace(' ', '_')}*{g.Count()}"))));
         return string.Join("\n", lines) + "\n";
     }
 
@@ -266,12 +266,56 @@ sealed class Level
         return true;
     }
 
-    public void SetPack(int x, int y, IEnumerable<string> kinds)
+    public void SetPack(int x, int y, IEnumerable<string> kinds, bool patrol = false)
     {
         startPacks.RemoveAll(p => p.X == x && p.Y == y);
         var members = kinds.Select(k => new Monster { Kind = k, Hp = Rules.Current.Monster(k)!.Hp }).ToList();
-        if (members.Count > 0 && cells[x, y].Stairs == 0) startPacks.Add(new Pack { X = x, Y = y, HomeX = x, HomeY = y, Members = members });
+        if (members.Count > 0 && cells[x, y].Stairs == 0) startPacks.Add(new Pack { X = x, Y = y, HomeX = x, HomeY = y, Patrol = patrol, Members = members });
     }
+
+    /// <summary>
+    /// The stops a patrol walks between, in order: its home, then up to three squares as far as possible from the others.
+    /// Always the same for the same map, so a route can be learned. Stops are never close to where the party comes in.
+    /// </summary>
+    public List<(int X, int Y)> Route(Pack p)
+    {
+        var stops = new List<(int X, int Y)> { (p.HomeX, p.HomeY) };
+        var away = new List<int[,]> { Distances(p.HomeX, p.HomeY, p.OpensDoors) };
+        var entrances = new List<int[,]>();
+        for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) if (cells[x, y].Stairs < 0 || (x, y) == (StartX, StartY)) entrances.Add(Distances(x, y, true));
+        while (stops.Count < 4)
+        {
+            var (best, far) = ((X: -1, Y: -1), 3);
+            for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
+                {
+                    if (away[0][x, y] < 0 || cells[x, y].Stairs != 0 || entrances.Any(e => e[x, y] is >= 0 and <= 3)) continue;
+                    int near = away.Min(d => d[x, y]);
+                    if (near > far) (best, far) = ((x, y), near);
+                }
+            if (best.X < 0) break;
+            stops.Add(best);
+            away.Add(Distances(best.X, best.Y, p.OpensDoors));
+        }
+        return stops;
+    }
+
+    /// <summary>The squares a patrol passes through on its way round, for the editor.</summary>
+    public List<(int X, int Y)> RoutePath(Pack p)
+    {
+        var stops = Route(p);
+        var path = new List<(int X, int Y)> { stops[0] };
+        foreach (var stop in stops.Skip(1).Append(stops[0]))
+        {
+            var d = Distances(stop.X, stop.Y, p.OpensDoors);
+            for (var (x, y) = path[^1]; d[x, y] > 0; path.Add((x, y))) { int s = Toward(d, x, y, p.OpensDoors); x += Dirs.Dx[s]; y += Dirs.Dy[s]; }
+        }
+        return path;
+    }
+
+    /// <summary>The side of a square that leads one step closer, by a table of distances.</summary>
+    int Toward(int[,] d, int x, int y, bool doors) => Enumerable.Range(0, 4).First(s =>
+        cells[x, y].Sides[s] is var e && (e.Passable || (doors && e.Kind == EdgeKind.Door)) && d[x + Dirs.Dx[s], y + Dirs.Dy[s]] == d[x, y] - 1);
 
     /// <summary>A copy with squares added or removed on the east and south sides.</summary>
     public Level Resized(int w, int h)
@@ -332,6 +376,7 @@ sealed class Level
         }
         foreach (var p in s.Packs ?? []) p.Members.RemoveAll(m => m.Hp <= 0);       // a save from the middle of a fight
         if (s.Packs != null) Packs = s.Packs.Where(p => Contains(p.X, p.Y) && p.Members.Count > 0 && p.Members.All(m => Rules.Current.Monster(m.Kind) != null)).ToList();
+        foreach (var p in Packs) p.Patrol = startPacks.Any(o => o.Patrol && (o.HomeX, o.HomeY) == (p.HomeX, p.HomeY));
         UpdateLight();
         return true;
     }

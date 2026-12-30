@@ -23,16 +23,16 @@ static class ShopView
         }
         y += b + pad;
 
-        // What they can use comes first, then what they could with more training.
-        var wares = r.Items.Where(i => i.Price > 0 && !c.Pack.Contains(i.Name)).OrderBy(i => !c.CanUse(i)).ToList();
+        // What they can use well comes first, then what they would be clumsy with.
+        var wares = r.Items.Where(i => i.Price > 0 && !c.Pack.Contains(i.Name)).OrderBy(i => c.Shortfall(i) > 0).ToList();
         var goods = c.Pack.Select(r.Item).OfType<Item>().Where(i => i.Price > 0).ToList();
         float top = y, line = Math.Min(ui.Body.Height * 1.4f, (area.Bottom - pad - top) / (Math.Max(wares.Count + 1, goods.Count) + 1));
 
-        void Row(string text, string price, Action act, bool enabled)
+        void Row(string text, string price, Action act, bool enabled, bool clumsy = false)
         {
             var spot = new RectangleF(x, y, column, line - 2);
             if (enabled) { ui.G.FillRectangle(ui.Raised, spot); ui.Spot(spot, act); }
-            ui.Text(text, ui.Body, enabled ? ui.Ink : ui.Dim, new RectangleF(x, y, column * 0.8f, line - 2));
+            ui.Text(text, ui.Body, !enabled ? ui.Dim : clumsy ? ui.Red : ui.Ink, new RectangleF(x, y, column * 0.8f, line - 2));
             ui.Text(price, ui.Bold, enabled ? ui.Gold : ui.Dim, new RectangleF(x + column * 0.8f, y, column * 0.2f, line - 2));
             y += line;
         }
@@ -41,7 +41,7 @@ static class ShopView
         y += line;
         Row("Torch (for the party)", r.TorchPrice.ToString(), game.BuyTorch, game.Gold >= r.TorchPrice);
         foreach (var item in wares)
-            Row($"{item.Name} ({(c.CanUse(item) ? item.Detail : item.Needs)})", item.Price.ToString(), () => game.Buy(member, item), c.CanUse(item) && game.Gold >= item.Price);
+            Row($"{item.Name} ({(c.Shortfall(item) > 0 ? "needs " : "")}{c.Describe(item)})", item.Price.ToString(), () => game.Buy(member, item), game.Gold >= item.Price, c.Shortfall(item) > 0);
 
         x += column + pad * 2;
         y = top;

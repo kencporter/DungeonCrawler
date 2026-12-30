@@ -19,7 +19,7 @@ static class SheetView
         ui.Button("Close", new RectangleF(area.Right - pad - b * 3, y, b * 3, b), () => show(-1));
         y += ui.Title.Height + pad;
         var (main, off) = c.Hands(torch);
-        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {main?.Damage ?? 1} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     {(c.MaxMagic > 0 ? $"Magic {c.Magic}/{c.MaxMagic}     " : "")}Can know {c.SpellsKnown} spells",
+        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {(main == null ? "1" : $"{main.Low}-{main.High}")} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     {(c.MaxMagic > 0 ? $"Magic {c.Magic}/{c.MaxMagic}     " : "")}{(c.SpellsKnown > 0 ? $"Knows {c.Spells.Count()} of {c.SpellsKnown} spells" : "")}",
             ui.Body, ui.Ink, new RectangleF(x, y, area.Width - pad * 3, ui.Body.Height));
         y += ui.Body.Height + pad;
 
@@ -52,6 +52,10 @@ static class SheetView
         Line(x, "In hand", ui.Bold, ui.Gold);
         Line(x, main?.Name ?? "Nothing", ui.Body, ui.Ink);
         Line(x, torch ? $"Torch ({game.TorchLeft} turns)" : main is { TwoHanded: true } ? "(both hands)" : off?.Name ?? "Nothing", ui.Body, torch ? ui.Gold : ui.Ink);
+        // What using things they can't handle costs them.
+        if (c.HandlingHit(main ?? new Item("", ""), torch) is < 0 and var clumsy) Line(x, $"Clumsy: {clumsy}% to hit", ui.Body, ui.Red);
+        if (c.Shortfall(r.Item(c.Armor)) > 0) Line(x, $"Armor: only {c.Steps} step{(c.Steps == 1 ? "" : "s")} a turn", ui.Body, ui.Red);
+        if (c.Spells.Any() && c.SpellFailure(torch) is > 0 and var fail) Line(x, $"Spells fail {fail}% of the time in a fight", ui.Body, ui.Red);
         y += line / 2;
         Line(x, "Gear (click to use or put away)", ui.Bold, ui.Gold);
         foreach (var item in c.Pack.Select(r.Item).OfType<Item>())
@@ -61,13 +65,14 @@ static class SheetView
             var spot = new RectangleF(x, y, column, line);
             if (chosen) ui.G.FillRectangle(ui.Raised, spot);
             if (game.Battle == null) ui.Spot(spot, () => c.ToggleEquip(item));
-            string detail = c.CanUse(item) ? item.Detail : item.Needs;
-            Line(x, $"{item.Name} ({detail}){(chosen && idle ? " - stowed" : "")}", ui.Body, chosen && !idle ? ui.Ink : ui.Faded);
+            bool lacking = c.Shortfall(item) > 0;
+            Line(x, $"{item.Name} ({c.Describe(item)}){(chosen && idle ? " - stowed" : item == c.Sidearm(torch) ? " - at range" : "")}", ui.Body, lacking ? ui.Red : chosen && !idle ? ui.Ink : ui.Faded);
         }
         y += line / 2;
         if (y + b <= area.Bottom)
             ui.Button(torch ? "Holding the torch" : game.TorchLit ? "Take the torch" : member == game.Bearer ? "Carries the next torch" : "Carry the next torch",
                 new RectangleF(x, y, column, b), () => game.PassTorch(member), member != game.Bearer && game.Battle == null && !c.Dead);
+
 
         // Spells go under the attributes, where there is room.
         x = area.Left + pad * 1.5f; y = top + line * (r.Attributes.Count + 1.5f);

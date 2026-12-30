@@ -184,8 +184,8 @@ sealed class Sprite
     public static Sprite Of(Character c, int index, bool torch)
     {
         var (main, off) = c.Hands(torch);
-        string weapon = main switch { null => "", { Range: > 1 } => Bow, { Type: "bludgeoning", TwoHanded: false, Skill: "" } when c.MaxMagic > Rules.Current.BaseMagic => Staff, { Type: "bludgeoning" } => Club, _ => Blade };
-        string left = torch ? Torch : off != null ? Shield : "", head = c.Blocks(false) >= 2 ? Helmet : "", key = $"{index}|{weapon}|{left}|{head}";
+        string weapon = main switch { null => "", { Range: > 1 } => Bow, { Type: "bludgeoning", Blocks: > 0 } => Staff, { Type: "bludgeoning" } => Club, _ => Blade };
+        string left = torch ? Torch : off != null ? Shield : "", head = Rules.Current.Item(c.Armor)?.Blocks >= 2 ? Helmet : "", key = $"{index}|{weapon}|{left}|{head}";
         if (!heroes.TryGetValue(key, out var s))
             heroes[key] = s = new Sprite(Hero, Tunics[index % Tunics.Length], new[] { weapon, left, head }.Where(p => p != "").ToArray());
         return s;

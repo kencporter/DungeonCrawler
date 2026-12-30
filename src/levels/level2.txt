@@ -31,7 +31,7 @@ torch 0,3 west unlit
 dark 0,5 2,6
 monsters 5,5 skeleton*3
 monsters 2,9 goblin*3 goblin_archer*2
-monsters 5,1 goblin*2 goblin_archer*1
+patrol 5,1 goblin*2 goblin_archer*1
 monsters 1,1 rat*5
 monsters 8,5 spider*3
 monsters 5,9 ogre*1

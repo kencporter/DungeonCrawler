@@ -38,7 +38,7 @@ sealed class LevelEditor
     readonly Dictionary<string, int> group = [];
     int current;
     Tool tool = Tool.Wall;
-    bool showLight = true, naming, monstersInTest = true;
+    bool showLight = true, naming, monstersInTest = true, patrol;
     string message = "";
     RectangleF map;
     PointF mouse;
@@ -259,7 +259,7 @@ sealed class LevelEditor
                 break;
             case Tool.Monsters:
                 if (!erase && cell.Stairs != 0) { message = "Stairs are kept clear of monsters."; break; }
-                Level.SetPack(s.X, s.Y, erase ? [] : group.SelectMany(k => Enumerable.Repeat(k.Key, k.Value)));
+                Level.SetPack(s.X, s.Y, erase ? [] : group.SelectMany(k => Enumerable.Repeat(k.Key, k.Value)), patrol);
                 break;
             case Tool.Start when !erase:
                 if (current != 0) { message = "The party always starts on the first level."; break; }
@@ -289,6 +289,7 @@ sealed class LevelEditor
             case Keys.PageUp: Show(current - 1); return true;
             case Keys.PageDown: Show(current + 1); return true;
             case Keys.P: Test(true); return true;
+            case Keys.R when tool == Tool.Monsters: patrol = !patrol; return true;
             case Keys.L: showLight = !showLight; return true;
             case Keys.Escape: leave(); return true;
             default: return false;
@@ -341,10 +342,11 @@ sealed class LevelEditor
 
         // Right side: tools.
         x = w - side - pad; y = top;
-        float bh = Math.Min(line, (h - top - pad * 3) / (Tools.Length + 6 + Rules.Current.Monsters.Count) - 2);
+        float bh = Math.Min(line, (h - top - pad * 3) / (Tools.Length + 7 + Rules.Current.Monsters.Count) - 2);
         foreach (var t in Tools) { var each = t.Tool; ui.Button(t.Label, new RectangleF(x, y, side, bh), () => Choose(each), true, tool == each); y += bh + 2; }
         y += pad / 2;
         if (tool == Tool.Monsters)
+        {
             foreach (var m in Rules.Current.Monsters)
             {
                 int n = group.GetValueOrDefault(m.Name);
@@ -354,6 +356,8 @@ sealed class LevelEditor
                 ui.Button("+", new RectangleF(x + side - bh, y, bh, bh), () => group[m.Name] = n + 1, group.Values.Sum() < BiggestPack);
                 y += bh + 2;
             }
+            ui.Button(patrol ? "R  Walks a route" : "R  Stays near home", new RectangleF(x, y, side, bh), () => patrol = !patrol, true, patrol);
+        }
         y = h - pad - 5 * (bh + 2);
         float halfWide = (side - 3) / 2;
         ui.Button($"L  Light: {(showLight ? "shown" : "hidden")}", new RectangleF(x, y, side, bh), () => showLight = !showLight); y += bh + 2;
@@ -368,7 +372,7 @@ sealed class LevelEditor
         float text = w - side - 3 * pad;
         string help = Tools.First(t => t.Tool == tool).Help + " Right-click removes.";
         ui.Text(message != "" ? message : help, ui.Body, message != "" ? ui.Gold : ui.Ink, new RectangleF(pad, bottom + pad / 2, text, ui.Body.Height));
-        string under = CellAt(mouse) is { } at ? $"{at.X},{at.Y}{(Level.StartPacks.Find(p => (p.X, p.Y) == at) is { } pack ? ": " + pack.Describe() : "")}     " : "";
+        string under = CellAt(mouse) is { } at ? $"{at.X},{at.Y}{(Level.StartPacks.Find(p => (p.X, p.Y) == at) is { } pack ? $": {pack.Describe()}{(pack.Patrol ? ", on patrol" : "")}" : "")}     " : "";
         ui.Text(under + (problems.Count > 0 ? string.Join("  ", problems) : "No problems found."), ui.Small, problems.Count > 0 ? ui.Red : ui.Faded, new RectangleF(pad, bottom + pad / 2 + ui.Body.Height, text, ui.Body.Height));
     }
 
@@ -445,6 +449,15 @@ sealed class LevelEditor
                 if (c.Stairs != 0) ui.Centre(c.Stairs < 0 ? "▲" : "▼", symbol, sky, new RectangleF(cx - s + Dirs.Dx[(int)c.StairsSide] * s * 0.2f, cy - s + Dirs.Dy[(int)c.StairsSide] * s * 0.2f, 2 * s, 2 * s));
             }
 
+        using (var way = new Pen(Color.FromArgb(150, 226, 74, 58), Math.Max(2, s / 18)) { DashStyle = DashStyle.Dash, LineJoin = LineJoin.Round })
+        using (var stop = new SolidBrush(Color.FromArgb(200, 226, 74, 58)))
+            foreach (var p in l.StartPacks.Where(p => p.Patrol))
+            {
+                PointF Middle((int X, int Y) at) => new(map.X + (at.X + 0.5f) * s, map.Y + (at.Y + 0.5f) * s);
+                var path = l.RoutePath(p);
+                if (path.Count > 1) g.DrawLines(way, path.Select(Middle).ToArray());
+                foreach (var at in l.Route(p).Skip(1)) { var m = Middle(at); g.FillEllipse(stop, m.X - s * 0.13f, m.Y - s * 0.13f, s * 0.26f, s * 0.26f); }
+            }
         foreach (var p in l.StartPacks)
         {
             float px = map.X + p.X * s, py = map.Y + p.Y * s;
