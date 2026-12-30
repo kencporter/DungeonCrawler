@@ -108,6 +108,7 @@ static class BattleChecks
         g.Move(0); expect(g.Battle == null && pack.Hunting == false, "resting monsters don't notice you");
         g.Wait(); expect(g.Battle != null && (g.X, g.Y) == (4, 4), "hungry ones come for you, without entering your square");
 
+        SavedMidFight(levels, expect);
         Balance(levels);
         if (shots != null) Pictures(levels, shots);
     }
@@ -167,6 +168,24 @@ static class BattleChecks
     {
         while (b.Outcome == Outcome.None && limit-- > 0) { if (b.Active.IsHero) Play(b); else b.MonsterStep(); }
         return limit > 0;
+    }
+
+    /// <summary>Closing the window saves the game, which must not be a way out of a fight.</summary>
+    static void SavedMidFight(string levels, Action<bool, string> expect)
+    {
+        var g = NewGame(levels, Classic(), 0, 4, 4, 5);
+        var pack = Group(3, 4, "rat", "rat");
+        g.Level.Packs.Add(pack);
+        int health = g.Party[0].Hp;
+        g.Wait();
+        expect(g.Battle != null, "a fight starts");
+        g.Party[0].Hp = 0;
+        pack.Members[0].Hp = 0;
+        var save = g.Save();
+        var back = new Game(levels, save.Party, save);
+        expect(back.Party[0].Hp == health, "saving mid-fight keeps the party as it was before the fight");
+        expect(back.Level.Packs is [{ X: 3, Y: 4, Members.Count: 2 }] && back.Level.Packs[0].Members.All(m => m.Hp == m.Rule.Hp), "and every monster is still waiting");
+        expect((back.X, back.Y, back.Turns) == (4, 4, 1), "in the same place");
     }
 
     static void Balance(string levels)

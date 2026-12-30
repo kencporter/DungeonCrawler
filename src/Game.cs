@@ -77,7 +77,12 @@ sealed class Game
         else Say("The dungeon has shifted since you were last here. You start again from the entrance.");
     }
 
-    public SaveGame Save() => new()
+    SaveGame? beforeBattle;
+
+    /// <summary>What to save. During a fight that is the moment before it began, so quitting is no way out.</summary>
+    public SaveGame Save() => (Battle != null ? beforeBattle : null) ?? Snapshot();
+
+    SaveGame Snapshot() => new()
     {
         Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp,
         Torches = Torches, TorchLeft = TorchLeft, TorchLit = TorchLit, Levels = Levels.Select(l => l.Capture()).ToList()
@@ -299,6 +304,7 @@ sealed class Game
     void Fight(Pack pack, Dir toward)
     {
         if (Battle != null || Party.All(c => c.Dead)) return;
+        beforeBattle = Snapshot().Copy();
         bool caughtOut = !pack.Visible && !pack.Heard, unaware = !pack.Hunting;
         Facing = toward;
         Say(caughtOut && !unaware ? $"Ambush! {Capital(pack.Describe())} rush out at you!"
