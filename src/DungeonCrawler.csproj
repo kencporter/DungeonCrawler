@@ -8,6 +8,10 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Lets the level editor save to the project itself, not to the build folder. -->
+    <AssemblyMetadata Include="SourceFolder" Value="$(MSBuildProjectDirectory)" />
+  </ItemGroup>
+  <ItemGroup>
     <Content Include="levels\*.txt;data\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

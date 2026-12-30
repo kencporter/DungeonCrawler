@@ -9,6 +9,7 @@ static class Checks
     public static int Run(string levels, string? shots)
     {
         var g = new Game(levels, Party.ReadyMade());
+        foreach (var l in g.Levels) l.Packs.Clear();        // these checks are about walking around
         PartyRules(levels);
         for (int i = 0; i < g.Levels.Count; i++) Expect(Unreachable(g.Levels[i]) == 0, $"level {i + 1}: every square can be reached");
 
@@ -57,6 +58,8 @@ static class Checks
         while (g.Torches > 0) { if (!g.TorchLit) g.ToggleTorch(); g.Search(); }
         g.ToggleTorch(); Expect(!g.TorchLit, "torches run out");
 
+        BattleChecks.Run(levels, Expect, shots);
+        EditorChecks.Run(levels, Expect, shots);
         Screens(levels, shots);
         g = new Game(levels, Party.ReadyMade());
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -102,6 +105,7 @@ static class Checks
 
         var g = new Game(levels, Party.ReadyMade());
         Expect(g.TorchBearer.TorchStows() == null, "the torch starts with someone who loses nothing by holding it");
+        foreach (var l in g.Levels) l.Packs.Clear();
         g.PassTorch(0); Expect(g.Bearer == 0 && g.Turns == 1 && g.HoldsTorch(0), "passing a lit torch takes a turn");
         g.PassTorch(0); Expect(g.Turns == 1, "passing it to its holder does not");
         g.Move(0); g.Move(0); g.Move(0); g.Party[2].Hp -= 4; g.Turn(1);
@@ -140,7 +144,7 @@ static class Checks
             bmp.Save(Path.Combine(shots, name + ".png"));
         }
         var normal = new Size(1280, 800);
-        Shot("20-title", normal, ui => MainForm.DrawTitle(ui, new Screen(), g, 1, true, "", () => { }, () => { }));
+        Shot("20-title", normal, ui => MainForm.DrawTitle(ui, new Screen(), g, 1, true, "", () => { }, () => { }, () => { }));
         Shot("21-create", normal, blank.Draw);
         Shot("22-create-ready-small", new Size(884, 600), full.Draw);
         Shot("23-party", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { }));

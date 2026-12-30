@@ -1,0 +1,288 @@
+using System.Drawing.Drawing2D;
+
+namespace DungeonCrawler;
+
+/// <summary>Draws a battle from above and turns keys and clicks into orders.</summary>
+sealed class BattleView
+{
+    readonly Game game;
+    readonly Battle battle;
+    Spell? spell;               // being aimed
+    bool aiming;                // choosing a target for a weapon or spell
+    (int X, int Y) cursor;
+    (int X, int Y)? hover;
+    RectangleF grid;
+    double nextStep;
+    string hint = "";
+
+    public BattleView(Game game) { (this.game, battle) = (game, game.Battle!); nextStep = -1; }
+
+    public bool For(Battle? b) => ReferenceEquals(b, battle);
+    public int ActiveHero => PlayersTurn ? battle.Active.Index : -1;
+    bool PlayersTurn => battle.Outcome == Outcome.None && battle.Active.IsHero;
+
+    // ---- Time ----
+
+    /// <summary>Lets monsters act at a pace people can follow. Returns true once the fight is over and has been seen.</summary>
+    public bool Tick(double now)
+    {
+        foreach (var e in battle.Effects) if (e.Born < 0) e.Born = now;
+        battle.Effects.RemoveAll(e => now - e.Born > 1.1);
+        if (nextStep < 0) nextStep = now + 0.7;     // a moment to take in the scene
+        if (now < nextStep) return false;
+        if (battle.Outcome != Outcome.None) return battle.Effects.Count == 0;
+        var u = battle.Active;
+        if (!u.IsHero)
+        {
+            bool acted = u.Acted;
+            battle.MonsterStep();
+            nextStep = now + (battle.Outcome != Outcome.None ? 0.6 : u.Acted && !acted ? 0.55 : 0.16);
+        }
+        else if (battle.Finished) { StopAiming(); battle.EndTurn(); nextStep = now + 0.35; }
+        return false;
+    }
+
+    // ---- Orders ----
+
+    void StopAiming() { aiming = false; spell = null; }
+
+    void After() { StopAiming(); hint = ""; }
+
+    List<(int X, int Y)> Targets() =>
+        spell == null ? battle.Foes.Where(f => battle.CanAttack(battle.Active, f)).Select(f => (f.X, f.Y)).ToList()
+        : battle.Units.Where(u => battle.ValidTarget(battle.Active, spell, u.X, u.Y)).Select(u => (u.X, u.Y)).Distinct().ToList();
+
+    void Aim(Spell? with)
+    {
+        if (!PlayersTurn) return;
+        if (!battle.Active.CanAct) { hint = battle.Active.Acted ? "Already acted this turn." : "Too badly hurt to move and act."; return; }
+        if (with != null && battle.Active.Hero!.Magic < with.Cost) { hint = "Not enough magic left."; return; }
+        spell = with;
+        aiming = true;
+        hint = "";
+        var u = battle.Active;
+        if (with?.Kind == "blink") { cursor = (u.X, u.Y); return; }
+        var targets = Targets();
+        if (targets.Count == 0) { StopAiming(); hint = with == null ? "Nobody in reach." : "Nobody to cast that on."; return; }
+        cursor = with?.Kind == "heal"
+            ? targets.MinBy(t => battle.Heroes.Where(h => (h.X, h.Y) == t).Min(h => (double)h.Hp / h.MaxHp))
+            : targets.MinBy(t => Battle.Distance(u.X, u.Y, t.X, t.Y));
+    }
+
+    void Confirm(int x, int y)
+    {
+        if (!PlayersTurn) return;
+        bool done = spell != null ? battle.Cast(spell, x, y) : battle.StandingAt(x, y) is { IsHero: false } foe && battle.Attack(foe);
+        if (done) After(); else hint = spell == null ? "That's out of reach." : "Can't cast there.";
+    }
+
+    void Do(Func<bool> order, string otherwise) { if (!PlayersTurn) return; if (order()) After(); else hint = otherwise; }
+    void EndTurn() { if (PlayersTurn) { StopAiming(); hint = ""; battle.EndTurn(); } }
+
+    void Click(int x, int y)
+    {
+        if (!PlayersTurn) return;
+        if (aiming || battle.StandingAt(x, y) is { IsHero: false }) Confirm(x, y);
+        else Do(() => battle.WalkTo(x, y), battle.Active.CanMove ? "Too far to walk this turn." : "No steps left.");
+    }
+
+    public bool Key(Keys key)
+    {
+        if (!PlayersTurn) return key is not (Keys.F5 or Keys.Escape);
+        Dir? d = key switch { Keys.Up or Keys.W => Dir.North, Keys.Right or Keys.D => Dir.East, Keys.Down or Keys.S => Dir.South, Keys.Left or Keys.A => Dir.West, _ => null };
+        if (d is { } dir)
+        {
+            if (!aiming) Do(() => battle.Step(dir), battle.Active.CanMove ? "Something is in the way." : battle.Active.Acted && battle.Active.StepsLeft > 0 ? "Too badly hurt to move and act." : "No steps left.");
+            else if (spell?.Kind == "blink") cursor = (Math.Clamp(cursor.X + Dirs.Dx[(int)dir], 0, Battle.Size - 1), Math.Clamp(cursor.Y + Dirs.Dy[(int)dir], 0, Battle.Size - 1));
+            else NextTarget(dir is Dir.East or Dir.South ? 1 : -1);
+            return true;
+        }
+        var spells = battle.Active.Hero!.Spells.ToList();
+        int number = key is >= Keys.D1 and <= Keys.D9 ? key - Keys.D1 : key is >= Keys.NumPad1 and <= Keys.NumPad9 ? key - Keys.NumPad1 : -1;
+        if (number >= 0) { if (number < spells.Count) Aim(spells[number]); return true; }
+        switch (key)
+        {
+            case Keys.F or Keys.Enter: if (aiming) Confirm(cursor.X, cursor.Y); else Aim(null); return true;
+            case Keys.Tab: if (aiming) NextTarget(1); return true;
+            case Keys.Escape: if (!aiming) hint = "There's no leaving now. Reach a gold tile to flee."; StopAiming(); return true;
+            case Keys.R: Do(battle.Dash, "Can't run now."); return true;
+            case Keys.B: Do(battle.Brace, "Only before moving."); return true;
+            case Keys.H: Do(battle.Help, "Nobody fallen beside you."); return true;
+            case Keys.Space: EndTurn(); return true;
+            default: return true;
+        }
+    }
+
+    void NextTarget(int by)
+    {
+        var targets = Targets();
+        if (targets.Count > 0) cursor = targets[(targets.IndexOf(cursor) + by + targets.Count) % targets.Count];
+    }
+
+    public void Hover(PointF p)
+    {
+        hover = grid.Contains(p) ? ((int)((p.X - grid.X) / grid.Width * Battle.Size), (int)((p.Y - grid.Y) / grid.Height * Battle.Size)) : null;
+        if (aiming && hover is { } h && (spell?.Kind == "blink" || Targets().Contains(h))) cursor = h;
+    }
+
+    // ---- Drawing ----
+
+    public void Draw(Ui ui, Rectangle area, double time)
+    {
+        var g = ui.G;
+        g.FillRectangle(Brushes.Black, area);
+        int s = (int)Math.Min(area.Height / Battle.Size, area.Width * 0.68f / Battle.Size), size = s * Battle.Size;
+        grid = new RectangleF(area.X + ui.Pad / 2, area.Y + (area.Height - size) / 2, size, size);
+        RectangleF At(int x, int y) => new(grid.X + x * s, grid.Y + y * s, s, s);
+        double flicker = 1 + 0.03 * Math.Sin(time * 9) + 0.02 * Math.Sin(time * 23);
+
+        var lights = new double[Battle.Size, Battle.Size];
+        for (int y = 0; y < Battle.Size; y++) for (int x = 0; x < Battle.Size; x++) if (battle[x, y] is Tile.Floor or Tile.Exit) lights[x, y] = battle.LightAt(x, y) * flicker;
+        using var brush = new SolidBrush(Color.Black);
+        Brush Lit(int r, int gr, int b, double light)
+        {
+            // Never quite black, so the fight can always be followed.
+            double l = 0.2 + Math.Min(light, 1.3) * 0.85;
+            brush.Color = Color.FromArgb(Math.Min(255, (int)(r * l * 1.12)), Math.Min(255, (int)(gr * l)), Math.Min(255, (int)(b * (0.12 + l * 0.8))));
+            return brush;
+        }
+        for (int y = 0; y < Battle.Size; y++)
+            for (int x = 0; x < Battle.Size; x++)
+            {
+                var r = At(x, y);
+                switch (battle[x, y])
+                {
+                    case Tile.Floor or Tile.Exit:
+                        double tone = 0.86 + 0.14 * ((x * 7 + y * 13 + x * y) % 5) / 4;
+                        g.FillRectangle(Lit((int)(96 * tone), (int)(88 * tone), (int)(82 * tone), lights[x, y]), r);
+                        g.FillRectangle(Lit(58, 53, 50, lights[x, y]), r.X, r.Y, s, 1);
+                        g.FillRectangle(Lit(58, 53, 50, lights[x, y]), r.X, r.Y, 1, s);
+                        break;
+                    case Tile.Wall:
+                        double near = 0;
+                        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (battle[x + i, y + j] is Tile.Floor or Tile.Exit) near = Math.Max(near, lights[x + i, y + j]);
+                        g.FillRectangle(Lit(70, 64, 60, near), r);
+                        for (int row = 0; row < 3; row++)
+                            for (int half = 0; half < 2; half++)
+                                g.FillRectangle(Lit(158, 146, 134, near), r.X + half * s / 2f - (row % 2) * s / 4f * half + 1, r.Y + row * s / 3f + 1, s / 2f - 2, s / 3f - 2);
+                        break;
+                }
+            }
+
+        var active = battle.Outcome == Outcome.None ? battle.Active : null;
+        using var gold = new Pen(Ui.GoldColor, 2);
+        for (int y = 0; y < Battle.Size; y++) for (int x = 0; x < Battle.Size; x++) if (battle[x, y] == Tile.Exit) { var r = At(x, y); r.Inflate(-s * 0.3f, -s * 0.3f); g.DrawRectangle(gold, r.X, r.Y, r.Width, r.Height); }
+        if (active is { IsHero: true })
+        {
+            using var way = new SolidBrush(Color.FromArgb(70, 110, 190, 255));
+            using var target = new SolidBrush(Color.FromArgb(90, 255, 90, 70));
+            if (!aiming && active.CanMove) foreach (var p in battle.Reach(active, active.StepsLeft).Keys) if (p != (active.X, active.Y)) g.FillRectangle(way, RectangleF.Inflate(At(p.X, p.Y), -2, -2));
+            if (aiming && spell?.Kind == "blink")
+            {
+                for (int y = 0; y < Battle.Size; y++) for (int x = 0; x < Battle.Size; x++) if (battle.ValidTarget(active, spell, x, y)) g.FillRectangle(way, RectangleF.Inflate(At(x, y), -2, -2));
+            }
+            else if (aiming || active.CanAct) foreach (var (x, y) in aiming ? Targets() : battle.Foes.Where(f => battle.CanAttack(active, f)).Select(f => (f.X, f.Y)).ToList()) g.FillRectangle(target, At(x, y));
+        }
+
+        foreach (var u in battle.Units.Where(u => !u.Gone && u.IsHero && u.Hp <= 0))
+        {
+            // The fallen lie on their side.
+            var r = At(u.X, u.Y);
+            var state = g.Save();
+            g.TranslateTransform(r.X + s / 2f, r.Y + s / 2f);
+            g.RotateTransform(90);
+            Sprite.Of(u.Hero!, u.Index, game.HoldsTorch(u.Index)).Draw(g, new RectangleF(-s / 2f, -s / 2f, s, s));
+            g.Restore(state);
+            ui.Centre(u.Hero!.Dead ? "✝" : u.Stable ? "✓" : u.DownRounds.ToString(), ui.Bold, u.Stable ? ui.Gold : ui.Red, r);
+        }
+        foreach (var u in battle.Units.Where(u => u.Standing))
+        {
+            var r = At(u.X, u.Y);
+            if (u == active) { using var glow = new SolidBrush(Color.FromArgb(110, Ui.GoldColor)); g.FillRectangle(glow, r); }
+            if (u.Warded > 0) { using var ward = new Pen(Color.FromArgb(200, 150, 190, 255), 2); g.DrawEllipse(ward, r.X + 1, r.Y + 1, s - 3, s - 3); }
+            (u.IsHero ? Sprite.Of(u.Hero!, u.Index, game.HoldsTorch(u.Index)) : Sprite.Of(u.Foe!.Kind)).Draw(g, new RectangleF(r.X + s * 0.05f, r.Y, s * 0.9f, s * 0.9f));
+            g.FillRectangle(Brushes.Black, r.X + 2, r.Bottom - 4, s - 4, 3);
+            using var life = new SolidBrush(u.Wound switch { Wound.Critical => Color.FromArgb(240, 70, 55), Wound.Wounded => Color.FromArgb(240, 180, 60), _ => Color.FromArgb(110, 200, 90) });
+            g.FillRectangle(life, r.X + 2, r.Bottom - 4, (s - 4) * (float)u.Hp / u.MaxHp, 3);
+        }
+        if (aiming) { using var pick = new Pen(Color.White, 2); var r = At(cursor.X, cursor.Y); g.DrawRectangle(pick, r.X, r.Y, s, s); }
+
+        foreach (var e in battle.Effects.Where(e => e.Born >= 0))
+        {
+            double age = time - e.Born;
+            var to = At(e.X, e.Y);
+            if (e.FromX >= 0)
+            {
+                if (age > 0.22) continue;
+                var from = At(e.FromX, e.FromY);
+                float t = (float)Math.Clamp(age / 0.22, 0, 1), px = from.X + (to.X - from.X) * t + s / 2f, py = from.Y + (to.Y - from.Y) * t + s / 2f;
+                using var shot = new SolidBrush(e.Color);
+                g.FillEllipse(shot, px - s * 0.14f, py - s * 0.14f, s * 0.28f, s * 0.28f);
+                continue;
+            }
+            // Several messages on one tile stack upwards.
+            int above = battle.Effects.TakeWhile(o => o != e).Count(o => o.FromX < 0 && o.X == e.X && o.Y == e.Y);
+            var spot = new RectangleF(to.X - 60, to.Y - (float)(age * s * 0.7) - above * ui.Bold.Height * 0.9f, s + 120, s);
+            ui.Centre(e.Text, ui.Bold, Brushes.Black, new RectangleF(spot.X + 1.5f, spot.Y + 1.5f, spot.Width, spot.Height));
+            using var text = new SolidBrush(e.Color);
+            ui.Centre(e.Text, ui.Bold, text, spot);
+        }
+
+        ui.Spot(grid, () => { if (hover is { } h) Click(h.X, h.Y); });
+        DrawOrders(ui, RectangleF.FromLTRB(grid.Right + ui.Pad, area.Top + ui.Pad / 2, area.Right - ui.Pad / 2, area.Bottom - ui.Pad / 2), active);
+    }
+
+    void DrawOrders(Ui ui, RectangleF area, Unit? active)
+    {
+        float y = area.Top, line = ui.Body.Height * 1.12f;
+        void Line(string text, Font font, Brush brush) { if (y + font.Height <= area.Bottom) ui.Text(text, font, brush, new RectangleF(area.X, y, area.Width, font.Height)); y += font.Height * 1.1f; }
+        if (active == null)
+        {
+            Line(battle.Outcome switch { Outcome.Won => "Victory!", Outcome.Fled => "You got away.", _ => "The party has fallen." }, ui.Title, ui.Gold);
+            return;
+        }
+        Line($"Round {battle.Round}", ui.Small, ui.Faded);
+        Line(active.Title, ui.Bold, ui.Gold);
+        string wounds = active.Wound switch { Wound.Critical => "Critical: move or act", Wound.Wounded => "Wounded", _ => "" };
+        if (!active.IsHero) { Line("is acting...", ui.Body, ui.Ink); return; }
+        Line($"Steps {(active.CanMove ? active.StepsLeft : 0)}   {(active.CanAct ? "Can act" : "Acted")}", ui.Body, ui.Ink);
+        if (wounds != "") Line(wounds, ui.Body, ui.Red);
+
+        float bh = Math.Min(ui.Body.Height * 1.4f, (area.Height - line * 8) / 9);
+        void Order(string text, Action click, bool enabled, bool chosen = false)
+        {
+            if (y + bh > area.Bottom) return;
+            ui.Button(text, new RectangleF(area.X, y, area.Width, bh), click, enabled, chosen);
+            y += bh + 3;
+        }
+        y += 3;
+        bool can = active.CanAct;
+        Order($"F  Attack ({battle.Weapon(active).Name})", () => Aim(null), can, aiming && spell == null);
+        int n = 1;
+        foreach (var s in active.Hero!.Spells) { var each = s; Order($"{n++}  {s.Name} ({s.Cost})", () => Aim(each), battle.CanCast(active, s), aiming && spell == s); }
+        if (battle.Fallen() is { } friend) Order($"H  Help {friend.Name}", () => Do(battle.Help, ""), can);
+        Order("B  Brace", () => Do(battle.Brace, ""), !active.Moved && active.CanMove);
+        Order("R  Run", () => Do(battle.Dash, ""), can && active.Wound != Wound.Critical);
+        Order("Space  End turn", EndTurn, true);
+        y += 4;
+
+        // What the mouse or the aim is on.
+        var at = aiming ? cursor : hover ?? (-1, -1);
+        if (battle.StandingAt(at.X, at.Y) is { } u)
+        {
+            Line($"{u.Title}  {u.Hp}/{u.MaxHp}{(u.Wound == Wound.Healthy ? "" : u.Wound == Wound.Wounded ? "  wounded" : "  critical")}", ui.Bold, u.IsHero ? ui.Ink : ui.Red);
+            if (!u.IsHero && (spell == null || spell.Kind == "damage"))
+            {
+                var o = spell == null ? battle.AttackOdds(active, u) : battle.SpellOdds(active, spell, u);
+                Line($"Hit {o.Solid}%  Graze {o.Glance}%", ui.Body, ui.Ink);
+                Line($"Miss {o.Miss}%  Damage ~{o.Damage}", ui.Body, ui.Ink);
+                if (!aiming && !battle.CanAttack(active, u)) Line("Out of reach", ui.Small, ui.Faded);
+            }
+            else if (u.IsHero && spell?.Kind == "heal") Line($"Heals up to {Battle.HealAmount(active.Hero!, spell)}", ui.Body, ui.Ink);
+            if (u.IsHero) Line($"Blocks {battle.Blocks(u)}{(u.Braced ? ", braced" : "")}{(u.Slowed > 0 ? ", slowed" : "")}", ui.Small, ui.Faded);
+            else if (u.Slowed > 0) Line("Slowed", ui.Small, ui.Faded);
+        }
+        else if (hint == "") Line(aiming ? "Arrows choose, F confirms" : "Click a blue tile to walk", ui.Small, ui.Faded);
+        if (hint != "") Line(hint, ui.Small, ui.Gold);
+    }
+}

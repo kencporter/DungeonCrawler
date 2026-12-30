@@ -21,7 +21,7 @@ sealed class Screen
         g.PixelOffsetMode = PixelOffsetMode.Default;
     }
 
-    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet)
+    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null)
     {
         var g = ui.G;
         g.Clear(Ui.BackColor);
@@ -36,6 +36,7 @@ sealed class Screen
 
         if (overlay == Overlay.Map) DrawAllMaps(g, view, game, ui.Bold, ui.Gold, ui.Panel);
         else if (overlay == Overlay.Sheet) SheetView.Draw(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, member, showSheet);
+        else if (battle != null) battle.Draw(ui, view, time);
         else DrawView(g, view, game, cam, time);
 
         g.FillRectangle(ui.Panel, map);
@@ -52,10 +53,10 @@ sealed class Screen
         Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
         Row(game.Here.MagicDark ? "Facing: ???" : $"Facing: {game.Facing}", ui.Body, ui.Ink);
         Row($"Light: {game.LightName}", ui.Body, ui.Ink);
-        Row($"Torches: {game.Torches}     Turn: {game.Turns}", ui.Body, ui.Ink);
+        Row($"Torches: {game.Torches}     Turn: {game.Turns}     XP: {game.Xp}", ui.Body, ui.Ink);
         y += pad / 2f;
-        foreach (var help in new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
-                     "T   light or put out torch", "1-4   pass the torch", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave" })
+        foreach (var help in battle != null ? ["Arrows   step", "F   attack, F again to confirm", "1-9   cast a spell", "B   brace: harder to hit", "R   run: move again, no action", "H   help the fallen", "Space   end turn", "Gold tiles   escape", "Mouse   point for odds, click to act"] : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
+                     "T   light or put out torch", "1-4   pass the torch", "X   wait a turn", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave" })
             Row(help, ui.Small, ui.Faded);
 
         if (overlay != Overlay.Sheet)
@@ -69,7 +70,7 @@ sealed class Screen
 
         float cw = (w - pad * (Party.Size + 1f)) / Party.Size;
         for (int i = 0; i < game.Party.Count; i++)
-            Card(ui, new RectangleF(pad + i * (cw + pad), h - cards - pad, cw, cards), game, i, overlay == Overlay.Sheet && i == member, showSheet);
+            Card(ui, new RectangleF(pad + i * (cw + pad), h - cards - pad, cw, cards), game, i, battle != null ? i == battle.ActiveHero : overlay == Overlay.Sheet && i == member, showSheet);
     }
 
     static void Card(Ui ui, RectangleF area, Game game, int i, bool chosen, Action<int> showSheet)
@@ -80,9 +81,14 @@ sealed class Screen
         ui.G.FillRectangle(ui.Panel, area);
         if (chosen || torch) using (var pen = new Pen(chosen ? Ui.InkColor : Ui.GoldColor, 2)) ui.G.DrawRectangle(pen, area.X, area.Y, area.Width, area.Height);
         ui.Text($"{i + 1}  {c.Name}", ui.Bold, ui.Ink, new RectangleF(x, y, w * 0.68f, ui.Bold.Height));
-        ui.Text($"{c.Hp}/{c.MaxHp}", ui.Body, ui.Ink, new RectangleF(x + w * 0.72f, y, w * 0.28f, ui.Bold.Height));
+        ui.Text(c.Dead ? "Dead" : c.Hp <= 0 ? "Down" : $"{c.Hp}/{c.MaxHp}", ui.Body, c.Hp * 4 <= c.MaxHp ? ui.Red : ui.Ink, new RectangleF(x + w * 0.72f, y, w * 0.28f, ui.Bold.Height));
         y += ui.Bold.Height + pad / 4;
         ui.Bar(new RectangleF(x, y, w, pad * 0.6f), (double)c.Hp / c.MaxHp, ui.Red);
+        if (c.MaxMagic > 0)
+        {
+            using var blue = new SolidBrush(Color.FromArgb(86, 128, 214));
+            ui.Bar(new RectangleF(x, y + pad * 0.65f, w, pad * 0.3f), (double)c.Magic / c.MaxMagic, blue);
+        }
         y += pad;
         var (main, off) = c.Hands(torch);
         ui.Text(main?.Name ?? "Empty hand", ui.Small, ui.Faded, new RectangleF(x, y, w, ui.Small.Height));
@@ -163,6 +169,15 @@ sealed class Screen
                         float q = s * 0.1f, tx = cx + Dirs.Dx[d] * s * 0.36f, ty = cy + Dirs.Dy[d] * s * 0.36f;
                         g.FillEllipse(torch.Lit ? flame : spent, tx - q, ty - q, 2 * q, 2 * q);
                     }
+            }
+
+        if (depth == game.Depth)
+            foreach (var p in level.Packs.Where(p => p.Visible || p.Heard))
+            {
+                float px = ox + (p.X + 0.5f) * s, py = oy + (p.Y + 0.5f) * s;
+                using var danger = new SolidBrush(Color.FromArgb(226, 74, 58));
+                if (p.Visible) g.FillEllipse(danger, px - s * 0.24f, py - s * 0.24f, s * 0.48f, s * 0.48f);
+                else if (!game.Here.MagicDark) g.DrawString("?", font, danger, px, py, centre);
             }
 
         if (depth != game.Depth || game.Here.MagicDark) return;

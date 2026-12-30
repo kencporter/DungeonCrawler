@@ -4,14 +4,19 @@ namespace DungeonCrawler;
 
 sealed record AttributeRule(string Name, string About);
 sealed record SkillRule(string Name, string Attribute, string About);
-sealed record Item(string Name, string Kind, int Damage = 0, int Blocks = 0, string Skill = "", int Rank = 0, bool TwoHanded = false, string Type = "");
+sealed record Item(string Name, string Kind, int Damage = 0, int Blocks = 0, string Skill = "", int Rank = 0, bool TwoHanded = false, string Type = "", int Range = 1, int Slows = 0);
+sealed record Spell(string Name, string Skill, string Attribute, int Rank, int Cost, string Kind, int Power, int Range, string About);
+sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int Damage, string Type, int Steps, int Xp, string Sound,
+    int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, string WeakTo = "", string Resists = "");
+sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
+    int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds);
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills);
 
 /// <summary>The numbers from data/rules.json.</summary>
 sealed record Rules(
     int StartAttribute, int AttributePoints, int MinAttribute, int MaxStartAttribute, int ExpensiveFrom,
     int SkillPoints, int MaxStartRank, int MaxRank, int BaseHp, int HpPerEndurance, int BaseSpellsKnown,
-    int TorchSteps, int Torches,
+    int TorchSteps, int Torches, int BaseMagic, int MagicPerRank, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
     List<AttributeRule> Attributes, List<SkillRule> Skills, List<Item> Items, List<Preset> ReadyMade)
 {
     public static Rules Current { get; private set; } = null!;
@@ -26,8 +31,8 @@ sealed record Rules(
         try { Current = JsonSerializer.Deserialize<Rules>(File.ReadAllText(path), Options)!; }
         catch (JsonException e) { throw new InvalidDataException($"rules.json, line {e.LineNumber + 1}: {e.Message}"); }
         var r = Current;
-        if (r.Attributes is null || r.Skills is null || r.Items is null || r.ReadyMade is not { Count: Party.Size })
-            throw new InvalidDataException($"rules.json needs attributes, skills, items and a readyMade party of {Party.Size}");
+        if (r.Attributes is null || r.Skills is null || r.Items is null || r.Combat is null || r.Spells is null || r.Monsters is null || r.ReadyMade is not { Count: Party.Size })
+            throw new InvalidDataException($"rules.json needs attributes, skills, items, combat, spells, monsters and a readyMade party of {Party.Size}");
         foreach (var i in r.Items)
             if (i.Kind == "weapon" && i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"rules.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
         foreach (var i in r.Items)
@@ -38,6 +43,8 @@ sealed record Rules(
     }
 
     public Item? Item(string? name) => Items.Find(i => i.Name == name);
+
+    public MonsterRule? Monster(string name) => Monsters.Find(m => m.Name == name);
 
     /// <summary>Points to move an attribute from its starting value. Negative when lowered.</summary>
     public int AttributeCost(int value)

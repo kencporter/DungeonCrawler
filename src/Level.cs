@@ -56,22 +56,40 @@ sealed class Level
     const double TorchRadius = 4.6;
 
     public string Name = "";
-    string signature = "";
+    string signature = "", oldSignature = "";
+    List<string> comments = [];
     public int Width, Height, StartX = -1, StartY;
     public Dir StartFacing;
     Cell[,] cells = new Cell[0, 0];
     float[] light = [];
+    readonly List<Pack> startPacks = [];
+    public List<Pack> StartPacks => startPacks;
+    public List<Pack> Packs = [];
 
     public Cell this[int x, int y] => cells[x, y];
     public bool Contains(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
 
-    public static Level Load(string path)
+    public static Level Load(string path) => Parse(File.ReadAllLines(path), Path.GetFileName(path));
+
+    /// <summary>An empty level: one big open space inside solid outer walls.</summary>
+    public static Level Blank(int w, int h, string name)
     {
-        var lines = File.ReadAllLines(path).Where(l => l.Trim() != "" && l[0] != '#').ToList();
+        string wall = "+" + string.Concat(Enumerable.Repeat("---+", w)), open = "+" + string.Concat(Enumerable.Repeat("   +", w)), row = "|" + new string(' ', 4 * w - 1) + "|";
+        var lines = new List<string> { wall };
+        for (int y = 0; y < h; y++) { lines.Add(row); lines.Add(y == h - 1 ? wall : open); }
+        lines.Add("name " + name);
+        return Parse(lines, name);
+    }
+
+    public static Level Parse(IEnumerable<string> text, string label)
+    {
+        var all = text.Select(l => l.TrimEnd('\r')).ToList();
+        var lines = all.Where(l => l.Trim() != "" && l[0] != '#').ToList();
+        if (lines.Count == 0 || lines[0][0] != '+') throw new InvalidDataException($"{label} doesn't start with a map");
         var map = lines.TakeWhile(l => l[0] is '+' or '|' or 'D' or 'S').Select(l => l.TrimEnd()).ToList();
-        var level = new Level { Width = (map[0].Length - 1) / 4, Height = (map.Count - 1) / 2 };
+        var level = new Level { Width = (map[0].Length - 1) / 4, Height = (map.Count - 1) / 2, comments = all.Where(l => l.StartsWith('#')).ToList() };
         int w = level.Width, h = level.Height;
-        Exception Bad(string why) => new InvalidDataException($"{Path.GetFileName(path)}: {why}");
+        Exception Bad(string why) => new InvalidDataException($"{label}: {why}");
         for (int i = 0; i < map.Count; i++)
             if (map[i].Length != 4 * w + 1) throw Bad($"map row {i + 1} should be {4 * w + 1} characters wide");
 
@@ -104,6 +122,21 @@ sealed class Level
             }
             var (cx, cy) = At(p[1]);
             var cell = level.cells[cx, cy];
+            if (p[0] == "monsters")
+            {
+                if (cell.Stairs != 0) throw Bad($"'{line}' is on the stairs, which are kept safe");
+                var pack = new Pack { X = cx, Y = cy, HomeX = cx, HomeY = cy };
+                foreach (var group in p.Skip(2))
+                {
+                    var parts = group.Split('*');
+                    string kind = parts[0].Replace('_', ' ');
+                    var rule = Rules.Current.Monster(kind) ?? throw Bad($"rules.json has no monster called '{kind}'");
+                    for (int i = 0; i < (parts.Length > 1 ? int.Parse(parts[1]) : 1); i++) pack.Members.Add(new Monster { Kind = kind, Hp = rule.Hp });
+                }
+                if (pack.Members.Count is 0 or > 8) throw Bad($"'{line}' needs 1 to 8 monsters");
+                level.startPacks.Add(pack);
+                continue;
+            }
             if (p[0] == "dark")
             {
                 var (ex, ey) = At(p[2]);
@@ -121,9 +154,149 @@ sealed class Level
                 default: throw Bad($"unknown line '{line}'");
             }
         }
-        level.signature = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines))))[..16];
+        level.oldSignature = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines.Where(l => !l.StartsWith("monsters"))))))[..16];
+        level.signature = Hash(level.Structure());
+        level.ResetPacks();
         level.UpdateLight();
         return level;
+    }
+
+    /// <summary>Puts every monster back where the map says, unharmed.</summary>
+    public void ResetPacks() => Packs = startPacks.Select(p => p.Fresh()).ToList();
+
+    public Pack? PackAt(int x, int y) => Packs.Find(p => p.X == x && p.Y == y);
+
+    /// <summary>Walking distance from a square to every other, or -1 where there is no way through.</summary>
+    public int[,] Distances(int x, int y, bool throughDoors)
+    {
+        var d = new int[Width, Height];
+        for (int j = 0; j < Height; j++) for (int i = 0; i < Width; i++) d[i, j] = -1;
+        var todo = new Queue<(int X, int Y)>([(x, y)]);
+        d[x, y] = 0;
+        while (todo.TryDequeue(out var p))
+            for (int s = 0; s < 4; s++)
+            {
+                var e = cells[p.X, p.Y].Sides[s];
+                int nx = p.X + Dirs.Dx[s], ny = p.Y + Dirs.Dy[s];
+                if (!(e.Passable || (throughDoors && e.Kind == EdgeKind.Door)) || d[nx, ny] >= 0) continue;
+                d[nx, ny] = d[p.X, p.Y] + 1;
+                todo.Enqueue((nx, ny));
+            }
+        return d;
+    }
+
+    /// <summary>Whether the middle of one square can be seen from the middle of another, light aside.</summary>
+    public bool Clear(int x, int y, int tx, int ty) => (x == tx && y == ty) || Trace(x + 0.5, y + 0.5, tx - x, ty - y, 1).Edge == null;
+
+    // ---- Writing and editing ----
+
+    static string Hash(string text) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16];
+
+    IEnumerable<string> MapLines()
+    {
+        static char Mark(Edge e) => e.Kind switch { EdgeKind.Door => 'D', EdgeKind.Secret => 'S', EdgeKind.Wall => '#', _ => ' ' };
+        for (int y = 0; y <= Height; y++)
+        {
+            string across = "+", row = "";
+            for (int x = 0; x < Width; x++)
+            {
+                char c = Mark(y < Height ? cells[x, y].Sides[(int)Dir.North] : cells[x, y - 1].Sides[(int)Dir.South]);
+                across += c switch { '#' => "---+", ' ' => "   +", _ => $" {c} +" };
+                if (y == Height) continue;
+                if (x == 0) row = "|";
+                row += "   " + Mark(cells[x, y].Sides[(int)Dir.East]).ToString().Replace('#', '|');
+            }
+            yield return across;
+            if (y < Height) yield return row;
+        }
+    }
+
+    IEnumerable<string> Features(bool torchState)
+    {
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                var c = cells[x, y];
+                if (c.Stairs != 0) yield return $"{(c.Stairs < 0 ? "up" : "down")} {x},{y} {Side(c.StairsSide)}";
+                for (int d = 0; d < 4; d++) if (c.Torches[d] is { } t) yield return $"torch {x},{y} {Side((Dir)d)}{(torchState ? t.Lit ? " lit" : " unlit" : "")}";
+            }
+        // Magical darkness is written as rectangles, as few as an easy search finds.
+        var done = new bool[Width, Height];
+        bool Free(int x, int y) => cells[x, y].MagicDark && !done[x, y];
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                if (!Free(x, y)) continue;
+                int ex = x, ey = y;
+                while (ex + 1 < Width && Free(ex + 1, y)) ex++;
+                while (ey + 1 < Height && Enumerable.Range(x, ex - x + 1).All(i => Free(i, ey + 1))) ey++;
+                for (int j = y; j <= ey; j++) for (int i = x; i <= ex; i++) done[i, j] = true;
+                yield return $"dark {x},{y} {ex},{ey}";
+            }
+    }
+
+    static string Side(Dir d) => d.ToString().ToLowerInvariant();
+
+    /// <summary>The parts of a level that a saved game depends on: walls, torches, stairs and darkness, but not names or monsters.</summary>
+    string Structure() => string.Join("\n", MapLines().Concat(Features(false)));
+
+    /// <summary>The level in the same format it is loaded from.</summary>
+    public string ToText()
+    {
+        var lines = comments.Concat(MapLines()).Append("name " + (Name.Trim() == "" ? "Unnamed" : Name.Trim()));
+        if (StartX >= 0) lines = lines.Append($"start {StartX},{StartY} {Side(StartFacing)}");
+        lines = lines.Concat(Features(true)).Concat(startPacks.Select(p =>
+            $"monsters {p.X},{p.Y} " + string.Join(" ", p.Members.GroupBy(m => m.Kind).Select(g => $"{g.Key.Replace(' ', '_')}*{g.Count()}"))));
+        return string.Join("\n", lines) + "\n";
+    }
+
+    /// <summary>Changes the boundary on one side of a square. The outer walls can't be opened.</summary>
+    public bool SetEdge(int x, int y, Dir side, EdgeKind kind)
+    {
+        int nx = x + Dirs.Dx[(int)side], ny = y + Dirs.Dy[(int)side];
+        if (!Contains(x, y) || !Contains(nx, ny) || cells[x, y].Sides[(int)side].Kind == kind) return false;
+        cells[x, y].Sides[(int)side].Kind = kind;
+        if (kind == EdgeKind.Wall) return true;
+        // Torches and stairs need a solid wall behind them.
+        foreach (var (c, d) in new[] { (cells[x, y], side), (cells[nx, ny], side.Turn(2)) })
+        {
+            c.Torches[(int)d] = null;
+            if (c.Stairs != 0 && c.StairsSide == d) c.Stairs = 0;
+        }
+        return true;
+    }
+
+    public void SetPack(int x, int y, IEnumerable<string> kinds)
+    {
+        startPacks.RemoveAll(p => p.X == x && p.Y == y);
+        var members = kinds.Select(k => new Monster { Kind = k, Hp = Rules.Current.Monster(k)!.Hp }).ToList();
+        if (members.Count > 0 && cells[x, y].Stairs == 0) startPacks.Add(new Pack { X = x, Y = y, HomeX = x, HomeY = y, Members = members });
+    }
+
+    /// <summary>A copy with squares added or removed on the east and south sides.</summary>
+    public Level Resized(int w, int h)
+    {
+        var n = Blank(w, h, Name);
+        n.comments = comments;
+        for (int y = 0; y < Math.Min(h, Height); y++)
+            for (int x = 0; x < Math.Min(w, Width); x++)
+            {
+                var (from, to) = (cells[x, y], n.cells[x, y]);
+                foreach (var d in new[] { Dir.East, Dir.South })
+                    if (Contains(x + Dirs.Dx[(int)d], y + Dirs.Dy[(int)d])) n.SetEdge(x, y, d, from.Sides[(int)d].Kind);
+                to.MagicDark = from.MagicDark;
+            }
+        for (int y = 0; y < Math.Min(h, Height); y++)
+            for (int x = 0; x < Math.Min(w, Width); x++)
+            {
+                var (from, to) = (cells[x, y], n.cells[x, y]);
+                for (int d = 0; d < 4; d++) if (from.Torches[d] is { } t && to.Sides[d].Kind == EdgeKind.Wall) to.Torches[d] = new WallTorch { Lit = t.Lit };
+                if (from.Stairs != 0 && to.Sides[(int)from.StairsSide].Kind == EdgeKind.Wall) (to.Stairs, to.StairsSide) = (from.Stairs, from.StairsSide);
+            }
+        if (StartX >= 0) (n.StartX, n.StartY, n.StartFacing) = (Math.Min(StartX, w - 1), Math.Min(StartY, h - 1), StartFacing);
+        n.startPacks.AddRange(startPacks.Where(p => p.X < w && p.Y < h));
+        n.UpdateLight();
+        return n;
     }
 
     IEnumerable<Cell> AllCells() { for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) yield return cells[x, y]; }
@@ -132,6 +305,7 @@ sealed class Level
     public SaveGame.LevelState Capture() => new()
     {
         Map = signature,
+        Packs = Packs,
         Cells = string.Concat(AllCells().Select(c => (c.Seen ? 1 : 0) + (c.Visited ? 2 : 0))),
         Edges = string.Concat(AllCells().SelectMany(c => c.Sides).Select(e => (e.Known ? 1 : 0) + (e.IsOpen ? 2 : 0) + (e.Kind == EdgeKind.Door ? 4 : 0))),
         Torches = string.Concat(AllCells().SelectMany(c => c.Torches).Select(t => t is { Lit: true } ? 1 : 0))
@@ -141,7 +315,7 @@ sealed class Level
     public bool Restore(SaveGame.LevelState s)
     {
         int n = Width * Height;
-        if (s.Map != signature || s.Cells.Length != n || s.Edges.Length != 4 * n || s.Torches.Length != 4 * n) return false;
+        if ((s.Map != signature && s.Map != oldSignature) || s.Cells.Length != n || s.Edges.Length != 4 * n || s.Torches.Length != 4 * n) return false;
         int i = 0;
         foreach (var c in AllCells())
         {
@@ -156,6 +330,8 @@ sealed class Level
             }
             i++;
         }
+        foreach (var p in s.Packs ?? []) p.Members.RemoveAll(m => m.Hp <= 0);       // a save from the middle of a fight
+        if (s.Packs != null) Packs = s.Packs.Where(p => Contains(p.X, p.Y) && p.Members.Count > 0 && p.Members.All(m => Rules.Current.Monster(m.Kind) != null)).ToList();
         UpdateLight();
         return true;
     }
@@ -200,8 +376,11 @@ sealed class Level
                 {
                     if (cells[cx, cy].Torches[d] is not { Lit: true } || cells[cx, cy].MagicDark) continue;
                     double tx = cx + 0.5 + Dirs.Dx[d] * 0.4, ty = cy + 0.5 + Dirs.Dy[d] * 0.4;
-                    for (int i = 0; i < map.Length; i++)
+                    int x0 = Math.Max(0, (int)((tx - TorchRadius) * LightRes)), x1 = Math.Min(w - 1, (int)((tx + TorchRadius) * LightRes));
+                    int y0 = Math.Max(0, (int)((ty - TorchRadius) * LightRes)), y1 = Math.Min(h - 1, (int)((ty + TorchRadius) * LightRes));
+                    for (int j = y0; j <= y1; j++) for (int k = x0; k <= x1; k++)
                     {
+                        int i = j * w + k;
                         double dx = (i % w + 0.5) / LightRes - tx, dy = (i / w + 0.5) / LightRes - ty;
                         double dist = Math.Sqrt(dx * dx + dy * dy);
                         if (dist >= TorchRadius) continue;

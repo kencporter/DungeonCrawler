@@ -19,7 +19,7 @@ static class SheetView
         ui.Button("Close", new RectangleF(area.Right - pad - b * 3, y, b * 3, b), () => show(-1));
         y += ui.Title.Height + pad;
         var (main, off) = c.Hands(torch);
-        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {main?.Damage ?? 1} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     Can know {c.SpellsKnown} spells",
+        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {main?.Damage ?? 1} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     {(c.MaxMagic > 0 ? $"Magic {c.Magic}/{c.MaxMagic}     " : "")}Can know {c.SpellsKnown} spells",
             ui.Body, ui.Ink, new RectangleF(x, y, area.Width - pad * 3, ui.Body.Height));
         y += ui.Body.Height + pad;
 
@@ -60,13 +60,26 @@ static class SheetView
             bool idle = item != main && item != off && item.Kind != "armor";
             var spot = new RectangleF(x, y, column, line);
             if (chosen) ui.G.FillRectangle(ui.Raised, spot);
-            ui.Spot(spot, () => c.ToggleEquip(item));
+            if (game.Battle == null) ui.Spot(spot, () => c.ToggleEquip(item));
             string detail = !c.CanUse(item) ? $"needs {item.Skill} {item.Rank}" : item.Kind == "weapon" ? $"{item.Damage} {item.Type}{(item.TwoHanded ? ", two hands" : "")}" : $"blocks {item.Blocks}";
             Line(x, $"{item.Name} ({detail}){(chosen && idle ? " - stowed" : "")}", ui.Body, chosen && !idle ? ui.Ink : ui.Faded);
         }
         y += line / 2;
         if (y + b <= area.Bottom)
             ui.Button(torch ? "Holding the torch" : game.TorchLit ? "Take the torch" : member == game.Bearer ? "Carries the next torch" : "Carry the next torch",
-                new RectangleF(x, y, column, b), () => game.PassTorch(member), member != game.Bearer);
+                new RectangleF(x, y, column, b), () => game.PassTorch(member), member != game.Bearer && game.Battle == null && !c.Dead);
+
+        // Spells go under the attributes, where there is room.
+        x = area.Left + pad * 1.5f; y = top + line * (r.Attributes.Count + 1.5f);
+        if (!c.Spells.Any()) return;
+        Line(x, "Spells", ui.Bold, ui.Gold);
+        foreach (var s in c.Spells)
+        {
+            if (y + line > area.Bottom) return;
+            Line(x, $"{s.Name} ({s.Cost} magic)", ui.Body, ui.Ink);
+            if (s.Kind != "heal") continue;
+            ui.Button("Cast on the worst hurt", new RectangleF(x, y, column, line), () => game.Mend(member, s), game.Battle == null && c.Magic >= s.Cost && !c.Dead);
+            y += line * 1.2f;
+        }
     }
 }

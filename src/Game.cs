@@ -7,6 +7,9 @@ sealed class Game
 
     public readonly List<Level> Levels;
     public int Depth, X, Y, Turns, Torches = Rules.Current.Torches, TorchLeft = Rules.Current.TorchSteps, Bearer;
+    public int Xp;
+    public Battle? Battle;
+    public Random Random = new();
     public bool TorchLit = true;
     public Dir Facing;
     public readonly List<Character> Party;
@@ -18,18 +21,44 @@ sealed class Game
     public Character TorchBearer => Party[Bearer];
     public bool HoldsTorch(int member) => TorchLit && member == Bearer;
 
-    public Game(string folder, List<Character> party, SaveGame? save = null)
+    public Game(string folder, List<Character> party, SaveGame? save = null) : this(LoadLevels(folder), party, save) { }
+
+    static List<Level> LoadLevels(string folder)
+    {
+        var levels = LevelFiles(folder).Select(Level.Load).ToList();
+        return levels.Count > 0 && levels[0].StartX >= 0 ? levels : throw new InvalidDataException("level1.txt needs a 'start' line");
+    }
+
+    /// <summary>The level files in a folder, in order.</summary>
+    public static List<string> LevelFiles(string folder) =>
+        Directory.GetFiles(folder, "level*.txt").Where(f => Path.GetFileNameWithoutExtension(f).Any(char.IsDigit))
+            .OrderBy(f => int.Parse(string.Concat(Path.GetFileName(f).Where(char.IsDigit)))).ToList();
+
+    public Game(List<Level> levels, List<Character> party, SaveGame? save = null)
     {
         Party = party;
         Bearer = DungeonCrawler.Party.BestBearer(party);
-        Levels = Directory.GetFiles(folder, "level*.txt")
-            .OrderBy(f => int.Parse(string.Concat(Path.GetFileName(f).Where(char.IsDigit))))
-            .Select(Level.Load).ToList();
-        if (Levels.Count == 0 || Levels[0].StartX < 0) throw new InvalidDataException("level1.txt needs a 'start' line");
-        (X, Y, Facing) = (Level.StartX, Level.StartY, Level.StartFacing);
+        Levels = levels;
+        (X, Y, Facing) = (Math.Max(0, Level.StartX), Level.StartY, Level.StartFacing);
         if (save != null) Resume(save);
         else Say($"You descend into {Level.Name}. {TorchBearer.Name} holds the torch high.");
         Look();
+    }
+
+    /// <summary>A game that begins somewhere in particular, for trying out levels.</summary>
+    public static Game At(List<Level> levels, List<Character> party, int depth, (int X, int Y)? at)
+    {
+        var level = levels[depth];
+        var (x, y, facing) = (Math.Max(0, level.StartX), Math.Max(0, level.StartY), level.StartFacing);
+        if (level.StartX < 0)
+            for (int j = 0; j < level.Height; j++) for (int i = 0; i < level.Width; i++) if (level[i, j].Stairs < 0) (x, y, facing) = (i, j, level[i, j].StairsSide.Turn(2));
+        if (at is { } a) (x, y) = a;
+        level.Packs.RemoveAll(p => (p.X, p.Y) == (x, y));
+        var g = new Game(levels, party) { Depth = depth, X = x, Y = y, Facing = facing };
+        g.Log.Clear();
+        g.Say("Test walk. Press Esc to go back to the editor.");
+        g.Look();
+        return g;
     }
 
     void Resume(SaveGame s)
@@ -37,6 +66,7 @@ sealed class Game
         bool unchanged = true;
         for (int i = 0; i < Levels.Count; i++)
             if (i >= s.Levels.Count || !Levels[i].Restore(s.Levels[i])) unchanged &= i != s.Depth;
+        Xp = s.Xp;
         (Turns, Torches, TorchLeft, TorchLit) = (s.Turns, s.Torches, s.TorchLeft, s.TorchLit && s.Torches > 0);
         Bearer = Math.Clamp(s.Bearer, 0, Party.Count - 1);
         if (unchanged && s.Depth < Levels.Count && Levels[s.Depth].Contains(s.X, s.Y))
@@ -49,7 +79,7 @@ sealed class Game
 
     public SaveGame Save() => new()
     {
-        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns,
+        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp,
         Torches = Torches, TorchLeft = TorchLeft, TorchLit = TorchLit, Levels = Levels.Select(l => l.Capture()).ToList()
     };
 
@@ -68,6 +98,7 @@ sealed class Game
 
     public void Turn(int quarterTurns)
     {
+        if (Battle != null) return;
         Facing = Facing.Turn(quarterTurns);
         if (Here.MagicDark && quarterTurns != 0) Say(quarterTurns < 0 ? "You turn left." : "You turn right.");
         Look();
@@ -76,6 +107,7 @@ sealed class Game
     /// <summary>Steps one square. 0 = forward, 1 = right, 2 = back, 3 = left.</summary>
     public void Move(int relative)
     {
+        if (Battle != null) return;
         var dir = Facing.Turn(relative);
         var edge = Here.Sides[(int)dir];
         if (Here.Stairs != 0 && Here.StairsSide == dir) { UseStairs(); return; }
@@ -94,6 +126,7 @@ sealed class Game
                 : $"You bump into a wall {relative switch { 0 => "ahead", 1 => "on your right", 2 => "behind you", _ => "on your left" }}.");
             return;
         }
+        if (Level.PackAt(X + Dirs.Dx[(int)dir], Y + Dirs.Dy[(int)dir]) is { } pack) { Turns++; Fight(pack, dir); return; }
         bool wasDark = Here.MagicDark;
         X += Dirs.Dx[(int)dir]; Y += Dirs.Dy[(int)dir];
         if (Here.MagicDark && !wasDark) Say("Unnatural darkness swallows your light. You lose your bearings.");
@@ -106,7 +139,7 @@ sealed class Game
     void UseStairs()
     {
         int target = Depth + Here.Stairs, cameFrom = -Here.Stairs;
-        if (target < 0) { Say("Daylight, far above. The town hasn't been built yet."); return; }
+        if (target < 0) { Camp(); return; }
         if (target >= Levels.Count) { Say("The stairs below have collapsed."); return; }
         var next = Levels[target];
         for (int y = 0; y < next.Height; y++)
@@ -162,6 +195,7 @@ sealed class Game
     /// <summary>Gives the torch, or the job of carrying it, to another party member.</summary>
     public void PassTorch(int member)
     {
+        if (Party[member].Dead) { Say($"{Party[member].Name} is beyond holding anything."); return; }
         if (member == Bearer) { Say($"{TorchBearer.Name} already has the torch."); return; }
         string from = TorchBearer.Name;
         Bearer = member;
@@ -181,7 +215,155 @@ sealed class Game
             Say(Torches > 0 ? "Your torch gutters out. Press T to light another." : "Your last torch gutters out.");
         }
         else if (TorchLit && TorchLeft == 20) Say("Your torch is burning low.");
+        MovePacks();
         Look();
+    }
+
+    public void Wait() { Say("You wait, listening."); EndTurn(); }
+
+    /// <summary>Casts a healing spell outside battle, on whoever needs it most.</summary>
+    public void Mend(int caster, Spell spell)
+    {
+        var c = Party[caster];
+        var hurt = Party.Where(p => !p.Dead && p.Hp < p.MaxHp).MinBy(p => (double)p.Hp / p.MaxHp);
+        if (Battle != null || c.Dead || c.Magic < spell.Cost) return;
+        if (hurt == null) { Say("Nobody needs healing."); return; }
+        int healed = Math.Min(DungeonCrawler.Battle.HealAmount(c, spell), hurt.MaxHp - hurt.Hp);
+        c.Magic -= spell.Cost;
+        hurt.Hp += healed;
+        Say($"{c.Name} mends {hurt.Name} for {healed}.");
+        EndTurn();
+    }
+
+    /// <summary>Stands in for the town until there is one.</summary>
+    void Camp()
+    {
+        foreach (var c in Party) c.Recover();
+        foreach (var l in Levels) l.ResetPacks();
+        Torches = Math.Max(Torches, Rules.Current.Torches);
+        if (TorchLeft == 0) TorchLeft = Rules.Current.TorchSteps;
+        Say("You camp by the entrance until everyone is well. Below, the dungeon stirs again.");
+        EndTurn();
+    }
+
+    // ---- Monsters in the dungeon ----
+
+    void MovePacks()
+    {
+        int[,] walk = Level.Distances(X, Y, false), doors = Level.Distances(X, Y, true);
+        double lit = LightInCell(X, Y);
+        foreach (var p in Level.Packs.ToList())
+        {
+            if (p.Resting > 0) { p.Resting--; p.Hunting = false; continue; }
+            bool canOpen = p.Members.All(m => m.Rule.OpensDoors);
+            var d = canOpen ? doors : walk;
+            int away = d[p.X, p.Y], sight = Here.MagicDark ? 0 : lit > 0.27 ? 6 : 3;
+            double line = Math.Sqrt((p.X - X) * (p.X - X) + (p.Y - Y) * (p.Y - Y));
+            bool notices = (away >= 0 && walk[p.X, p.Y] is >= 0 and <= 2) || (line <= sight && Level.Clear(p.X, p.Y, X, Y));
+            if (notices && away >= 0) p.Hunting = true;
+            else if (away is < 0 or > 8) p.Hunting = false;
+
+            int best = -1;
+            if (p.Hunting)
+            {
+                for (int s = 0; s < 4; s++) if (CanEnter(p, s, canOpen) && d[p.X + Dirs.Dx[s], p.Y + Dirs.Dy[s]] == away - 1) best = s;
+            }
+            else if (Random.Next(3) == 0)
+            {
+                int s = Random.Next(4), nx = p.X + Dirs.Dx[s], ny = p.Y + Dirs.Dy[s];
+                if (CanEnter(p, s, false) && (nx, ny) != (X, Y) && Math.Abs(nx - p.HomeX) + Math.Abs(ny - p.HomeY) <= 2) best = s;
+            }
+            if (best < 0) continue;
+            var edge = Level[p.X, p.Y].Sides[best];
+            if (!edge.Passable)
+            {
+                edge.IsOpen = true;
+                Level.UpdateLight();
+                Say("Somewhere close by, a door creaks open.");
+                continue;
+            }
+            int tx = p.X + Dirs.Dx[best], ty = p.Y + Dirs.Dy[best];
+            if ((tx, ty) == (X, Y)) { Fight(p, ((Dir)best).Turn(2)); return; }
+            (p.X, p.Y) = (tx, ty);
+        }
+    }
+
+    bool CanEnter(Pack p, int side, bool openDoors)
+    {
+        var e = Level[p.X, p.Y].Sides[side];
+        int x = p.X + Dirs.Dx[side], y = p.Y + Dirs.Dy[side];
+        if (!e.Passable && !(openDoors && e.Kind == EdgeKind.Door)) return false;
+        return (x, y) == (X, Y) || (Level[x, y].Stairs == 0 && Level.PackAt(x, y) == null);
+    }
+
+    void Fight(Pack pack, Dir toward)
+    {
+        if (Battle != null || Party.All(c => c.Dead)) return;
+        bool caughtOut = !pack.Visible && !pack.Heard, unaware = !pack.Hunting;
+        Facing = toward;
+        Say(caughtOut && !unaware ? $"Ambush! {Capital(pack.Describe())} rush out at you!"
+            : unaware && !caughtOut ? $"You catch {pack.Describe()} by surprise!" : $"You face {pack.Describe()}!");
+        Battle = new Battle(this, pack, toward, caughtOut && !unaware, unaware && !caughtOut, Random);
+    }
+
+    static string Capital(string s) => char.ToUpper(s[0]) + s[1..];
+
+    /// <summary>Settles a finished battle and returns to exploring.</summary>
+    public void FinishBattle()
+    {
+        if (Battle is not { Outcome: not Outcome.None } b) return;
+        Battle = null;
+        Xp += b.EarnedXp;
+        string gained = b.EarnedXp > 0 ? $" The party earns {b.EarnedXp} XP." : "";
+        if (b.Outcome == Outcome.Won)
+        {
+            Level.Packs.Remove(b.Pack);
+            foreach (var c in Party.Where(c => !c.Dead && c.Hp <= 0)) c.Hp = 1;
+            Say($"Victory!{gained}");
+        }
+        else
+        {
+            b.Pack.Members = b.Foes.Where(f => f.Standing).Select(f => f.Foe!).ToList();
+            b.Pack.Resting = 5;
+            foreach (var c in Party.Where(c => c.Hp <= 0)) c.Dead = true;
+            if (b.Outcome == Outcome.Fled)
+            {
+                if (b.FledTo.X >= 0) (X, Y) = b.FledTo;
+                Say($"You get away{(Party.Any(c => c.Dead) ? ", dragging the fallen with you" : "")}.{gained}");
+            }
+            else
+            {
+                (Depth, X, Y, Facing) = (0, Levels[0].StartX, Levels[0].StartY, Levels[0].StartFacing);
+                foreach (var c in Party) { c.Recover(); c.Hp = (c.MaxHp + 1) / 2; c.Magic = 0; }
+                foreach (var l in Levels) l.ResetPacks();
+                Say("Darkness... You wake by the entrance, battered but alive. Somebody dragged you out.");
+            }
+        }
+        if (TorchBearer.Dead) Bearer = DungeonCrawler.Party.BestBearer(Party);
+        Look();
+    }
+
+    /// <summary>Works out which monsters the party can see, and which they can only hear.</summary>
+    void Sense()
+    {
+        double fx = Dirs.Dx[(int)Facing], fy = Dirs.Dy[(int)Facing];
+        int perception = Party.Where(c => !c.Dead).Select(c => c.Attribute("Perception")).DefaultIfEmpty(0).Max();
+        var walk = Level.Distances(X, Y, true);
+        foreach (var p in Level.Packs)
+        {
+            double dx = p.X - X, dy = p.Y - Y, ahead = dx * fx + dy * fy, across = Math.Abs(dx * fy - dy * fx);
+            bool visible = !Here.MagicDark && !Level[p.X, p.Y].MagicDark && ahead > 0 && across <= ahead * Math.Tan(FieldOfView / 2) + 0.4
+                && LightInCell(p.X, p.Y) > 0.07 && Level.Clear(X, Y, p.X, p.Y);
+            bool heard = walk[p.X, p.Y] >= 0 && walk[p.X, p.Y] <= perception - 2;
+            if (visible && !p.Visible) Say($"You see {p.Describe()}.");
+            else if (heard && !p.Heard && !visible && !p.Visible)
+            {
+                // Sharp ears can tell where it came from.
+                string where = Here.MagicDark || perception < 6 ? "somewhere near" : "to the " + (Math.Abs(dx) > Math.Abs(dy) ? dx > 0 ? "east" : "west" : dy > 0 ? "south" : "north");
+                Say($"You hear {p.Members[0].Rule.Sound} {where}.");
+            }
+            (p.Visible, p.Heard) = (visible, heard);
+        }
     }
 
     /// <summary>Light the party gives off, at a distance from them.</summary>
@@ -200,6 +382,8 @@ sealed class Game
     /// <summary>Adds whatever the party can currently see to the auto-map.</summary>
     void Look()
     {
+        if (Battle != null) return;
+        Sense();
         if (Here.MagicDark) return;
         Here.Seen = Here.Visited = true;
         foreach (var side in Here.Sides) side.Known = true;

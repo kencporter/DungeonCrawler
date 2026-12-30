@@ -6,6 +6,8 @@ sealed class Character
     public Dictionary<string, int> Attributes { get; set; } = [];
     public Dictionary<string, int> Skills { get; set; } = [];
     public int Hp { get; set; }
+    public int Magic { get; set; }
+    public bool Dead { get; set; }
     public List<string> Pack { get; set; } = [];
     // What they use when their hands are free. A torch overrides these without changing them.
     public string? Weapon { get; set; }
@@ -17,6 +19,8 @@ sealed class Character
     public int Attribute(string name) => Attributes.GetValueOrDefault(name, R.StartAttribute);
     public int Skill(string name) => Skills.GetValueOrDefault(name);
     public int MaxHp => R.BaseHp + R.HpPerEndurance * Attribute("Endurance");
+    public int MaxMagic => Spells.Any() ? R.BaseMagic + R.MagicPerRank * R.Spells.Select(s => s.Skill).Distinct().Sum(Skill) : 0;
+    public IEnumerable<Spell> Spells => R.Spells.Where(s => Skill(s.Skill) >= s.Rank);
     public int SpellsKnown => Math.Max(1, R.BaseSpellsKnown + Attribute("Intellect") - R.StartAttribute);
 
     public int AttributePointsLeft => R.AttributePoints - R.Attributes.Sum(a => R.AttributeCost(Attribute(a.Name)));
@@ -45,10 +49,12 @@ sealed class Character
 
     public bool CanUse(Item item) => item.Skill == "" || Skill(item.Skill) >= item.Rank;
 
+    public void Recover() { Hp = MaxHp; Magic = MaxMagic; Dead = false; }
+
     /// <summary>Gives a new character full health and everything their skills let them use.</summary>
     public void Outfit()
     {
-        Hp = MaxHp;
+        Recover();
         var gear = R.Items.Where(CanUse).ToList();
         Pack = gear.Select(i => i.Name).ToList();
         Weapon = gear.Where(i => i.Kind == "weapon").MaxBy(i => i.Damage)?.Name;
@@ -112,5 +118,5 @@ static class Party
 
     /// <summary>The best torch bearer is whoever gives up the least to hold it.</summary>
     public static int BestBearer(List<Character> party) =>
-        Enumerable.Range(0, party.Count).MinBy(i => party[i].TorchStows() == null ? 0 : party[i].Hands(false).Main is { TwoHanded: true } ? 2 : 1);
+        Enumerable.Range(0, party.Count).Where(i => !party[i].Dead).DefaultIfEmpty(0).MinBy(i => party[i].TorchStows() == null ? 0 : party[i].Hands(false).Main is { TwoHanded: true } ? 2 : 1);
 }

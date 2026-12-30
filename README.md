@@ -15,6 +15,12 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
+- **Move and act:** on their turn, a character can move and take an action. Attributes, armor, level and skills affect how far they move and what they can do.
+- **Full and quick actions:** everyone starts with one full action per turn. Quick actions are earned by leveling up.
+- **Reactions use a quick action:** save one to make a free attack when an enemy moves near you, so an experienced fighter controls the tiles around them. New characters can't do this yet. (Exact trigger to be tested, starting with enemies moving away from a tile next to you.)
+- **Rolling to hit:** an attack hits solidly, lands a glancing blow for half damage, or misses. The odds are shown before you commit.
+- **Defenses stack:** a glancing blow is halved first, then armor and shields reduce what's left. A blow that lands always does at least 1 damage.
+- **Wounds matter:** the more damage a character or monster has taken, the less they can do on their turn, but never nothing at all. Weakening several enemies can be as useful as killing one.
 - **Thin walls on the map:** walls sit between squares, so every square is usable. Each side of a square can be open, a wall, a door or a secret door.
 - **Combat zooms in:** each map square becomes 4x4 battle tiles (to be tested), and thin walls become solid tiles. This leaves room for bigger groups and large monsters.
 - **Party of four, no fixed classes:** each character becomes what you make of them.
@@ -45,22 +51,29 @@ All code, names, art, maps, monsters and spells in this project are original.
 - Awareness in stages: nothing, a faint sound, direction and distance, full identification
 - Monsters have to notice you too; whoever notices first gets the advantage
 - Light and noise affect who notices whom
+- Traps, monsters and other effects can put torches out
+- Better light later on: spells, and a mid-to-late game staff that glows
 - The battlefield matches where the fight starts (corridor, room, doorway)
 - Battlefields around 14x14 (a 3x3 area of the map), fewer but more meaningful fights, and fleeing by reaching the edge
 
 ## Running it
 
-Double-click `play.cmd` (needs the .NET 10 SDK). Levels are plain text files in `src/levels`; edit one and run again to see the change.
+Double-click `play.cmd` (needs the .NET 10 SDK).
 
-All the numbers for characters, skills and gear are in `src/data/rules.json`. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new party keeps the previous one there as `previous-party.json`.
+**Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
-To test the rules and maps: `dotnet run --project src -- --check`
+All the numbers for characters, gear, spells, combat and monsters are in `src/data/rules.json`. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new party keeps the previous one there as `previous-party.json`.
+
+To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
+
+Still simplified: camping at the entrance stairs stands in for town (it heals, revives and refills torches, but monsters return), the fallen are carried along automatically, and XP is counted but not spent. Quick actions and reactions arrive with leveling up.
 
 ## Milestones
 
 - [x] 1. Walk around small levels in first person (prototype: two 10x10 levels)
 - [x] 2. Create a party, with a torch bearer, character sheets and saving
-- [ ] 3. Fight something on the tactical grid
+- [x] 3. Fight on the tactical grid: roaming monsters, move and act, wounds, first spells, falling and fleeing
+- [x] Level editor
 - [ ] 4. Return to town, heal, shop and save
 - [ ] 5. Add more levels, monsters and story
 
@@ -68,6 +81,6 @@ To test the rules and maps: `dotnet run --project src -- --check`
 
 - What each skill rank and capstone gives (the draft attributes, skills and costs are in `src/data/rules.json`)
 - Setting
-- Final visual style (the prototype uses simple stone textures)
+- Final artwork, keeping the old-school look with modern lighting
 - Hand-designed levels, random levels, or a mix
 - The twist that makes this game its own

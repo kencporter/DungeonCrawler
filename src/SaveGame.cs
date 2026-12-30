@@ -5,9 +5,9 @@ namespace DungeonCrawler;
 /// <summary>Everything needed to carry on later. One save slot, with the previous party kept as a backup.</summary>
 sealed class SaveGame
 {
-    public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; }
+    public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; public List<Pack>? Packs { get; set; } }
 
-    const int Latest = 2;
+    const int Latest = 3;
     public int Version { get; set; }        // missing, so 0, in the earliest saves
     public List<Character> Party { get; set; } = [];
     public int Bearer { get; set; }
@@ -19,6 +19,7 @@ sealed class SaveGame
     public int Torches { get; set; }
     public int TorchLeft { get; set; }
     public bool TorchLit { get; set; }
+    public int Xp { get; set; }
     public List<LevelState> Levels { get; set; } = [];
 
     public static string DefaultPath => Path.Combine(
@@ -40,6 +41,12 @@ sealed class SaveGame
         if (JsonSerializer.Deserialize<SaveGame>(File.ReadAllText(path)) is not { Party.Count: DungeonCrawler.Party.Size } save)
             throw new InvalidDataException("the save file is incomplete");
         if (save.Version < 2) foreach (var c in save.Party) ReplaceHeavyWeapons(c);
+        foreach (var c in save.Party)
+        {
+            if (save.Version < 3) c.Magic = c.MaxMagic;
+            c.Hp = c.Dead ? 0 : Math.Clamp(c.Hp, 1, c.MaxHp);
+            c.Magic = Math.Clamp(c.Magic, 0, c.MaxMagic);
+        }
         return save;
     }
 

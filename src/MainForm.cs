@@ -15,6 +15,8 @@ sealed class MainForm : Form
 
     Game? game;                 // null on the title and creation screens
     CreateScreen? creating, draft;      // the draft survives going back to the title
+    BattleView? battle;
+    LevelEditor? editor;        // while this is open, any game being played is only a test
     string notice = "";
     Overlay overlay;
     int member;
@@ -45,7 +47,7 @@ sealed class MainForm : Form
 
     void Play(Game g)
     {
-        (game, creating, overlay, started, queued, notice) = (g, null, Overlay.None, -1, Keys.None, "");
+        (game, creating, overlay, started, queued, notice, battle) = (g, null, Overlay.None, -1, Keys.None, "", null);
         from = to = CameraFor(g);
     }
 
@@ -65,7 +67,7 @@ sealed class MainForm : Form
 
     bool Save()
     {
-        if (game == null) return true;
+        if (game == null || editor != null) return true;
         try { game.Save().Write(savePath); return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { game.Say($"Saving failed: {e.Message}"); return false; }
     }
@@ -78,6 +80,7 @@ sealed class MainForm : Form
 
     void Step()
     {
+        if (game?.Battle != null) { RunBattle(); return; }
         if (Moving && Now - started >= MoveTime)
         {
             started = -1;
@@ -87,32 +90,68 @@ sealed class MainForm : Form
             if (key != Keys.None) GameKey(key);
             Invalidate();
         }
-        else if (Moving || (++tick % 4 == 0 && creating == null)) Invalidate();      // idle frames only flicker the torches
+        else if (Moving || (++tick % 4 == 0 && creating == null && (editor == null || game != null))) Invalidate();      // idle frames only flicker the torches
+    }
+
+    void RunBattle()
+    {
+        // Let the step that led here finish first.
+        if (Moving && Now - started < MoveTime) { Invalidate(); return; }
+        (started, queued, from) = (-1, Keys.None, to);
+        if (battle == null || !battle.For(game!.Battle)) { battle = new BattleView(game!); overlay = Overlay.None; }
+        if (battle.Tick(Now))
+        {
+            game!.FinishBattle();
+            battle = null;
+            from = to = CameraFor(game);
+        }
+        if (++tick % 2 == 0) Invalidate();
+    }
+
+    bool Editing => editor != null && game == null && creating == null;
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        battle?.Hover(e.Location);
+        if (!Editing) return;
+        editor!.MouseMove(e.Location);
+        Invalidate();
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        if (!Editing) return;
+        editor!.MouseUp(e.Location, e.Button);
+        Invalidate();
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys key)
     {
-        bool used = creating != null ? creating.Key(key) : game != null ? QueueOrPlay(key) : TitleKey(key);
+        bool used = creating != null ? creating.Key(key) : editor != null && game == null ? editor.Key(key) : game != null ? QueueOrPlay(key) : TitleKey(key);
         if (used) Invalidate();
         return used || base.ProcessCmdKey(ref msg, key);
     }
 
     protected override void OnKeyPress(KeyPressEventArgs e)
     {
-        if (creating == null) return;
-        creating.Type(e.KeyChar);
+        if (creating != null) creating.Type(e.KeyChar);
+        else if (editor != null && game == null) editor.Type(e.KeyChar);
+        else return;
         Invalidate();
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        if (Editing && !spots.Any(s => s.Area.Contains(e.Location))) { editor!.MouseDown(e.Location, e.Button); Invalidate(); return; }
         if (e.Button != MouseButtons.Left) return;
+        battle?.Hover(e.Location);
         foreach (var (area, click) in spots)
             if (area.Contains(e.Location)) { click(); Invalidate(); return; }
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        if (editor != null && e.CloseReason == CloseReason.UserClosing && !MayLeaveEditor()) { e.Cancel = true; return; }
         if (!Save() && e.CloseReason == CloseReason.UserClosing)
             e.Cancel = MessageBox.Show("Your game couldn't be saved. Close anyway?", Text, MessageBoxButtons.YesNo) == DialogResult.No;
         base.OnFormClosing(e);
@@ -120,11 +159,37 @@ sealed class MainForm : Form
 
     void NewParty() => creating = draft ??= new CreateScreen(StartNew, () => creating = null);
 
+    void OpenEditor()
+    {
+        try { editor = new LevelEditor(levels, Path.Combine(Path.GetDirectoryName(savePath)!, "..", "level-backups"), () => { if (MayLeaveEditor()) editor = null; }, TestLevel); notice = ""; }
+        catch (Exception e) { notice = $"The levels can't be opened: {e.Message}"; }
+    }
+
+    bool MayLeaveEditor() => !editor!.Changed || MessageBox.Show(this, "Save your changes to the levels?", Text, MessageBoxButtons.YesNoCancel) switch
+    {
+        DialogResult.Yes => editor.Save(),
+        DialogResult.No => true,
+        _ => false
+    };
+
+    /// <summary>Walks a rested copy of the player's party (or the ready-made one) around levels being edited. Nothing is saved.</summary>
+    void TestLevel(List<Level> copies, int depth, (int X, int Y)? at, bool monsters)
+    {
+        List<Character> party;
+        try { party = SaveGame.Read(savePath).Party; }
+        catch (Exception) { party = Party.ReadyMade(); }
+        foreach (var c in party) c.Recover();
+        if (!monsters) foreach (var l in copies) l.StartPacks.Clear();
+        foreach (var l in copies) l.ResetPacks();
+        Play(Game.At(copies, party, depth, at));
+    }
+
     bool TitleKey(Keys key)
     {
         switch (key)
         {
             case Keys.N: NewParty(); return true;
+            case Keys.L: OpenEditor(); return true;
             case Keys.C or Keys.Enter when File.Exists(savePath): Continue(); return true;
             case Keys.Enter: NewParty(); return true;
             default: return false;
@@ -141,6 +206,17 @@ sealed class MainForm : Form
     bool GameKey(Keys key)
     {
         if (game == null) return false;
+        if (editor != null)
+        {
+            if (key == Keys.Escape && overlay == Overlay.None) { game = null; battle = null; return true; }
+            if (key == Keys.F5) { game.Say("This is only a test walk, so nothing is saved. Press Esc to go back to the editor."); return true; }
+        }
+        if (game.Battle != null)
+        {
+            // Saving waits until the fight is settled.
+            if (key == Keys.F5) { game.Say("You can't save in the middle of a fight."); return true; }
+            return battle?.Key(key) ?? true;
+        }
         int number = key is >= Keys.D1 and <= Keys.D4 ? key - Keys.D1 : key is >= Keys.NumPad1 and <= Keys.NumPad4 ? key - Keys.NumPad1 : -1;
         switch (key)
         {
@@ -176,11 +252,13 @@ sealed class MainForm : Form
             case Keys.Space: game.Use(); break;
             case Keys.F: game.Search(); break;
             case Keys.T: game.ToggleTorch(); break;
+            case Keys.X: game.Wait(); break;
             default: return false;
         }
         to = CameraFor(game);
         if (turn != 0) from = to with { Angle = to.Angle - turn };
         if (game.Depth != depth) from = to;
+        if (game.Battle != null && turn == 0) from = to;
         if (from != to) started = Now;
         return true;
     }
@@ -190,7 +268,8 @@ sealed class MainForm : Form
         if (ClientSize.Width < 1 || ClientSize.Height < 1) return;
         using var ui = new Ui(e.Graphics, ClientSize);
         if (creating != null) creating.Draw(ui);
-        else if (game == null) DrawTitle(ui, screen, backdrop, Now, File.Exists(savePath), notice, NewParty, Continue);
+        else if (Editing) editor!.Draw(ui);
+        else if (game == null) DrawTitle(ui, screen, backdrop, Now, File.Exists(savePath), notice, NewParty, Continue, OpenEditor);
         else
         {
             var cam = to;
@@ -200,12 +279,12 @@ sealed class MainForm : Form
                 cam = new Camera(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t, from.Angle + (to.Angle - from.Angle) * t,
                     strafing ? 0.4 * Math.Abs(1 - 2 * t) : 0.4);    // slip through the middle of doorways
             }
-            screen.Draw(ui, game, cam, Now, overlay, member, ShowSheet);
+            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle);
         }
         spots = ui.Spots;
     }
 
-    public static void DrawTitle(Ui ui, Screen screen, Game backdrop, double time, bool canContinue, string notice, Action newParty, Action resume)
+    public static void DrawTitle(Ui ui, Screen screen, Game backdrop, double time, bool canContinue, string notice, Action newParty, Action resume, Action edit)
     {
         int w = ui.Size.Width, h = ui.Size.Height;
         screen.DrawView(ui.G, new Rectangle(0, 0, w, h), backdrop, CameraFor(backdrop), time);
@@ -215,7 +294,8 @@ sealed class MainForm : Form
         ui.Centre("Dungeon Crawler", big, ui.Gold, new RectangleF(0, h * 0.2f, w, h * 0.16f));
         float bw = ui.Body.Size * 18, bh = ui.Body.Height * 2, x = (w - bw) / 2, y = h * 0.48f;
         if (canContinue) { ui.Button("Continue (C)", new RectangleF(x, y, bw, bh), resume); y += bh + ui.Pad; }
-        ui.Button("New party (N)", new RectangleF(x, y, bw, bh), newParty);
+        ui.Button("New party (N)", new RectangleF(x, y, bw, bh), newParty); y += bh + ui.Pad;
+        ui.Button("Level editor (L)", new RectangleF(x, y, bw, bh), edit);
         ui.Centre(notice, ui.Body, ui.Ink, new RectangleF(0, y + bh + ui.Pad, w, bh));
     }
 }
