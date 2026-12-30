@@ -19,6 +19,10 @@ sealed class Pack
     public int HomeY { get; set; }
     public bool Hunting { get; set; }
     public bool Wary { get; set; }              // has fought the party before, so can't be surprised or shot at from a distance
+    public int SeenX { get; set; } = -1;        // where a hunting group last saw the party
+    public int SeenY { get; set; } = -1;
+    public int Searched { get; set; }           // turns spent looking for a hidden party there
+    public bool Slipped { get; set; }           // the party has hidden from it, and had half its XP
     public int Resting { get; set; }            // turns before it moves again
     public int RouteStep { get; set; }          // which stop of its route a patrol is heading for
     public List<Monster> Members { get; set; } = [];
@@ -26,6 +30,8 @@ sealed class Pack
     [System.Text.Json.Serialization.JsonIgnore] public bool OpensDoors => Members.All(m => m.Rule.OpensDoors);
 
     [System.Text.Json.Serialization.JsonIgnore] public bool Uneasy;     // almost noticed the party last turn
+    [System.Text.Json.Serialization.JsonIgnore] public bool Close;      // could have found the party while they hid
+    [System.Text.Json.Serialization.JsonIgnore] public bool Found;      // found the party hiding, so they know it is coming
     [System.Text.Json.Serialization.JsonIgnore] public string News = "";        // what to tell the party, if they can see it
 
     // What the party knows about it right now.

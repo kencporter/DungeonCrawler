@@ -22,6 +22,7 @@ sealed class SaveGame
     public int Xp { get; set; }
     public int Gold { get; set; }
     public bool InTown { get; set; }
+    public bool Hidden { get; set; }
     public List<LevelState> Levels { get; set; } = [];
 
     public static string DefaultPath => Path.Combine(

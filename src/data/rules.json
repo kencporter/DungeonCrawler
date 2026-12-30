@@ -27,6 +27,8 @@
     "unseen": 25,               // within 2 squares, but out of sight
     "uneasy": 20,               // when they almost noticed the turn before
     "perStealth": -10,          // for each rank of the party's best Stealth
+    "hiding": -40,              // while the party keeps still with the torch out
+    "noisyArmor": 10,           // when hiding, for each character in armor that slows them
     "least": 5
   },
 

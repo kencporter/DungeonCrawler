@@ -163,6 +163,7 @@ static class BattleChecks
         Patrols(levels, expect);
         Listening(levels, expect);
         FromADistance(levels, expect);
+        Hiding(levels, expect);
         Balance(levels);
         if (shots != null) Pictures(levels, shots, expect);
     }
@@ -270,6 +271,110 @@ static class BattleChecks
         expect(game.InRange == null, "and you have to face them");
         (game, rats) = Facing(2); game.Level.Packs.Add(Group(4, 4, "rat")); game.Turn(0);
         expect(game.InRange != rats, "with nobody in between");
+    }
+
+    static void Hiding(string levels, Action<bool, string> expect)
+    {
+        (Game, Pack) Near(int squares, int seed, bool wallTorches, Action<Game>? change = null, params string[] kinds)
+        {
+            var g = NewGame(levels, Classic(), 0, 5, 4, seed);
+            g.Facing = Dir.West;
+            if (!wallTorches) for (int i = 0; i < g.Level.Width * g.Level.Height; i++) foreach (var t in g.Level[i % g.Level.Width, i / g.Level.Width].Torches) if (t != null) t.Lit = false;
+            g.Level.UpdateLight();
+            var pack = Group(5 - squares, 4, kinds.Length > 0 ? kinds : ["goblin", "goblin"]);
+            (pack.Hunting, pack.Heard) = (false, false);
+            g.Level.Packs.Add(pack);
+            change?.Invoke(g);
+            g.Turn(0);
+            return (g, pack);
+        }
+        int Found(int squares, Action<Game>? change = null)
+        {
+            int count = 0;
+            for (int seed = 0; seed < 400; seed++) { var (g, p) = Near(squares, seed, false, change); g.Hide(); if (p.Hunting || g.Battle != null) count++; }
+            return count * 100 / 400;
+        }
+        int beside = Found(1), two = Found(2), clanking = Found(1, g => { foreach (var c in g.Party) { c.Pack.Add("Plate Armor"); c.Armor = "Plate Armor"; } }), clumsy = Found(1, g => { foreach (var c in g.Party) c.Skills.Remove("Stealth"); });
+        expect(two < beside && beside < clumsy && clumsy < clanking && two < 12 && beside < 20, $"hiding in the dark, monsters find you {beside}% of the time from the next square and {two}% from 2 squares; {clumsy}% without Stealth, {clanking}% in plate armor");
+
+        var (game, pack) = Near(2, 3, true);
+        pack.Resting = 100;
+        game.Hide();
+        expect(game.Hidden && !game.TorchLit && game.Turns == 1, "hiding puts out the torch and takes a turn");
+        game.Turn(1); game.Turn(-1); game.Wait(); game.Hide();
+        expect(game.Hidden && game.Turns == 3, "looking around and waiting keeps you hidden");
+        var save = game.Save().Copy();
+        expect(new Game(levels, save.Party, save).Hidden, "and so does saving");
+        game.Move(2);
+        expect(!game.Hidden, "moving doesn't");
+
+        (game, pack) = Near(2, 3, true); pack.Hunting = true; game.Hide();
+        expect(!game.Hidden && game.TorchLit && game.Turns == 0, "you can't hide from monsters that are watching you");
+
+        // A group that has gone by: half its XP, once, and the other half for beating it later.
+        (game, pack) = Near(2, 3, false); pack.Resting = 0;
+        bool passed = false;
+        for (int seed = 0; seed < 50 && !passed; seed++)
+        {
+            (game, pack) = Near(2, seed, false);
+            game.Hide();
+            if (!game.Hidden) continue;
+            (pack.X, pack.Y) = (0, 9);
+            game.Wait();
+            passed = game.Hidden;
+        }
+        int half = Rules.Current.Monster("goblin")!.Xp;
+        expect(passed && pack.Slipped && game.Xp == half, "monsters that pass by are worth half their XP");
+        (pack.X, pack.Y) = (3, 4); pack.Hunting = false; game.Wait(); (pack.X, pack.Y) = (0, 9); game.Wait();
+        expect(game.Xp == half, "but only once");
+        game.Level.Packs.Clear();
+        var b = game.Battle = new Battle(game, pack, Dir.West, false, false, game.Random);
+        foreach (var f in b.Foes) f.Hp = 0;
+        b.EarnedXp = 2 * half; b.EndTurn(); game.FinishBattle();
+        expect(game.Xp == 2 * half, "beating them later earns the other half");
+
+        // Hunted, but out of sight: they search where they last saw you, then give up.
+        int gaveUp = 0, caught = 0, ambushed = 0, searched = 0;
+        for (int seed = 0; seed < 100; seed++)
+        {
+            (game, pack) = Near(5, seed, false);
+            (game.X, game.Y) = (7, 6);
+            (pack.X, pack.Y, pack.Hunting, pack.SeenX, pack.SeenY) = (2, 4, true, 5, 4);
+            bool looked = false;
+            game.Hide();
+            if (!game.Hidden && !pack.Found) { expect(false, "there was nobody watching"); break; }
+            for (int i = 0; i < 30 && game.Battle == null && pack.Hunting; i++) { game.Wait(); looked |= (pack.X, pack.Y) == (5, 4); }
+            if (looked) searched++;
+            if (game.Battle != null) { caught++; if (game.Battle.Units.Any(u => u.Surprised)) ambushed++; } else gaveUp++;
+        }
+        expect(gaveUp > 50 && searched > 90, $"hunters search where they last saw you ({searched} in 100), and lose you {gaveUp} times in 100 when you hide out of sight");
+
+        // The level 1 patrol, going by for 60 turns while the party hides off its path, or right on it.
+        (int Passed, int Caught) Patrolled(int x, int y)
+        {
+            int passed = 0, met = 0;
+            for (int seed = 0; seed < 100; seed++)
+            {
+                var g = NewGame(levels, Classic(), 0, x, y, seed);
+                var p = Group(7, 8, "goblin", "goblin", "goblin archer"); (p.Patrol, p.Hunting, p.Heard) = (true, false, false);
+                g.Level.Packs.Add(p);
+                g.Hide();
+                for (int i = 0; i < 60 && g.Battle == null && g.Hidden && !p.Slipped; i++) g.Wait();
+                if (p.Slipped) passed++; else if (g.Battle != null || !g.Hidden) met++;
+            }
+            return (passed, met);
+        }
+        foreach (var (x, y) in new[] { (5, 4), (6, 5), (4, 5), (5, 5), (4, 7), (8, 5) })
+            if (Patrolled(x, y) is var (passes, finds)) Console.WriteLine($"     hiding at {x},{y} from the patrol: passes by {passes}, finds you {finds}, never comes near {100 - passes - finds}");
+        for (int seed = 0; seed < 40; seed++)
+        {
+            (game, pack) = Near(1, seed, false); game.Hide();
+            for (int i = 0; i < 60 && game.Battle == null; i++) { if (!pack.Hunting) (pack.X, pack.Y) = (4, 4); game.Wait(); }
+            if (game.Battle != null) { caught++; if (game.Battle.Units.Any(u => u.Surprised)) ambushed++; }
+        }
+        expect(caught > 20 && ambushed == 0, $"being found is a fair fight ({caught} fights, {ambushed} ambushes)");
+        game = Near(2, 1, false).Item1; game.Level.Packs[0].Resting = 100; game.Hide(); game.Level.Packs[0].Visible = true; game.AttackFromHere();
+        expect(game.Battle is { } fight && fight.Foes.All(f => f.Surprised) && !game.Hidden, "but you can surprise them from hiding");
     }
 
     static void Patrols(string levels, Action<bool, string> expect)
@@ -480,6 +585,12 @@ static class BattleChecks
         distant.Turn(0);
         Save("39-in-range", distant, normal, null);
         Save("39-in-range-small", distant, new Size(884, 600), null);
+        var hiding = NewGame(levels, Classic(), 0, 5, 4, 7);
+        hiding.Facing = Dir.West;
+        hiding.Level.Packs.Add(Group(3, 4, "rat", "rat", "rat")); (hiding.Level.Packs[0].Hunting, hiding.Level.Packs[0].Resting) = (false, 100);
+        hiding.Hide();
+        Save("39-hiding", hiding, normal, null);
+        Save("39-hiding-small", hiding, new Size(884, 600), null);
         distant.AttackFromHere();
         Save("39-battle-from-a-distance", distant, normal, new BattleView(distant));
         g.Level.Packs[0] = Group(6, 8, "skeleton", "rat", "rat"); g.Turn(0);

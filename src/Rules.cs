@@ -24,7 +24,7 @@ sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary
 
 /// <summary>The numbers from the files in the data folder.</summary>
 /// <summary>How likely monsters are to notice the party each turn, in percent.</summary>
-sealed record NoticeRules(int Beside, int PerSquare, int Dark, int Unseen, int Uneasy, int PerStealth, int Least);
+sealed record NoticeRules(int Beside, int PerSquare, int Dark, int Unseen, int Uneasy, int PerStealth, int Hiding, int NoisyArmor, int Least);
 
 sealed record Rules(
     int StartAttribute, int AttributePoints, int MinAttribute, int MaxStartAttribute, int ExpensiveFrom,

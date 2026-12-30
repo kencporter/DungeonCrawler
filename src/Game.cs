@@ -17,6 +17,7 @@ sealed class Game
     public Random Random = new();
     public bool TorchLit = true;
     public bool InTown { get; private set; }
+    public bool Hidden { get; private set; }
     public Dir Facing;
     public readonly List<Character> Party;
     public readonly List<LogLine> Log = [];
@@ -76,7 +77,7 @@ sealed class Game
         (Xp, Gold) = (s.Xp, s.Gold);
         (Turns, Torches, TorchLeft, TorchLit) = (s.Turns, s.Torches, s.TorchLeft, s.TorchLit && s.Torches > 0);
         Bearer = Math.Clamp(s.Bearer, 0, Party.Count - 1);
-        InTown = s.InTown;
+        (InTown, Hidden) = (s.InTown, s.Hidden);
         if (InTown) Say("Your party is in town, ready when you are.");
         else if (unchanged && s.Depth < Levels.Count && Levels[s.Depth].Contains(s.X, s.Y))
         {
@@ -93,7 +94,7 @@ sealed class Game
 
     SaveGame Snapshot() => new()
     {
-        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp, Gold = Gold, InTown = InTown,
+        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp, Gold = Gold, InTown = InTown, Hidden = Hidden,
         Torches = Torches, TorchLeft = TorchLeft, TorchLit = TorchLit, Levels = Levels.Select(l => l.Capture()).ToList()
     };
 
@@ -219,10 +220,11 @@ sealed class Game
         EndTurn();
     }
 
-    void EndTurn()
+    void EndTurn(bool still = false)
     {
         if (InTown) return;     // the dungeon waits
         Turns++;
+        if (Hidden && !still) { Hidden = false; Say("You leave your hiding place."); }
         if (TorchLit && --TorchLeft <= 0)
         {
             Torches--;
@@ -235,7 +237,22 @@ sealed class Game
         Look();
     }
 
-    public void Wait() { Say("You wait, listening."); EndTurn(); }
+    public void Wait() { Say(Hidden ? "You keep still." : "You wait, listening."); EndTurn(true); }
+
+    /// <summary>Puts out the torch and keeps still, so that monsters might pass by. It lasts until the party does something else.</summary>
+    public void Hide()
+    {
+        if (Battle != null || InTown) return;
+        if (Hidden) { Wait(); return; }
+        if (Level.Packs.Any(p => p.Hunting && Math.Sqrt((p.X - X) * (p.X - X) + (p.Y - Y) * (p.Y - Y)) <= 6 && Level.Clear(p.X, p.Y, X, Y)))
+        {
+            Say("You are being watched. Get out of their sight first.");
+            return;
+        }
+        Say($"{(TorchLit ? $"{TorchBearer.Name} puts out the torch, and you" : "You")} hide{(LightInCell(X, Y) - CarriedLight(0) > 0.27 ? ", but it is bright here" : " in the dark")}.");
+        (Hidden, TorchLit) = (true, false);
+        EndTurn(true);
+    }
 
     /// <summary>Casts a healing spell outside battle, on whoever needs it most.</summary>
     public void Mend(int caster, Spell spell)
@@ -255,7 +272,7 @@ sealed class Game
 
     void EnterTown()
     {
-        InTown = true;
+        (InTown, Hidden) = (true, false);
         Say("You climb out into the evening air. The town's lights are a welcome sight.");
     }
 
@@ -330,6 +347,7 @@ sealed class Game
     {
         int[,] walk = Level.Distances(X, Y, false), doors = Level.Distances(X, Y, true);
         double lit = LightInCell(X, Y);
+        bool found = false;
         foreach (var p in Level.Packs.ToList())
         {
             if (p.Resting > 0) { p.Resting--; p.Hunting = false; continue; }
@@ -339,21 +357,35 @@ sealed class Game
             double line = Math.Sqrt((p.X - X) * (p.X - X) + (p.Y - Y) * (p.Y - Y));
             bool sees = line <= sight && Level.Clear(p.X, p.Y, X, Y), near = walk[p.X, p.Y] is >= 0 and <= 2;
             p.News = "";
-            if (away >= 0 && (sees || near) && !p.Hunting)
+            if (Hidden && away >= 0 && (sees || near)) p.Close = true;
+            else if (Hidden && p is { Close: true, Hunting: false, Slipped: false }) SlipPast(p);
+            else if (!Hidden) p.Close = false;
+            // Someone hunting the party loses track of them when they hide, and has to find them again.
+            if (away >= 0 && (sees || near) && (!p.Hunting || Hidden))
             {
-                int chance = p.Wary ? 100 : NoticeChance(sees, lit > 0.27, line, p.Uneasy), roll = Random.Next(100);
+                int chance = p.Wary && !Hidden ? 100 : NoticeChance(sees, lit > 0.27, line, p.Uneasy), roll = Random.Next(100);
                 p.Uneasy = roll >= chance && roll < chance + 25;
                 bool one = p.Members.Count == 1;
                 if (p.Uneasy) p.News = $"{Capital(p.Describe())} {(one ? "grows" : "grow")} uneasy.";
                 if (roll < chance)
                 {
-                    p.Hunting = true;
+                    (p.Hunting, p.SeenX, p.SeenY, p.Searched) = (true, X, Y, 0);
                     p.News = $"{Capital(p.Describe())} {(one ? "has" : "have")} noticed you!";
+                    if (Hidden)
+                    {
+                        Say(p.Visible ? $"{Capital(p.Describe())} {(one ? "has" : "have")} found you!" : "Something has found you!");
+                        (p.News, p.Found, found) = ("", true, true);
+                    }
                     if (away > 1) continue;     // noticing takes them a turn
                 }
             }
-            else p.Uneasy = false;
+            else
+            {
+                p.Uneasy = false;
+                if (p.Hunting && !Hidden && (sees || near)) (p.SeenX, p.SeenY, p.Searched) = (X, Y, 0);
+            }
             if (away is < 0 or > 8) p.Hunting = false;
+            if (!p.Hunting) p.Found = false;
 
             int best = -1;
             int Closer(int[,] to)
@@ -363,7 +395,17 @@ sealed class Game
                 return found;
             }
             int[,]? home = p.Hunting || p.Patrol ? null : Level.Distances(p.HomeX, p.HomeY, canOpen);
-            if (p.Hunting) best = Closer(d);
+            if (p.Hunting && Hidden && !p.Found)
+            {
+                // Looks around where it last saw them, then gives up.
+                if (p.SeenX >= 0 && (p.X, p.Y) != (p.SeenX, p.SeenY)) best = Closer(Level.Distances(p.SeenX, p.SeenY, canOpen));
+                if (best < 0 && ++p.Searched > 3)
+                {
+                    (p.Hunting, p.Searched) = (false, 0);
+                    if (p.Visible || p.Heard) Say($"{(p.Visible ? Capital(p.Describe()) : "Whatever was hunting you")} {(p.Visible && p.Members.Count > 1 ? "give" : "gives")} up the search.");
+                }
+            }
+            else if (p.Hunting) best = Closer(d);
             else if (p.Patrol)
             {
                 // Walks its route, with a pause now and then, and a longer one at each stop.
@@ -392,11 +434,21 @@ sealed class Game
                 continue;
             }
             int tx = p.X + Dirs.Dx[best], ty = p.Y + Dirs.Dy[best];
-            if ((tx, ty) == (X, Y)) { Fight(p, ((Dir)best).Turn(2)); return; }
+            if ((tx, ty) == (X, Y)) { Fight(p, ((Dir)best).Turn(2), even: Hidden || p.Found); return; }
             (p.X, p.Y) = (tx, ty);
             // Patrols close doors behind them, so they don't slowly open up the whole level.
             if (p.Patrol && !p.Hunting && edge.Kind == EdgeKind.Door) { edge.IsOpen = false; Level.UpdateLight(); }
         }
+        if (found) Hidden = false;
+    }
+
+    /// <summary>Rewards hiding from monsters that could have found the party, once for each group.</summary>
+    void SlipPast(Pack p)
+    {
+        int xp = p.Members.Sum(m => m.Rule.Xp) / 2;
+        (p.Slipped, p.Close) = (true, false);
+        Xp += xp;
+        Say($"The danger passes without finding you. The party earns {xp} XP.");
     }
 
     /// <summary>The chance, in percent, that monsters notice the party this turn. The stealthiest of the party guides the rest.</summary>
@@ -405,6 +457,7 @@ sealed class Game
         var n = Rules.Current.Notice;
         int stealth = Party.Where(c => !c.Dead).Select(c => c.Skill("Stealth")).DefaultIfEmpty(0).Max();
         double chance = seen ? n.Beside + n.PerSquare * (squares - 1) + (lit ? 0 : n.Dark) : n.Unseen;
+        if (Hidden) chance += n.Hiding + n.NoisyArmor * Party.Count(c => !c.Dead && Rules.Current.Item(c.Armor) is { Slows: > 0 });
         return Math.Clamp((int)chance + (uneasy ? n.Uneasy : 0) + n.PerStealth * stealth, n.Least, 100);
     }
 
@@ -437,11 +490,13 @@ sealed class Game
         return (x, y) == (X, Y) || (Level[x, y].Stairs == 0 && Level.PackAt(x, y) == null);
     }
 
-    void Fight(Pack pack, Dir toward, bool distant = false)
+    /// <summary>Starts a fight. When it is even, nobody is surprised.</summary>
+    void Fight(Pack pack, Dir toward, bool distant = false, bool even = false)
     {
         if (Battle != null || Party.All(c => c.Dead)) return;
         beforeBattle = Snapshot().Copy();
-        bool caughtOut = !pack.Visible && !pack.Heard, unaware = !pack.Hunting && !pack.Wary;
+        bool caughtOut = !even && !pack.Visible && !pack.Heard, unaware = !even && !pack.Hunting && !pack.Wary;
+        Hidden = false;
         Facing = toward;
         Say(distant ? $"You attack {pack.Describe()} from a distance{(unaware ? ", before they notice you" : "")}!"
             : caughtOut && !unaware ? $"Ambush! {Capital(pack.Describe())} rush out at you!"
@@ -456,8 +511,9 @@ sealed class Game
     {
         if (Battle is not { Outcome: not Outcome.None } b) return;
         Battle = null;
-        Xp += b.EarnedXp;
-        string gained = b.EarnedXp > 0 ? $" The party earns {b.EarnedXp} XP." : "";
+        int earned = b.EarnedXp - (b.Pack.Slipped ? b.EarnedXp / 2 : 0);       // they had the other half for hiding
+        Xp += earned;
+        string gained = earned > 0 ? $" The party earns {earned} XP." : "";
         if (b.Outcome == Outcome.Won)
         {
             Level.Packs.Remove(b.Pack);

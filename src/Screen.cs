@@ -45,10 +45,16 @@ sealed class Screen
         else
         {
             DrawView(g, view, game, cam, time);
-            if (game.InRange is { } target)
+            var choices = new List<(string Text, Keys Key)>();
+            if (game.InRange is { } target) choices.Add(($"G   Attack from here{(target.Hunting ? "" : ", before they notice you")}", Keys.G));
+            if (game.Hidden) choices.Add(("H   Keep hiding (move to stop)", Keys.H));
+            else if (game.Level.Packs.Any(p => p.Visible) && game.Level.Packs.All(p => !p.Visible || !p.Hunting)) choices.Add(("H   Hide", Keys.H));
+            float high = ui.Body.Height * 1.8f, room = (view.Width - pad) / (float)Math.Max(1, choices.Count) - pad, left = view.Left + pad;
+            foreach (var (text, key) in choices)
             {
-                float wide = Math.Min(view.Width - 2 * pad, ui.Body.Size * 30), high = ui.Body.Height * 1.8f;
-                ui.Button($"G   Attack from here{(target.Hunting ? "" : ", before they notice you")}", new RectangleF(view.Left + (view.Width - wide) / 2, view.Bottom - high - pad, wide, high), () => press?.Invoke(Keys.G));
+                float wide = Math.Min(room, ui.Body.Size * 27);
+                ui.Button(text, new RectangleF(choices.Count == 1 ? view.Left + (view.Width - wide) / 2 : left + (room - wide) / 2, view.Bottom - high - pad, wide, high), () => press?.Invoke(key));
+                left += room + pad;
             }
         }
 
@@ -126,14 +132,14 @@ sealed class Screen
         {
             Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
             Row(game.Here.MagicDark ? $"Facing: ???     Turn: {game.Turns}" : $"Facing: {game.Facing}     Turn: {game.Turns}", ui.Body, ui.Ink);
-            Row($"Light: {game.LightName}", ui.Body, ui.Ink);
+            Row($"Light: {game.LightName}{(game.Hidden ? "     Hiding" : "")}", ui.Body, ui.Ink);
         }
         Row($"Torches: {game.Torches}     XP: {game.Xp}     Gold: {game.Gold}", ui.Body, ui.Ink);
         y += pad / 2f;
         foreach (var help in overlay == Overlay.Shop ? ["Mouse   click to buy or sell", "1-4   choose who is shopping", "C   character sheet", "B   leave the shop"]
                  : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "B   shop", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave"]
                  : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
-                     "T   light or put out torch", "1-4   pass the torch", "X   wait a turn", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave" })
+                     "T   light or put out torch", "1-4   pass the torch", "X   wait a turn     H   hide", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave" })
             Row(help, ui.Small, ui.Faded);
     }
 
