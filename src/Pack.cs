@@ -24,5 +24,5 @@ sealed class Pack
 
     public Pack Fresh() => new() { X = HomeX, Y = HomeY, HomeX = HomeX, HomeY = HomeY, Members = Members.Select(m => new Monster { Kind = m.Kind, Hp = m.Rule.Hp }).ToList() };
 
-    public string Describe() => string.Join(" and ", Members.GroupBy(m => m.Kind).Select(g => g.Count() == 1 ? $"a {g.Key}" : $"{g.Count()} {g.Key}s"));
+    public string Describe() => string.Join(" and ", Members.GroupBy(m => m.Kind).Select(g => g.Count() == 1 ? $"{("aeiou".Contains(g.Key[0]) ? "an" : "a")} {g.Key}" : $"{g.Count()} {g.Key}s"));
 }

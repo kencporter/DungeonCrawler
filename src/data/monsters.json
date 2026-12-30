@@ -1,9 +1,12 @@
 // aim works like the attribute a character attacks with. weakTo takes half as much again; resists takes half.
-// painless monsters ignore wounds. cowards run when critical.
+// painless monsters ignore wounds. cowards run when critical. stalkers go for whoever has the least armor, if they can reach them.
 [
   { "name": "rat",           "hp": 9,  "aim": 4, "agility": 7, "damage": 5, "type": "piercing", "steps": 5, "xp": 5,  "sound": "scratching" },
   { "name": "goblin",        "hp": 18, "aim": 5, "agility": 5, "damage": 8, "type": "slashing", "steps": 4, "xp": 12, "sound": "muttering", "blocks": 1, "coward": true, "opensDoors": true },
   { "name": "goblin archer", "hp": 13, "aim": 5, "agility": 5, "damage": 6, "type": "piercing", "steps": 4, "xp": 14, "sound": "muttering", "range": 8, "coward": true, "opensDoors": true },
   { "name": "skeleton",      "hp": 26, "aim": 5, "agility": 3, "damage": 9, "type": "slashing", "steps": 3, "xp": 18, "sound": "the click of bones", "blocks": 1, "painless": true, "opensDoors": true,
-                             "weakTo": "bludgeoning", "resists": "piercing" }
+                             "weakTo": "bludgeoning", "resists": "piercing" },
+  { "name": "spider",        "hp": 12, "aim": 5, "agility": 7, "damage": 6, "type": "piercing", "steps": 7, "xp": 9,  "sound": "skittering", "stalks": true },
+  { "name": "ooze",          "hp": 36, "aim": 4, "agility": 1, "damage": 8, "type": "bludgeoning", "steps": 2, "xp": 18, "sound": "a wet slithering", "painless": true, "resists": "slashing" },
+  { "name": "ogre",          "hp": 60, "aim": 5, "agility": 3, "damage": 14, "type": "bludgeoning", "steps": 4, "xp": 45, "sound": "heavy footsteps", "blocks": 1, "opensDoors": true }
 ]
