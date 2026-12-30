@@ -26,11 +26,11 @@ static class TownView
             g.FillRectangle(Brushes.LemonChiffon, area.X + x * sx, area.Y + (60 - tall * 0.6f) * sy, 2 * sx, tall * 0.6f * sy);
         }
 
-        float pad = ui.Pad, wide = (area.Width - 5 * pad) / 4, high = ui.Body.Height * 2;
+        float pad = ui.Pad, wide = (area.Width - 6 * pad) / 5, high = ui.Body.Height * 2;
         ui.Text("Town", ui.Title, ui.Gold, new RectangleF(area.X + pad, area.Y + pad, area.Width - 2 * pad, ui.Title.Height));
         var orders = new (string Text, Keys Key, bool Enabled)[]
         {
-            ("R  Rest", Keys.R, true), ("V  Revive the dead", Keys.V, game.Party.Any(c => c.Dead)), ("F5  Save", Keys.F5, true), ("Enter  Dungeon", Keys.Enter, true)
+            ("R  Rest", Keys.R, true), ("V  Revive the dead", Keys.V, game.Party.Any(c => c.Dead)), ("B  Shop", Keys.B, true), ("F5  Save", Keys.F5, true), ("Enter  Dungeon", Keys.Enter, true)
         };
         for (int i = 0; i < orders.Length; i++)
         {
@@ -98,11 +98,12 @@ static class TownView
         Disc(71, 49, 8, 8, 0x4C5566); Disc(72, 50, 6, 6, 0xFFE68A);
         Box(71, 65, 8, 14, 0x2B2530); Box(75, 65, 1, 14, 0x4A3322);
 
-        // A shop, shut for now.
+        // The shop.
         Box(94, 58, 18, 21, 0x6A5440);
         Roof(91, 48, 24, 10, 0x46553F);
-        Box(98, 63, 10, 8, 0x4A3322);
-        for (int y = 64; y < 71; y += 2) Box(98, y, 10, 1, 0x7A5A3C);
+        for (int x = 94; x < 112; x += 3) Box(x, 58, 3, 4, x % 2 == 0 ? 0xB6BCC6 : 0x5C7A4E);
+        Window(96, 65);
+        Box(104, 66, 6, 13, 0x3A2415); Box(108, 72, 1, 1, 0xE8B254);
 
         // The way down.
         Box(116, 48, 36, 31, 0x6C665F);

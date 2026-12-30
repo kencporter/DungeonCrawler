@@ -1,11 +1,20 @@
-// New characters get every weapon their skills allow.
+// New characters get every weapon their skills allow, except the shopOnly ones. The shop buys things back for half their price.
 // type: slashing, piercing or bludgeoning. Monsters can be weak to or resist each one.
 [
-  { "name": "Cudgel",         "kind": "weapon", "damage": 3, "type": "bludgeoning" },
-  { "name": "Dagger",         "kind": "weapon", "damage": 3, "type": "piercing",    "skill": "Blades",    "rank": 1 },
-  { "name": "Short Sword",    "kind": "weapon", "damage": 5, "type": "slashing",    "skill": "Blades",    "rank": 1 },
-  { "name": "Hand Axe",       "kind": "weapon", "damage": 6, "type": "slashing",    "skill": "Blades",    "rank": 2 },
-  { "name": "Mace",           "kind": "weapon", "damage": 5, "type": "bludgeoning", "skill": "Bludgeons", "rank": 1 },
-  { "name": "Maul",           "kind": "weapon", "damage": 8, "type": "bludgeoning", "skill": "Bludgeons", "rank": 2, "twoHanded": true },
-  { "name": "Shortbow",       "kind": "weapon", "damage": 5, "type": "piercing",    "skill": "Ranged",    "rank": 1, "twoHanded": true, "range": 9 }
+  { "name": "Cudgel",         "kind": "weapon", "damage": 3, "type": "bludgeoning", "price": 4 },
+  { "name": "Dagger",         "kind": "weapon", "damage": 3, "type": "piercing",    "skill": "Blades",    "rank": 1, "price": 10 },
+  { "name": "Short Sword",    "kind": "weapon", "damage": 5, "type": "slashing",    "skill": "Blades",    "rank": 1, "price": 20 },
+  { "name": "Hand Axe",       "kind": "weapon", "damage": 6, "type": "slashing",    "skill": "Blades",    "rank": 2, "price": 30 },
+  { "name": "Mace",           "kind": "weapon", "damage": 5, "type": "bludgeoning", "skill": "Bludgeons", "rank": 1, "price": 20 },
+  { "name": "Maul",           "kind": "weapon", "damage": 8, "type": "bludgeoning", "skill": "Bludgeons", "rank": 2, "twoHanded": true, "price": 40 },
+  { "name": "Shortbow",       "kind": "weapon", "damage": 5, "type": "piercing",    "skill": "Ranged",    "rank": 1, "twoHanded": true, "range": 9, "price": 30 },
+
+  // Only from the shop.
+  { "name": "Quarterstaff",   "kind": "weapon", "damage": 5, "type": "bludgeoning", "twoHanded": true, "price": 40, "shopOnly": true },
+  { "name": "Rapier",         "kind": "weapon", "damage": 6, "type": "piercing",    "skill": "Blades",    "rank": 1, "price": 60, "shopOnly": true },
+  { "name": "Long Sword",     "kind": "weapon", "damage": 7, "type": "slashing",    "skill": "Blades",    "rank": 2, "price": 120, "shopOnly": true },
+  { "name": "Flanged Mace",   "kind": "weapon", "damage": 6, "type": "bludgeoning", "skill": "Bludgeons", "rank": 1, "price": 60, "shopOnly": true },
+  { "name": "War Hammer",     "kind": "weapon", "damage": 7, "type": "bludgeoning", "skill": "Bludgeons", "rank": 2, "price": 120, "shopOnly": true },
+  { "name": "Hunting Bow",    "kind": "weapon", "damage": 6, "type": "piercing",    "skill": "Ranged",    "rank": 1, "twoHanded": true, "range": 10, "price": 70, "shopOnly": true },
+  { "name": "Longbow",        "kind": "weapon", "damage": 7, "type": "piercing",    "skill": "Ranged",    "rank": 2, "twoHanded": true, "range": 12, "price": 140, "shopOnly": true }
 ]

@@ -56,12 +56,12 @@ static class SheetView
         Line(x, "Gear (click to use or put away)", ui.Bold, ui.Gold);
         foreach (var item in c.Pack.Select(r.Item).OfType<Item>())
         {
-            bool chosen = item.Name == c.Weapon || item.Name == c.Shield || item.Name == c.Armor;
+            bool chosen = c.Uses(item);
             bool idle = item != main && item != off && item.Kind != "armor";
             var spot = new RectangleF(x, y, column, line);
             if (chosen) ui.G.FillRectangle(ui.Raised, spot);
             if (game.Battle == null) ui.Spot(spot, () => c.ToggleEquip(item));
-            string detail = !c.CanUse(item) ? $"needs {item.Skill} {item.Rank}" : item.Kind == "weapon" ? $"{item.Damage} {item.Type}{(item.TwoHanded ? ", two hands" : "")}" : $"blocks {item.Blocks}";
+            string detail = c.CanUse(item) ? item.Detail : item.Needs;
             Line(x, $"{item.Name} ({detail}){(chosen && idle ? " - stowed" : "")}", ui.Body, chosen && !idle ? ui.Ink : ui.Faded);
         }
         y += line / 2;

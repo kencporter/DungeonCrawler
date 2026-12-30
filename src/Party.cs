@@ -48,14 +48,15 @@ sealed class Character
     }
 
     public bool CanUse(Item item) => item.Skill == "" || Skill(item.Skill) >= item.Rank;
+    public bool Uses(Item item) => item.Name == Weapon || item.Name == Shield || item.Name == Armor;
 
     public void Recover() { Hp = MaxHp; Magic = MaxMagic; Dead = false; }
 
-    /// <summary>Gives a new character full health and everything their skills let them use.</summary>
+    /// <summary>Gives a new character full health and everything their skills let them use, apart from what the shop keeps for itself.</summary>
     public void Outfit()
     {
         Recover();
-        var gear = R.Items.Where(CanUse).ToList();
+        var gear = R.Items.Where(i => CanUse(i) && !i.ShopOnly).ToList();
         Pack = gear.Select(i => i.Name).ToList();
         Weapon = gear.Where(i => i.Kind == "weapon").MaxBy(i => i.Damage)?.Name;
         Shield = gear.Where(i => i.Kind == "shield").MaxBy(i => i.Blocks)?.Name;

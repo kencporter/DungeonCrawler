@@ -96,9 +96,17 @@ static class BattleChecks
         // Losing.
         g = NewGame(levels, Classic(), 1, 6, 7, 4);
         b = Start(g, Group(5, 7, "goblin"), Dir.West);
+        g.Gold = 41;
         foreach (var h in b.Heroes) h.Hp = 0;
         b.EndTurn(); g.FinishBattle();
+        expect(g.Gold == 21, "losing costs half the party's gold");
         expect(b.Outcome == Outcome.Lost && g.InTown && g.Party.All(c => !c.Dead && c.Hp > 0), "a beaten party wakes in town");
+
+        // Finding gold.
+        g = NewGame(levels, Classic(), 0, 1, 1, 6);
+        b = Start(g, Group(1, 0, "skeleton"), Dir.North);
+        RunFight(b); g.FinishBattle();
+        expect(b.Outcome == Outcome.Won && g.Gold == Rules.Current.Monster("skeleton")!.Gold && g.Gold > 0, "winning finds the gold on whoever was killed");
 
         // Running into monsters.
         g = NewGame(levels, Classic(), 0, 5, 4, 5);
@@ -214,6 +222,15 @@ static class BattleChecks
         expect((back.X, back.Y, back.Turns) == (4, 4, 1), "in the same place");
     }
 
+    /// <summary>The ready-made party with the best the shop has for them.</summary>
+    static List<Character> GearedUp()
+    {
+        var party = Party.ReadyMade();
+        foreach (var c in party)
+            foreach (var i in Rules.Current.Items.Where(i => i.ShopOnly && c.CanUse(i) && (!i.TwoHanded || i.Skill == "Ranged")).OrderBy(i => i.Damage + i.Blocks)) { c.Pack.Add(i.Name); c.ToggleEquip(i); }
+        return party;
+    }
+
     static void Balance(string levels)
     {
         (string Name, int Depth, int X, int Y, Dir Toward, int PackX, int PackY, string[] Kinds)[] fights =
@@ -228,7 +245,7 @@ static class BattleChecks
             ("2 oozes", 1, 2, 6, Dir.West, 1, 6, ["ooze", "ooze"]),
             ("1 ogre", 1, 6, 9, Dir.West, 5, 9, ["ogre"])
         ];
-        foreach (var (who, make) in new (string, Func<List<Character>>)[] { ("ready-made", Party.ReadyMade), ("classic", Classic) })
+        foreach (var (who, make) in new (string, Func<List<Character>>)[] { ("ready-made", Party.ReadyMade), ("classic", Classic), ("geared up", GearedUp) })
             foreach (var f in fights)
             {
                 const int tries = 150;
