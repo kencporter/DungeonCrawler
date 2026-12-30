@@ -289,6 +289,7 @@ sealed class MainForm : Form
             case Keys.T: game.ToggleTorch(); break;
             case Keys.X: game.Wait(); break;
             case Keys.G: game.AttackFromHere(); break;
+            case Keys.H: game.Hide(); break;
             default: return false;
         }
         to = CameraFor(game);

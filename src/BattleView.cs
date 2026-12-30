@@ -331,6 +331,7 @@ sealed class BattleView
                 var o = spell == null ? battle.AttackOdds(active, u) : battle.SpellOdds(active, spell, u);
                 Line($"Hit {o.Solid}%  Graze {o.Glance}%", ui.Body, ui.Ink);
                 Line($"Miss {o.Miss}%  Damage {o.Low}-{o.High}", ui.Body, ui.Ink);
+                if ((spell != null || battle.Weapon(active, u).Range > 1) && battle.InShadow(u)) Line($"In the dark: {Rules.Current.Combat.DarkHit}% to hit", ui.Small, ui.Gold);
                 if (spell == null && sidearm != null) Line($"With the {battle.Weapon(active, u).Name.ToLower()}", ui.Small, ui.Faded);
                 if (!aiming && !battle.CanAttack(active, u)) Line(Threatened(active).Contains((u.X, u.Y)) ? "Walk closer to attack" : "Out of reach this turn", ui.Small, ui.Faded);
             }
