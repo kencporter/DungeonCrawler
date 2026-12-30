@@ -98,6 +98,14 @@ static class BattleChecks
         int near = b.AttackOdds(thief, goblin).Solid;
         Put(thief, 7, 6);
         expect(b.AttackOdds(thief, goblin).Solid == near + Rules.Current.Combat.CrowdedHit, "bows are worse with an enemy beside you");
+        Put(thief, 7, 3); int lit = b.AttackOdds(thief, goblin).Solid, close = b.AttackOdds(fighter, goblin).Solid;
+        var wallLights = Enumerable.Range(0, g.Level.Width * g.Level.Height).SelectMany(i => g.Level[i % g.Level.Width, i / g.Level.Width].Torches).Where(t => t is { Lit: true }).ToList();
+        foreach (var t in wallLights) t!.Lit = false;
+        bool torchWasLit = g.TorchLit; g.TorchLit = false; g.Level.UpdateLight();
+        expect(b.InShadow(goblin) && b.AttackOdds(thief, goblin).Solid == lit + Rules.Current.Combat.DarkHit && b.AttackOdds(fighter, goblin).Solid == close, "shadow makes it harder to shoot someone, but not to strike them up close");
+        foreach (var t in wallLights) t!.Lit = true;
+        g.TorchLit = torchWasLit; g.Level.UpdateLight();
+        Put(thief, 7, 6);
         goblin.Braced = true; expect(b.AttackOdds(fighter, goblin).Solid == 50, "bracing makes you harder to hit"); goblin.Braced = false;
 
         expect(goblin.Wound == Wound.Healthy && fighter.MaxSteps == 4 && thief.MaxSteps == 5, "Agility 6 gives a fifth step");
@@ -613,6 +621,16 @@ static class BattleChecks
         expect(g.Log.Any(l => l is { Tone: Tone.Foe } && l.Text.StartsWith("Goblin 1 ")) && g.Log.Any(l => l is { Tone: Tone.Foe } && l.Text.StartsWith("Goblin 2 ")), "the log tells which goblin did what");
         view.Key(Keys.F);
         Save("33-battle-aiming-small", g, new Size(884, 600), view);
+
+        // Aiming a spell at something the torch doesn't reach.
+        var night = NewGame(levels, Classic(), 0, 5, 4, 7);
+        for (int i = 0; i < 100; i++) foreach (var t in night.Level[i % 10, i / 10].Torches) if (t != null) t.Lit = false;
+        night.TorchLit = false; night.Level.UpdateLight();
+        var shade = Start(night, Group(4, 4, "goblin"), Dir.West);
+        while (shade.Active.Name != "Wizard") if (shade.Active.IsHero) shade.EndTurn(); else shade.MonsterStep();
+        var nightView = new BattleView(night);
+        nightView.Key(Keys.D1);
+        Save("33-aiming-in-the-dark-small", night, new Size(884, 600), nightView);
 
         g = NewGame(levels, Classic(), 0, 3, 4, 8);
         b = Start(g, Group(2, 4, "rat", "rat", "rat", "skeleton"), Dir.West);

@@ -365,6 +365,9 @@ sealed class Battle
         return Math.Max(1, (int)Math.Ceiling(amount) - armor);
     }
 
+    /// <summary>Whether someone is too poorly lit to aim at well from a distance.</summary>
+    public bool InShadow(Unit u) => LightAt(u.X, u.Y) < 0.12;
+
     static int Bonus(Unit from, Item weapon) => (from.IsHero ? (int)Math.Floor((from.Hero!.Attribute(from.Hero.AttackAttribute(weapon)) - 4) / 2.0) : 0);
 
     Odds Chances(Unit from, Unit to, int attribute, int rank, bool ranged, int low, int high, int handling = 0)
@@ -375,7 +378,7 @@ sealed class Battle
         if (to.Braced) solid += C.BracedHit;
         if (ranged)
         {
-            if (from.IsHero && LightAt(to.X, to.Y) < 0.12) solid += C.DarkHit;
+            if (from.IsHero && InShadow(to)) solid += C.DarkHit;
             if (Units.Any(o => o.Standing && o.IsHero != from.IsHero && Distance(o, from) <= 1)) solid += C.CrowdedHit;
         }
         solid = Math.Clamp(solid, 5, 100 - C.LeastMiss);
