@@ -76,6 +76,8 @@ static class BattleChecks
 
         WardsLast(levels, expect);
 
+        NewMonsters(levels, expect);
+
         // Falling, being helped, and dying.
         g = NewGame(levels, Classic(), 0, 5, 4, 3);
         b = Start(g, Group(4, 4, "rat"), Dir.West);
@@ -111,6 +113,30 @@ static class BattleChecks
         SavedMidFight(levels, expect);
         Balance(levels);
         if (shots != null) Pictures(levels, shots);
+    }
+
+    static void NewMonsters(string levels, Action<bool, string> expect)
+    {
+        // Room to run around the front line: the spider starts beside the armored fighter, with the wizard behind.
+        var g = NewGame(levels, Classic(), 0, 1, 8, 1);
+        var b = Start(g, Group(1, 7, "spider"), Dir.North);
+        var spider = b.Foes.First();
+        Unit Find(string name) => b.Heroes.First(h => h.Name == name);
+        var (fighter, wizard) = (Find("Fighter"), Find("Wizard"));
+        foreach (var h in b.Heroes) h.Gone = h != fighter && h != wizard;
+        ((spider.X, spider.Y), (fighter.X, fighter.Y), (wizard.X, wizard.Y)) = ((7, 7), (7, 8), (7, 10));
+        while (b.Active != spider) b.EndTurn();
+        for (int i = 0; i < 10 && !spider.Acted; i++) b.MonsterStep();
+        expect(Battle.Distance(spider.X, spider.Y, wizard.X, wizard.Y) == 1, "a spider runs past the fighter to reach the wizard");
+        fighter.Hp = fighter.MaxHp;
+        for (int i = 0; i < 40; i++) { ((spider.X, spider.Y), wizard.Hp, spider.Acted) = ((6, 9), wizard.MaxHp, false); b.MonsterStep(); }
+        expect(b.Active == spider && fighter.Hp == fighter.MaxHp, "and never bites the fighter beside it instead");
+
+        var ooze = new Unit { Foe = new Monster { Kind = "ooze", Hp = 40 }, X = 7, Y = 7 };
+        int mace = b.AttackOdds(fighter, ooze).Damage;
+        (fighter.Hero!.Skills["Blades"], fighter.Hero.Weapon) = (1, "Short Sword");
+        expect(b.AttackOdds(fighter, ooze).Damage * 2 <= mace + 1, "a sword does half as much to an ooze as a mace");
+        expect(Group(0, 0, "ooze").Describe() == "an ooze" && Group(0, 0, "spider", "spider", "ogre").Describe() == "2 spiders and an ogre", "monsters are named properly");
     }
 
     /// <summary>A ward should cover three of an enemy's turns, whoever it is cast on.</summary>
@@ -197,7 +223,10 @@ static class BattleChecks
             ("2 goblins + archer", 0, 6, 8, Dir.East, 7, 8, ["goblin", "goblin", "goblin archer"]),
             ("5 rats", 1, 2, 1, Dir.West, 1, 1, ["rat", "rat", "rat", "rat", "rat"]),
             ("3 skeletons", 1, 5, 6, Dir.North, 5, 5, ["skeleton", "skeleton", "skeleton"]),
-            ("3 goblins + 2 archers", 1, 1, 9, Dir.East, 2, 9, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"])
+            ("3 goblins + 2 archers", 1, 1, 9, Dir.East, 2, 9, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"]),
+            ("3 spiders", 1, 9, 5, Dir.West, 8, 5, ["spider", "spider", "spider"]),
+            ("2 oozes", 1, 2, 6, Dir.West, 1, 6, ["ooze", "ooze"]),
+            ("1 ogre", 1, 6, 9, Dir.West, 5, 9, ["ogre"])
         ];
         foreach (var (who, make) in new (string, Func<List<Character>>)[] { ("ready-made", Party.ReadyMade), ("classic", Classic) })
             foreach (var f in fights)
@@ -236,6 +265,12 @@ static class BattleChecks
         Save("30-goblins-ahead", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "skeleton", "rat", "rat"); g.Turn(0);
         Save("31-skeleton-and-rats", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "spider", "spider", "spider"); g.Turn(0);
+        Save("35-spiders", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "ooze"); g.Turn(0);
+        Save("35-ooze", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "ogre"); g.Turn(0);
+        Save("36-ogre", g, normal, null);
         g.Level.Packs.Clear();
 
         var b = Start(g, Group(6, 8, "goblin", "goblin", "goblin archer"), Dir.East);
@@ -253,5 +288,10 @@ static class BattleChecks
         b.Heroes.First(h => h.Name == "Thief").Hp = 6; b.Heroes.First(h => h.Name == "Fighter").Warded = 2;
         while (!b.Active.IsHero || b.Active.Name == "Wizard") if (b.Active.IsHero) b.EndTurn(); else b.MonsterStep();
         Save("34-battle-hall-fallen", g, normal, new BattleView(g));
+
+        g = NewGame(levels, Classic(), 0, 3, 4, 8);
+        b = Start(g, Group(2, 4, "ogre", "ooze", "spider", "spider"), Dir.West);
+        while (!b.Active.IsHero) b.MonsterStep();
+        Save("37-battle-new-monsters", g, normal, new BattleView(g));
     }
 }

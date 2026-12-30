@@ -494,6 +494,15 @@ sealed class Battle
             if (u.Moved) { EndTurn(); return; }
         }
 
+        // Stalkers slip past the front line to whoever has the least armor.
+        if (rule.Stalks && u.CanAct && heroes.MinBy(h => (Blocks(h), h.Hp)) is { } prey)
+        {
+            if (CanAttack(u, prey)) { Attack(prey); return; }
+            var spots = Reach(u, u.StepsLeft, false).Where(r => this[r.Key.X, r.Key.Y] == Tile.Floor && Distance(r.Key.X, r.Key.Y, prey.X, prey.Y) <= rule.Range
+                && Sees(r.Key.X, r.Key.Y, prey.X, prey.Y)).OrderBy(r => r.Value.Steps).ToList();
+            if (spots.Count > 0 && u.CanMove && u.Wound != Wound.Critical) { WalkToward(u, spots[0].Key); return; }
+        }
+
         var targets = u.CanAct ? heroes.Where(h => CanAttack(u, h)).ToList() : [];
         if (targets.Count > 0)
         {
