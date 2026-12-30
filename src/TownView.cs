@@ -53,7 +53,10 @@ static class TownView
         var random = new Random(5);
         static Color Solid(int c) => Color.FromArgb(255, Color.FromArgb(c));
         void Box(int x, int y, int w, int h, int c) { using var b = new SolidBrush(Solid(c)); g.FillRectangle(b, x, y, w, h); }
-        void Disc(int x, int y, int w, int h, int c) { using var b = new SolidBrush(Solid(c)); g.FillEllipse(b, x, y, w, h); }
+        void Disc(int x, int y, int w, int h, int c)
+        {
+            for (int i = 0; i < h; i++) { double v = (2 * i + 1.0) / h - 1; int half = (int)Math.Round(w / 2.0 * Math.Sqrt(1 - v * v)); Box(x + w / 2 - half, y + i, 2 * half, 1, c); }
+        }
         void Roof(int x, int y, int w, int h, int c) { for (int i = 0; i < h; i++) { int inset = (h - 1 - i) * w / (2 * h); Box(x + inset, y + i, w - 2 * inset, 1, i % 3 == 2 ? Mix(c, 0, 0.25) : c); } }
         void Window(int x, int y) { Box(x, y, 6, 6, 0xFFA834); Box(x + 1, y + 1, 4, 4, 0xFFE68A); Box(x + 3, y, 1, 6, 0x4A3322); Box(x, y + 3, 6, 1, 0x4A3322); }
         int Sky(int y) => Mix(0x12142A, 0x7A4650, Math.Pow(y / 70.0, 2));
