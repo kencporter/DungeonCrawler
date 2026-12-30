@@ -171,7 +171,7 @@ sealed class Sprite
         ["goblin"] = new(Goblin, 0, Blade) { Height = 0.62 },
         ["goblin archer"] = new(Goblin, 0, Bow) { Height = 0.62 },
         ["skeleton"] = new(Skeleton, 0, Blade) { Height = 0.8 },
-        ["spider"] = new(Spider) { Height = 0.55 },
+        ["spider"] = new(Spider) { Height = 0.42 },
         ["ooze"] = new(Ooze) { Height = 0.65 },
         ["ogre"] = new(Ogre, 0, "13,4,2,6,h 13,10,1,2,k") { Height = 0.95 }
     };
