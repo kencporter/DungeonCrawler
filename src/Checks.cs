@@ -60,6 +60,7 @@ static class Checks
 
         BattleChecks.Run(levels, Expect, shots);
         EditorChecks.Run(levels, Expect, shots);
+        TownChecks.Run(levels, Expect, shots);
         Screens(levels, shots);
         g = new Game(levels, Party.ReadyMade());
         var sw = System.Diagnostics.Stopwatch.StartNew();

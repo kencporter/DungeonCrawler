@@ -11,6 +11,7 @@ sealed class Game
     public Battle? Battle;
     public Random Random = new();
     public bool TorchLit = true;
+    public bool InTown { get; private set; }
     public Dir Facing;
     public readonly List<Character> Party;
     public readonly List<string> Log = [];
@@ -69,7 +70,9 @@ sealed class Game
         Xp = s.Xp;
         (Turns, Torches, TorchLeft, TorchLit) = (s.Turns, s.Torches, s.TorchLeft, s.TorchLit && s.Torches > 0);
         Bearer = Math.Clamp(s.Bearer, 0, Party.Count - 1);
-        if (unchanged && s.Depth < Levels.Count && Levels[s.Depth].Contains(s.X, s.Y))
+        InTown = s.InTown;
+        if (InTown) Say("Your party is in town, ready when you are.");
+        else if (unchanged && s.Depth < Levels.Count && Levels[s.Depth].Contains(s.X, s.Y))
         {
             (Depth, X, Y, Facing) = (s.Depth, s.X, s.Y, s.Facing);
             Say($"Your party gathers itself and presses on. {Level.Name}, turn {Turns}.");
@@ -84,7 +87,7 @@ sealed class Game
 
     SaveGame Snapshot() => new()
     {
-        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp,
+        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp, InTown = InTown,
         Torches = Torches, TorchLeft = TorchLeft, TorchLit = TorchLit, Levels = Levels.Select(l => l.Capture()).ToList()
     };
 
@@ -144,7 +147,7 @@ sealed class Game
     void UseStairs()
     {
         int target = Depth + Here.Stairs, cameFrom = -Here.Stairs;
-        if (target < 0) { Camp(); return; }
+        if (target < 0) { EnterTown(); return; }
         if (target >= Levels.Count) { Say("The stairs below have collapsed."); return; }
         var next = Levels[target];
         for (int y = 0; y < next.Height; y++)
@@ -211,6 +214,7 @@ sealed class Game
 
     void EndTurn()
     {
+        if (InTown) return;     // the dungeon waits
         Turns++;
         if (TorchLit && --TorchLeft <= 0)
         {
@@ -240,14 +244,41 @@ sealed class Game
         EndTurn();
     }
 
-    /// <summary>Stands in for the town until there is one.</summary>
-    void Camp()
+    // ---- Town ----
+
+    void EnterTown()
     {
-        foreach (var c in Party) c.Recover();
-        foreach (var l in Levels) l.ResetPacks();
+        InTown = true;
+        Say("You climb out into the evening air. The town's lights are a welcome sight.");
+    }
+
+    /// <summary>Heals the living and restocks torches. Free, until there is gold to charge.</summary>
+    public void Rest()
+    {
+        foreach (var c in Party.Where(c => !c.Dead)) c.Recover();
         Torches = Math.Max(Torches, Rules.Current.Torches);
         if (TorchLeft == 0) TorchLeft = Rules.Current.TorchSteps;
-        Say("You camp by the entrance until everyone is well. Below, the dungeon stirs again.");
+        Say("A hot meal and a soft bed. The party is rested, with fresh torches packed.");
+    }
+
+    /// <summary>Brings back the dead, barely. Free, until there is gold to charge.</summary>
+    public void Revive()
+    {
+        var dead = Party.Where(c => c.Dead).ToList();
+        if (dead.Count == 0) { Say("Nobody needs reviving."); return; }
+        foreach (var c in dead) (c.Dead, c.Hp, c.Magic) = (false, 1, 0);
+        Say($"The temple bell rings. {string.Join(" and ", dead.Select(c => c.Name))} {(dead.Count == 1 ? "draws" : "draw")} breath again, but {(dead.Count == 1 ? "needs" : "need")} rest.");
+    }
+
+    /// <summary>Goes back down to the top of the dungeon, where the monsters have returned.</summary>
+    public void LeaveTown()
+    {
+        (InTown, Depth, X, Y, Facing) = (false, 0, Levels[0].StartX, Levels[0].StartY, Levels[0].StartFacing);
+        for (int y = 0; y < Level.Height; y++)
+            for (int x = 0; x < Level.Width; x++)
+                if (Level[x, y].Stairs < 0) (X, Y, Facing) = (x, y, Level[x, y].StairsSide.Turn(2));
+        foreach (var l in Levels) l.ResetPacks();
+        Say($"You return to {Level.Name}. The dungeon has stirred again while you were gone.");
         EndTurn();
     }
 
@@ -341,8 +372,8 @@ sealed class Game
             {
                 (Depth, X, Y, Facing) = (0, Levels[0].StartX, Levels[0].StartY, Levels[0].StartFacing);
                 foreach (var c in Party) { c.Recover(); c.Hp = (c.MaxHp + 1) / 2; c.Magic = 0; }
-                foreach (var l in Levels) l.ResetPacks();
-                Say("Darkness... You wake by the entrance, battered but alive. Somebody dragged you out.");
+                InTown = true;
+                Say("Darkness... You wake in town, battered but alive. Somebody dragged you out.");
             }
         }
         if (TorchBearer.Dead) Bearer = DungeonCrawler.Party.BestBearer(Party);
@@ -388,7 +419,7 @@ sealed class Game
     /// <summary>Adds whatever the party can currently see to the auto-map.</summary>
     void Look()
     {
-        if (Battle != null) return;
+        if (Battle != null || InTown) return;
         Sense();
         if (Here.MagicDark) return;
         Here.Seen = Here.Visited = true;
