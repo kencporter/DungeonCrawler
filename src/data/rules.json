@@ -22,7 +22,7 @@
   "magicPerRank": 2,
 
   "combat": {
-    "hitBase": 60,              // chance of a solid hit, in percent, when attacker and target are evenly matched
+    "hitBase": 45,              // chance of a solid hit, in percent, when attacker and target are evenly matched
     "hitPerPoint": 5,           // for each point the attacker's attribute is above the target's Agility
     "hitPerRank": 5,
     "glanceBand": 20,           // how much of the chance beyond a solid hit is a glancing blow, for half damage
@@ -80,7 +80,7 @@
 
   // kind: damage, heal, ward, slow or blink. Known once the skill reaches the rank.
   "spells": [
-    { "name": "Firebolt",  "skill": "Elemental",   "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "damage", "power": 7, "range": 9, "about": "Burns one enemy. Armor doesn't help them." },
+    { "name": "Firebolt",  "skill": "Elemental",   "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "damage", "power": 5, "range": 9, "about": "Burns one enemy. Armor doesn't help them." },
     { "name": "Blink",     "skill": "Arcane",      "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "blink",  "power": 0, "range": 6, "about": "Step instantly to any empty tile you can see." },
     { "name": "Mend",      "skill": "Restoration", "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "heal",   "power": 8, "range": 5, "about": "Heals an ally, and gets the fallen back on their feet." },
     { "name": "Ward",      "skill": "Warding",     "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "ward",   "power": 0, "range": 6, "about": "An ally blocks 3 more damage from each hit, for 3 rounds." },
@@ -90,7 +90,7 @@
   // aim works like the attribute a character attacks with. weakTo takes half as much again; resists takes half.
   // painless monsters ignore wounds. cowards run when critical.
   "monsters": [
-    { "name": "rat",           "hp": 8,  "aim": 4, "agility": 6, "damage": 5, "type": "piercing", "steps": 5, "xp": 5,  "sound": "scratching" },
+    { "name": "rat",           "hp": 9,  "aim": 4, "agility": 7, "damage": 5, "type": "piercing", "steps": 5, "xp": 5,  "sound": "scratching" },
     { "name": "goblin",        "hp": 18, "aim": 5, "agility": 5, "damage": 8, "type": "slashing", "steps": 4, "xp": 12, "sound": "muttering", "blocks": 1, "coward": true, "opensDoors": true },
     { "name": "goblin archer", "hp": 13, "aim": 5, "agility": 5, "damage": 6, "type": "piercing", "steps": 4, "xp": 14, "sound": "muttering", "range": 8, "coward": true, "opensDoors": true },
     { "name": "skeleton",      "hp": 26, "aim": 5, "agility": 3, "damage": 9, "type": "slashing", "steps": 3, "xp": 18, "sound": "the click of bones", "blocks": 1, "painless": true, "opensDoors": true,

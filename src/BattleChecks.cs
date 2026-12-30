@@ -51,16 +51,16 @@ static class BattleChecks
         foreach (var u in b.Units.ToList()) u.Gone = u != fighter && u != thief && u != wizard && u != goblin;
         g.Bearer = wizard.Index;       // somebody has to hold the light
         Put(goblin, 8, 7); Put(fighter, 7, 7); Put(thief, 6, 6); Put(wizard, 7, 8);
-        expect(b.AttackOdds(fighter, goblin) is { Solid: 80, Glance: 15, Miss: 5 }, "fighter against goblin: 80 / 15 / 5");
-        expect(b.AttackOdds(wizard, goblin) is { Solid: 55, Glance: 20, Miss: 25 }, "wizard with a cudgel: 55 / 20 / 25");
-        expect(b.AttackOdds(thief, goblin) is { Solid: 75, Glance: 20, Miss: 5 }, "thief with a bow: 75 / 20 / 5");
+        expect(b.AttackOdds(fighter, goblin) is { Solid: 65, Glance: 20, Miss: 15 }, "fighter against goblin: 65 / 20 / 15");
+        expect(b.AttackOdds(wizard, goblin) is { Solid: 40, Glance: 20, Miss: 40 }, "wizard with a cudgel: 40 / 20 / 40");
+        expect(b.AttackOdds(thief, goblin) is { Solid: 60, Glance: 20, Miss: 20 }, "thief with a bow: 60 / 20 / 20");
         int near = b.AttackOdds(thief, goblin).Solid;
         Put(thief, 7, 6);
         expect(b.AttackOdds(thief, goblin).Solid == near + Rules.Current.Combat.CrowdedHit, "bows are worse with an enemy beside you");
-        goblin.Braced = true; expect(b.AttackOdds(fighter, goblin).Solid == 65, "bracing makes you harder to hit"); goblin.Braced = false;
+        goblin.Braced = true; expect(b.AttackOdds(fighter, goblin).Solid == 50, "bracing makes you harder to hit"); goblin.Braced = false;
 
         expect(goblin.Wound == Wound.Healthy && fighter.MaxSteps == 4 && thief.MaxSteps == 5, "Agility 6 gives a fifth step");
-        fighter.Hp = 14; expect(fighter.Wound == Wound.Wounded && fighter.MaxSteps == 3 && b.AttackOdds(fighter, goblin).Solid == 70, "wounded at half: one step less, 10% less likely to hit");
+        fighter.Hp = 14; expect(fighter.Wound == Wound.Wounded && fighter.MaxSteps == 3 && b.AttackOdds(fighter, goblin).Solid == 55, "wounded at half: one step less, 10% less likely to hit");
         fighter.Hp = 7; fighter.StepsLeft = 3; fighter.Moved = fighter.Acted = false;
         expect(fighter.Wound == Wound.Critical && fighter.CanMove && fighter.CanAct, "critical at a quarter: may still move or act");
         fighter.Moved = true; expect(!fighter.CanAct, "but not act after moving");
