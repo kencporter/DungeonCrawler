@@ -20,6 +20,7 @@ sealed class SaveGame
     public int TorchLeft { get; set; }
     public bool TorchLit { get; set; }
     public int Xp { get; set; }
+    public int Gold { get; set; }
     public bool InTown { get; set; }
     public List<LevelState> Levels { get; set; } = [];
 
@@ -58,7 +59,7 @@ sealed class SaveGame
     static void ReplaceHeavyWeapons(Character c)
     {
         if (c.Skills.Remove("Heavy Weapons", out int rank)) c.Skills["Bludgeons"] = rank;
-        c.Pack.AddRange(Rules.Current.Items.Where(i => i.Kind == "weapon" && c.CanUse(i) && !c.Pack.Contains(i.Name)).Select(i => i.Name).ToList());
+        c.Pack.AddRange(Rules.Current.Items.Where(i => i.Kind == "weapon" && !i.ShopOnly && c.CanUse(i) && !c.Pack.Contains(i.Name)).Select(i => i.Name).ToList());
         if (Rules.Current.Item(c.Weapon) is { } held && !c.CanUse(held))
             c.Weapon = c.Pack.Select(Rules.Current.Item).OfType<Item>().Where(i => i.Kind == "weapon" && c.CanUse(i)).MaxBy(i => i.Damage)?.Name;
     }

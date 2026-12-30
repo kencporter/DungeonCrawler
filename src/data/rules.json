@@ -17,6 +17,7 @@
   "baseSpellsKnown": 3,         // plus or minus 1 for each point of Intellect away from startAttribute
   "torchSteps": 150,
   "torches": 3,
+  "torchPrice": 5,
 
   // Magic: only characters with a rank in some school of magic have any.
   "baseMagic": 3,

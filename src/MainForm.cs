@@ -231,7 +231,8 @@ sealed class MainForm : Form
                 else if (Save()) game = null;
                 return true;
         }
-        if (overlay == Overlay.Sheet)
+        if (key == Keys.B && game.InTown) { overlay = overlay == Overlay.Shop ? Overlay.None : Overlay.Shop; return true; }
+        if (overlay is Overlay.Sheet or Overlay.Shop)
         {
             if (number >= 0) member = number;
             else if (key == Keys.Left) member = (member + Party.Size - 1) % Party.Size;

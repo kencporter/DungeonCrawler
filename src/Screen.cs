@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace DungeonCrawler;
 
-enum Overlay { None, Map, Sheet }
+enum Overlay { None, Map, Sheet, Shop }
 
 /// <summary>Lays out the exploring screen: view, auto-map, status, messages and the party.</summary>
 sealed class Screen
@@ -36,6 +36,7 @@ sealed class Screen
 
         if (overlay == Overlay.Map) DrawAllMaps(g, view, game, ui.Bold, ui.Gold, ui.Panel);
         else if (overlay == Overlay.Sheet) SheetView.Draw(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, member, showSheet);
+        else if (overlay == Overlay.Shop) ShopView.Draw(ui, view, game, member, press ?? (_ => { }));
         else if (battle != null) battle.Draw(ui, view, time);
         else if (game.InTown) TownView.Draw(ui, view, game, time, press ?? (_ => { }));
         else DrawView(g, view, game, cam, time);
@@ -55,13 +56,14 @@ sealed class Screen
         else
         {
             Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
-            Row(game.Here.MagicDark ? "Facing: ???" : $"Facing: {game.Facing}", ui.Body, ui.Ink);
+            Row(game.Here.MagicDark ? $"Facing: ???     Turn: {game.Turns}" : $"Facing: {game.Facing}     Turn: {game.Turns}", ui.Body, ui.Ink);
             Row($"Light: {game.LightName}", ui.Body, ui.Ink);
         }
-        Row($"Torches: {game.Torches}     Turn: {game.Turns}     XP: {game.Xp}", ui.Body, ui.Ink);
+        Row($"Torches: {game.Torches}     XP: {game.Xp}     Gold: {game.Gold}", ui.Body, ui.Ink);
         y += pad / 2f;
         foreach (var help in battle != null ? ["Arrows   step", "F   attack, F again to confirm", "1-9   cast a spell", "B   brace: harder to hit", "R   run: move again, no action", "H   help the fallen", "Space   end turn", "Gold tiles   escape", "Mouse   point for odds, click to act"]
-                 : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave"] : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
+                 : overlay == Overlay.Shop ? ["Mouse   click to buy or sell", "1-4   choose who is shopping", "C   character sheet", "B   leave the shop"]
+                 : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "B   shop", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave"] : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
                      "T   light or put out torch", "1-4   pass the torch", "X   wait a turn", "C   character sheet", "M   full map", "F5   save", "Esc   save and leave" })
             Row(help, ui.Small, ui.Faded);
 

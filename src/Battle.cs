@@ -67,7 +67,7 @@ sealed class Battle
     public readonly Pack Pack;
     public readonly List<Unit> Units = [];      // in turn order
     public readonly List<Effect> Effects = [];
-    public int Round = 1, EarnedXp;
+    public int Round = 1, EarnedXp, EarnedGold;
     public Outcome Outcome;
     public (int X, int Y) FledTo = (-1, -1);
 
@@ -411,6 +411,7 @@ sealed class Battle
         else
         {
             EarnedXp += u.Foe!.Rule.Xp;
+            EarnedGold += u.Foe.Rule.Gold;      // whoever gets away keeps theirs
             game.Say($"{u.Title} {(u.Foe.Rule.Painless ? "collapses" : "dies")}.");
         }
     }

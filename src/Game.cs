@@ -8,6 +8,7 @@ sealed class Game
     public readonly List<Level> Levels;
     public int Depth, X, Y, Turns, Torches = Rules.Current.Torches, TorchLeft = Rules.Current.TorchSteps, Bearer;
     public int Xp;
+    public int Gold;
     public Battle? Battle;
     public Random Random = new();
     public bool TorchLit = true;
@@ -67,7 +68,7 @@ sealed class Game
         bool unchanged = true;
         for (int i = 0; i < Levels.Count; i++)
             if (i >= s.Levels.Count || !Levels[i].Restore(s.Levels[i])) unchanged &= i != s.Depth;
-        Xp = s.Xp;
+        (Xp, Gold) = (s.Xp, s.Gold);
         (Turns, Torches, TorchLeft, TorchLit) = (s.Turns, s.Torches, s.TorchLeft, s.TorchLit && s.Torches > 0);
         Bearer = Math.Clamp(s.Bearer, 0, Party.Count - 1);
         InTown = s.InTown;
@@ -87,7 +88,7 @@ sealed class Game
 
     SaveGame Snapshot() => new()
     {
-        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp, InTown = InTown,
+        Party = Party, Bearer = Bearer, Depth = Depth, X = X, Y = Y, Facing = Facing, Turns = Turns, Xp = Xp, Gold = Gold, InTown = InTown,
         Torches = Torches, TorchLeft = TorchLeft, TorchLit = TorchLit, Levels = Levels.Select(l => l.Capture()).ToList()
     };
 
@@ -270,6 +271,41 @@ sealed class Game
         Say($"The temple bell rings. {string.Join(" and ", dead.Select(c => c.Name))} {(dead.Count == 1 ? "draws" : "draw")} breath again, but {(dead.Count == 1 ? "needs" : "need")} rest.");
     }
 
+    /// <summary>Buys an item for one character, who readies it if it beats what they use now.</summary>
+    public void Buy(int member, Item item)
+    {
+        var c = Party[member];
+        if (!InTown || item.Price <= 0 || Gold < item.Price || !c.CanUse(item) || c.Pack.Contains(item.Name)) return;
+        Gold -= item.Price;
+        c.Pack.Add(item.Name);
+        var now = Rules.Current.Item(item.Kind switch { "weapon" => c.Weapon, "shield" => c.Shield, _ => c.Armor });
+        bool better = item.Damage + item.Blocks > (now?.Damage + now?.Blocks ?? 0);
+        // Taking up a two-handed weapon would cost them their shield, or be no use beside the torch.
+        bool ready = better && (!item.TwoHanded || now is { TwoHanded: true } || (c.Shield == null && !HoldsTorch(member)));
+        if (ready) c.ToggleEquip(item);
+        Say($"{c.Name} buys the {item.Name} for {item.Price} gold{(ready ? " and readies it" : "")}.");
+    }
+
+    /// <summary>Sells one of a character's items for half its price.</summary>
+    public void Sell(int member, Item item)
+    {
+        var c = Party[member];
+        if (!InTown || item.Price <= 0 || !c.Pack.Contains(item.Name)) return;
+        if (c.Uses(item)) c.ToggleEquip(item);
+        c.Pack.Remove(item.Name);
+        Gold += item.SellPrice;
+        Say($"{c.Name} sells the {item.Name} for {item.SellPrice} gold.");
+    }
+
+    public void BuyTorch()
+    {
+        if (!InTown || Gold < Rules.Current.TorchPrice) return;
+        Gold -= Rules.Current.TorchPrice;
+        Torches++;
+        if (TorchLeft == 0) TorchLeft = Rules.Current.TorchSteps;
+        Say($"You buy a torch for {Rules.Current.TorchPrice} gold.");
+    }
+
     /// <summary>Goes back down to the top of the dungeon, where the monsters have returned.</summary>
     public void LeaveTown()
     {
@@ -356,7 +392,8 @@ sealed class Game
         {
             Level.Packs.Remove(b.Pack);
             foreach (var c in Party.Where(c => !c.Dead && c.Hp <= 0)) c.Hp = 1;
-            Say($"Victory!{gained}");
+            Gold += b.EarnedGold;
+            Say($"Victory!{gained}{(b.EarnedGold > 0 ? $" You find {b.EarnedGold} gold." : "")}");
         }
         else
         {
@@ -373,7 +410,9 @@ sealed class Game
                 (Depth, X, Y, Facing) = (0, Levels[0].StartX, Levels[0].StartY, Levels[0].StartFacing);
                 foreach (var c in Party) { c.Recover(); c.Hp = (c.MaxHp + 1) / 2; c.Magic = 0; }
                 InTown = true;
-                Say("Darkness... You wake in town, battered but alive. Somebody dragged you out.");
+                int lost = Gold / 2;
+                Gold -= lost;
+                Say($"Darkness... You wake in town, battered but alive{(lost > 0 ? $", and {lost} gold lighter" : "")}. Somebody dragged you out.");
             }
         }
         if (TorchBearer.Dead) Bearer = DungeonCrawler.Party.BestBearer(Party);

@@ -35,15 +35,44 @@ static class TownChecks
         expect(g.Party.All(c => c.Hp == c.MaxHp && c.Magic == c.MaxMagic), "and then everyone is well");
         Shot("51-town-small", new Size(884, 600));
 
+        // Shopping.
+        var r = Rules.Current;
+        Item rapier = r.Item("Rapier")!, robe = r.Item("Padded Robe")!, staff = r.Item("Quarterstaff")!, sword = r.Item("Long Sword")!;
+        expect(g.Party.All(c => c.Pack.All(i => !r.Item(i)!.ShopOnly)), "nobody starts with what the shop keeps for itself");
+        g.Buy(0, rapier);
+        expect(g.Gold == 0 && !g.Party[0].Pack.Contains("Rapier"), "nothing can be bought without the gold");
+        g.Gold = 400;
+        g.Buy(0, sword);
+        expect(g.Gold == 400, "nor without the skill to use it");
+        g.Buy(0, rapier); g.Buy(0, rapier);
+        expect(g.Gold == 400 - rapier.Price && g.Party[0].Weapon == "Rapier" && g.Party[0].Pack.Count(i => i == "Rapier") == 1, "better gear is bought once and readied");
+        g.Buy(2, staff);
+        expect(g.Party[2].Pack.Contains("Quarterstaff") && g.Party[2].Weapon == "Cudgel", "but the torch bearer doesn't take up a two-handed weapon");
+        int gold = g.Gold;
+        g.Sell(0, rapier);
+        expect(g.Gold == gold + rapier.Price / 2 && g.Party[0].Weapon == null && !g.Party[0].Pack.Contains("Rapier"), "selling gives back half, and empties their hand");
+        g.Party[0].ToggleEquip(r.Item("Short Sword")!);
+        int torches = g.Torches;
+        g.BuyTorch();
+        expect(g.Torches == torches + 1 && g.Gold == gold + rapier.Price / 2 - r.TorchPrice, "torches can be bought");
+        save = g.Save().Copy();
+        expect(new Game(levels, save.Party, save).Gold == g.Gold, "gold is saved");
+        Shot("52-shop", new Size(1280, 800), Overlay.Shop);
+        g.Gold = 55;
+        Shot("53-shop-small", new Size(884, 600), Overlay.Shop, 3);
+
         g.LeaveTown();
+        gold = g.Gold;
+        g.Buy(1, robe); g.Sell(0, r.Item("Dagger")!); g.BuyTorch();
+        expect(g.Gold == gold, "the shop is only open in town");
         expect(!g.InTown && (g.X, g.Y) == door && g.Facing == outward.Turn(2) && g.Turns == turns + 1, "going back down starts at the stairs, facing the dungeon");
         expect(top.Packs.Count == packs && g.Battle == null, "and the monsters have returned");
 
-        void Shot(string name, Size size)
+        void Shot(string name, Size size, Overlay overlay = Overlay.None, int member = 0)
         {
             if (shots == null) return;
             using var bmp = new Bitmap(size.Width, size.Height);
-            using (var gr = Graphics.FromImage(bmp)) using (var ui = new Ui(gr, size)) new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { });
+            using (var gr = Graphics.FromImage(bmp)) using (var ui = new Ui(gr, size)) new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, overlay, member, _ => { });
             bmp.Save(Path.Combine(shots, name + ".png"));
         }
     }
