@@ -58,7 +58,11 @@ All code, names, art, maps, monsters and spells in this project are original.
 
 ## Running it
 
-Double-click `play.cmd` (needs the .NET 10 SDK).
+**Just to play:** download `DungeonCrawler.zip` from the [latest test version](https://github.com/kencporter/DungeonCrawler/releases/latest), unzip it and double-click `DungeonCrawler.exe`. Nothing else to install.
+
+**From the code:** double-click `play.cmd` (needs the .NET 10 SDK).
+
+**To publish a new test version:** on GitHub, open Actions, choose "Publish a download" and press "Run workflow". It's public, so anyone can download it.
 
 **Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
