@@ -41,7 +41,8 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Heavy armor limits dodging:** at most 6 Agility counts in chain and 4 in plate, so soaking up damage and staying nimble are two different ways to survive.
 - **Gear needs strength as well as training:** weapons and armor ask for Strength, bows for Agility.
 - **Anyone can equip anything, but badly:** each attribute point or skill rank they are short costs 10% to hit with a weapon or shield, or a step per turn in armor. Armor and shields they can't handle also give spells a 15% chance per point to fail in a fight, up to 95%. A mage strong enough and trained for plate casts normally in it.
-- **The shop sells anything to anyone:** what a character would be clumsy with is shown in red, and isn't readied when bought. It stocks better gear than new characters start with, but no capstone weapons.
+- **The shop sells anything to anyone:** what a character would be clumsy with is shown in red, and isn't readied when bought. It stocks better gear than new characters start with.
+- **Capstone weapons are only found in the dungeon:** like the magic staffs, they are never sold in the shop. (Finding treasure is still to be built.)
 - **Slings for everyone:** a weak ranged weapon that needs no training, with unlimited stones. It is used automatically when nobody is within reach of the weapon in hand.
 - **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage.
 - **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch and fire a weak free bolt; each school's staff also strengthens its own spells.
@@ -67,7 +68,6 @@ All code, names, art, maps, monsters and spells in this project are original.
 - Better light later on: spells, besides the glowing magic staffs
 - Throwing knives (one hand, short range, Ranged 1)
 - Better-made weapons for ranks 3 and 4, sold in town or found
-- Where the capstone weapons come from. For now the shop doesn't sell them.
 - Monsters weak to slashing (slimes?) and to piercing (giant spiders?)
 - The battlefield matches where the fight starts (corridor, room, doorway)
 - Battlefields around 14x14 (a 3x3 area of the map), fewer but more meaningful fights, and fleeing by reaching the edge

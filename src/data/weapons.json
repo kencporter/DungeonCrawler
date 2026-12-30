@@ -22,7 +22,7 @@
   { "name": "Hunting Bow",      "kind": "weapon", "damage": [4, 8],   "type": "piercing",    "skill": "Ranged",    "rank": 1, "needs": { "Agility": 6 }, "twoHanded": true, "range": 10, "price": 70, "shopOnly": true },
   { "name": "Longbow",          "kind": "weapon", "damage": [5, 9],   "type": "piercing",    "skill": "Ranged",    "rank": 2, "needs": { "Agility": 7 }, "twoHanded": true, "range": 12, "price": 140, "shopOnly": true },
 
-  // Capstones, for masters only. Without a price the shop doesn't sell them.
+  // Capstones, for masters only. They have no price, so the shop doesn't sell them: they are to be found in the dungeon.
   { "name": "Longsword",        "kind": "weapon", "damage": [7, 12],  "type": "slashing",    "skill": "Blades",    "rank": 5, "needs": { "Strength": 7 }, "shopOnly": true },
   { "name": "Two-Handed Sword", "kind": "weapon", "damage": [10, 16], "type": "slashing",    "skill": "Blades",    "rank": 5, "needs": { "Strength": 9 }, "twoHanded": true, "shopOnly": true },
   { "name": "Great Hammer",     "kind": "weapon", "damage": [8, 14],  "type": "bludgeoning", "skill": "Bludgeons", "rank": 5, "needs": { "Strength": 9 }, "twoHanded": true, "shopOnly": true }
