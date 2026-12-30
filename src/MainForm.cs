@@ -68,6 +68,7 @@ sealed class MainForm : Form
     bool Save()
     {
         if (game == null || editor != null) return true;
+        if (game.Battle is { Outcome: not Outcome.None }) SettleBattle();
         try { game.Save().Write(savePath); return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { game.Say($"Saving failed: {e.Message}"); return false; }
     }
@@ -99,13 +100,15 @@ sealed class MainForm : Form
         if (Moving && Now - started < MoveTime) { Invalidate(); return; }
         (started, queued, from) = (-1, Keys.None, to);
         if (battle == null || !battle.For(game!.Battle)) { battle = new BattleView(game!); overlay = Overlay.None; }
-        if (battle.Tick(Now))
-        {
-            game!.FinishBattle();
-            battle = null;
-            from = to = CameraFor(game);
-        }
+        if (battle.Tick(Now)) SettleBattle();
         if (++tick % 2 == 0) Invalidate();
+    }
+
+    void SettleBattle()
+    {
+        game!.FinishBattle();
+        battle = null;
+        from = to = CameraFor(game);
     }
 
     bool Editing => editor != null && game == null && creating == null;

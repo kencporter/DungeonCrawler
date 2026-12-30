@@ -27,6 +27,9 @@ sealed class SaveGame
 
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
+    /// <summary>A separate copy, which later changes to the game can't touch.</summary>
+    public SaveGame Copy() => JsonSerializer.Deserialize<SaveGame>(JsonSerializer.Serialize(this))!;
+
     public void Write(string path)
     {
         Version = Latest;
