@@ -4,7 +4,7 @@ sealed class Monster
 {
     public string Kind { get; set; } = "";
     public int Hp { get; set; }
-    public MonsterRule Rule => Rules.Current.Monster(Kind) ?? throw new InvalidDataException($"rules.json has no monster called '{Kind}'");
+    public MonsterRule Rule => Rules.Current.Monster(Kind) ?? throw new InvalidDataException($"monsters.json has no monster called '{Kind}'");
 }
 
 /// <summary>A group of monsters sharing one square of the dungeon.</summary>

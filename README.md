@@ -62,7 +62,7 @@ Double-click `play.cmd` (needs the .NET 10 SDK).
 
 **Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
-All the numbers for characters, gear, spells, combat and monsters are in `src/data/rules.json`. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new party keeps the previous one there as `previous-party.json`.
+All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json` (with shields) and `spells.json`, with characters and combat in `rules.json`. A new monster without artwork borrows the goblin's. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new party keeps the previous one there as `previous-party.json`.
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 

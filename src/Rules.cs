@@ -12,7 +12,7 @@ sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int Glan
     int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds);
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills);
 
-/// <summary>The numbers from data/rules.json.</summary>
+/// <summary>The numbers from the files in the data folder.</summary>
 sealed record Rules(
     int StartAttribute, int AttributePoints, int MinAttribute, int MaxStartAttribute, int ExpensiveFrom,
     int SkillPoints, int MaxStartRank, int MaxRank, int BaseHp, int HpPerEndurance, int BaseSpellsKnown,
@@ -26,17 +26,27 @@ sealed record Rules(
         PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
     };
 
-    public static void Load(string path)
+    /// <summary>Reads every file in the data folder.</summary>
+    public static void Load(string folder)
     {
-        try { Current = JsonSerializer.Deserialize<Rules>(File.ReadAllText(path), Options)!; }
-        catch (JsonException e) { throw new InvalidDataException($"rules.json, line {e.LineNumber + 1}: {e.Message}"); }
-        var r = Current;
-        if (r.Attributes is null || r.Skills is null || r.Items is null || r.Combat is null || r.Spells is null || r.Monsters is null || r.ReadyMade is not { Count: Party.Size })
-            throw new InvalidDataException($"rules.json needs attributes, skills, items, combat, spells, monsters and a readyMade party of {Party.Size}");
-        foreach (var i in r.Items)
-            if (i.Kind == "weapon" && i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"rules.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
-        foreach (var i in r.Items)
-            if (i.Skill != "" && r.Skills.All(s => s.Name != i.Skill)) throw new InvalidDataException($"rules.json: {i.Name} needs an unknown skill, {i.Skill}");
+        T Read<T>(string file)
+        {
+            try { return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(folder, file)), Options) ?? throw new InvalidDataException($"{file} is empty"); }
+            catch (JsonException e) { throw new InvalidDataException($"{file}, line {e.LineNumber + 1}: {e.Message}"); }
+        }
+
+        List<Item> weapons = Read<List<Item>>("weapons.json"), armor = Read<List<Item>>("armor.json");
+        var r = Current = Read<Rules>("rules.json") with
+        {
+            Items = [.. weapons, .. armor], Spells = Read<List<Spell>>("spells.json"), Monsters = Read<List<MonsterRule>>("monsters.json")
+        };
+        if (r.Attributes is null || r.Skills is null || r.Combat is null || r.ReadyMade is not { Count: Party.Size })
+            throw new InvalidDataException($"rules.json needs attributes, skills, combat and a readyMade party of {Party.Size}");
+        foreach (var i in weapons)
+            if (i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"weapons.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
+        foreach (var (file, items) in new[] { ("weapons.json", weapons), ("armor.json", armor) })
+            foreach (var i in items)
+                if (i.Skill != "" && r.Skills.All(s => s.Name != i.Skill)) throw new InvalidDataException($"{file}: {i.Name} needs an unknown skill, {i.Skill}");
         foreach (var name in r.ReadyMade.SelectMany(p => p.Attributes.Keys).Except(r.Attributes.Select(a => a.Name))
                      .Concat(r.ReadyMade.SelectMany(p => p.Skills.Keys).Except(r.Skills.Select(s => s.Name))))
             throw new InvalidDataException($"rules.json: the readyMade party uses an unknown name, {name}");

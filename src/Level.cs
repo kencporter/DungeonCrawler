@@ -130,7 +130,7 @@ sealed class Level
                 {
                     var parts = group.Split('*');
                     string kind = parts[0].Replace('_', ' ');
-                    var rule = Rules.Current.Monster(kind) ?? throw Bad($"rules.json has no monster called '{kind}'");
+                    var rule = Rules.Current.Monster(kind) ?? throw Bad($"monsters.json has no monster called '{kind}'");
                     for (int i = 0; i < (parts.Length > 1 ? int.Parse(parts[1]) : 1); i++) pack.Members.Add(new Monster { Kind = kind, Hp = rule.Hp });
                 }
                 if (pack.Members.Count is 0 or > 8) throw Bad($"'{line}' needs 1 to 8 monsters");

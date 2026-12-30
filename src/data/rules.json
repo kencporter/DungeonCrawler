@@ -1,5 +1,6 @@
 {
-  // Every number for characters lives here. Change one, save, and run the game again.
+  // The numbers for characters and combat. Change one, save, and run the game again.
+  // Weapons, armor, spells and monsters each have their own file beside this one.
 
   "startAttribute": 4,          // what each attribute begins at
   "attributePoints": 8,         // points to spend on a new character
@@ -60,41 +61,6 @@
     { "name": "Restoration",   "attribute": "Spirit",     "about": "Heal wounds, cure poison and bring back the fallen." },
     { "name": "Warding",       "attribute": "Spirit",     "about": "Shields of light, protection and strength for your allies." },
     { "name": "Hexes",         "attribute": "Spirit",     "about": "Slow, blind, weaken and frighten your enemies." }
-  ],
-
-  // kind: weapon, shield or armor. New characters get every item their skills allow.
-  // type: slashing, piercing or bludgeoning. It will matter once there are monsters to hit.
-  "items": [
-    { "name": "Cudgel",         "kind": "weapon", "damage": 3, "type": "bludgeoning" },
-    { "name": "Dagger",         "kind": "weapon", "damage": 3, "type": "piercing",    "skill": "Blades",    "rank": 1 },
-    { "name": "Short Sword",    "kind": "weapon", "damage": 5, "type": "slashing",    "skill": "Blades",    "rank": 1 },
-    { "name": "Hand Axe",       "kind": "weapon", "damage": 6, "type": "slashing",    "skill": "Blades",    "rank": 2 },
-    { "name": "Mace",           "kind": "weapon", "damage": 5, "type": "bludgeoning", "skill": "Bludgeons", "rank": 1 },
-    { "name": "Maul",           "kind": "weapon", "damage": 8, "type": "bludgeoning", "skill": "Bludgeons", "rank": 2, "twoHanded": true },
-    { "name": "Shortbow",       "kind": "weapon", "damage": 5, "type": "piercing",    "skill": "Ranged",    "rank": 1, "twoHanded": true, "range": 9 },
-    { "name": "Wooden Shield",  "kind": "shield", "blocks": 1, "skill": "Shields", "rank": 1 },
-    { "name": "Travel Clothes", "kind": "armor",  "blocks": 0 },
-    { "name": "Leather Armor",  "kind": "armor",  "blocks": 2, "skill": "Armor", "rank": 1 },
-    { "name": "Chain Shirt",    "kind": "armor",  "blocks": 3, "skill": "Armor", "rank": 2, "slows": 1 }
-  ],
-
-  // kind: damage, heal, ward, slow or blink. Known once the skill reaches the rank.
-  "spells": [
-    { "name": "Firebolt",  "skill": "Elemental",   "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "damage", "power": 5, "range": 9, "about": "Burns one enemy. Armor doesn't help them." },
-    { "name": "Blink",     "skill": "Arcane",      "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "blink",  "power": 0, "range": 6, "about": "Step instantly to any empty tile you can see." },
-    { "name": "Mend",      "skill": "Restoration", "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "heal",   "power": 8, "range": 5, "about": "Heals an ally, and gets the fallen back on their feet." },
-    { "name": "Ward",      "skill": "Warding",     "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "ward",   "power": 0, "range": 6, "about": "An ally blocks 3 more damage from each hit, for 3 rounds." },
-    { "name": "Slow",      "skill": "Hexes",       "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "slow",   "power": 0, "range": 7, "about": "An enemy moves 2 fewer steps and hits less often, for 3 rounds." }
-  ],
-
-  // aim works like the attribute a character attacks with. weakTo takes half as much again; resists takes half.
-  // painless monsters ignore wounds. cowards run when critical.
-  "monsters": [
-    { "name": "rat",           "hp": 9,  "aim": 4, "agility": 7, "damage": 5, "type": "piercing", "steps": 5, "xp": 5,  "sound": "scratching" },
-    { "name": "goblin",        "hp": 18, "aim": 5, "agility": 5, "damage": 8, "type": "slashing", "steps": 4, "xp": 12, "sound": "muttering", "blocks": 1, "coward": true, "opensDoors": true },
-    { "name": "goblin archer", "hp": 13, "aim": 5, "agility": 5, "damage": 6, "type": "piercing", "steps": 4, "xp": 14, "sound": "muttering", "range": 8, "coward": true, "opensDoors": true },
-    { "name": "skeleton",      "hp": 26, "aim": 5, "agility": 3, "damage": 9, "type": "slashing", "steps": 3, "xp": 18, "sound": "the click of bones", "blocks": 1, "painless": true, "opensDoors": true,
-                               "weakTo": "bludgeoning", "resists": "piercing" }
   ],
 
   // Anything not listed stays at startAttribute, or rank 0.

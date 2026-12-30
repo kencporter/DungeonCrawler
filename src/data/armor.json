@@ -1,0 +1,7 @@
+// kind: shield or armor. New characters get everything their skills allow.
+[
+  { "name": "Wooden Shield",  "kind": "shield", "blocks": 1, "skill": "Shields", "rank": 1 },
+  { "name": "Travel Clothes", "kind": "armor",  "blocks": 0 },
+  { "name": "Leather Armor",  "kind": "armor",  "blocks": 2, "skill": "Armor", "rank": 1 },
+  { "name": "Chain Shirt",    "kind": "armor",  "blocks": 3, "skill": "Armor", "rank": 2, "slows": 1 }
+]
