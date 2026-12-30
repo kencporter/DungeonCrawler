@@ -13,6 +13,10 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Lighting varies by place:** some areas have wall torches, others are dark. Players can improve the light with carried torches or spells.
 - **Torches take up a hand:** whoever carries one can't use a shield or a two-handed weapon.
 - **Listening:** the sharpest Perception in the party counts, and they hear things up to Perception minus 2 squares away. At 4 they notice a noise, at 5 its direction, at 6 the kind of monster, at 7 roughly how many, and at 8 exactly who is there. A sound in the nearer half of their hearing counts as one Perception higher. The map marks it with a "?", or the number of monsters once they know it.
+- **Seeing your reach:** in a fight, blue tiles are within walking distance, and green ones are further but could still be attacked this turn, after walking.
+- **Being noticed:** each turn, monsters have a chance to notice you. It is higher up close and in good light, and lower with a stealthy character to guide the party. They may grow uneasy first, and noticing you takes them a turn.
+- **Attacking from a distance:** monsters in sight two squares straight ahead can be attacked from there (G), so bows, slings and spells reach them before they reach you. If they hadn't noticed you, they lose their first round. Monsters that have already fought you stay on guard until you next return from town, so shooting and running away works only once.
+- **Hiding (to be built):** put out the torch, keep still and let monsters pass. Light, distance, noisy armor and the best Stealth in the party decide whether it works. Slipping past monsters that could have caught you earns half their XP, once per group. If they find you, it's a normal fight, not an ambush.
 - **Patrols:** some groups walk a fixed route through the level, opening and closing doors, so you can learn it and avoid or ambush them. Others stay near home, and go back there after a chase. Routes keep away from where the party comes in.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
@@ -20,6 +24,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Move and act:** on their turn, a character can move and take an action. Attributes, armor, level and skills affect how far they move and what they can do.
 - **Full and quick actions:** everyone starts with one full action per turn. Quick actions are earned by leveling up.
 - **Reactions use a quick action:** save one to make a free attack when an enemy moves near you, so an experienced fighter controls the tiles around them. New characters can't do this yet. (Exact trigger to be tested, starting with enemies moving away from a tile next to you.)
+- **Stronger monsters react too (to be built):** weak ones like rats and goblins never do, so slipping past them is safe. Tougher ones can strike when you move away from them, but only with a melee weapon: archers can't.
 - **Rolling to hit:** an attack hits solidly, lands a glancing blow for half damage, or misses. The odds are shown before you commit.
 - **Defenses stack:** a glancing blow is halved first, then armor and shields reduce what's left. A blow that lands always does at least 1 damage.
 - **Wounds matter:** the more damage a character or monster has taken, the less they can do on their turn, but never nothing at all. Weakening several enemies can be as useful as killing one.

@@ -23,10 +23,13 @@ sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int Glan
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "");
 
 /// <summary>The numbers from the files in the data folder.</summary>
+/// <summary>How likely monsters are to notice the party each turn, in percent.</summary>
+sealed record NoticeRules(int Beside, int PerSquare, int Dark, int Unseen, int Uneasy, int PerStealth, int Least);
+
 sealed record Rules(
     int StartAttribute, int AttributePoints, int MinAttribute, int MaxStartAttribute, int ExpensiveFrom,
     int SkillPoints, int MaxStartRank, int MaxRank, int BaseHp, int HpPerEndurance, int BaseSpellsKnown,
-    int TorchSteps, int Torches, int TorchPrice, int BaseMagic, int MagicPerRank, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
+    int TorchSteps, int Torches, int TorchPrice, int BaseMagic, int MagicPerRank, NoticeRules Notice, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
     List<AttributeRule> Attributes, List<SkillRule> Skills, List<Item> Items, List<Preset> ReadyMade)
 {
     public static Rules Current { get; private set; } = null!;
@@ -50,8 +53,8 @@ sealed record Rules(
         {
             Items = [.. weapons, .. armor], Spells = Read<List<Spell>>("spells.json"), Monsters = Read<List<MonsterRule>>("monsters.json")
         };
-        if (r.Attributes is null || r.Skills is null || r.Combat is null || r.ReadyMade is not { Count: Party.Size })
-            throw new InvalidDataException($"rules.json needs attributes, skills, combat and a readyMade party of {Party.Size}");
+        if (r.Attributes is null || r.Skills is null || r.Combat is null || r.Notice is null || r.ReadyMade is not { Count: Party.Size })
+            throw new InvalidDataException($"rules.json needs attributes, skills, notice, combat and a readyMade party of {Party.Size}");
         static bool Range(int[]? d) => d is [var low, var high] && low >= 1 && high >= low;
         foreach (var i in weapons)
         {

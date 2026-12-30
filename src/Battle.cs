@@ -83,10 +83,11 @@ sealed class Battle
     public static int Distance(int x, int y, int tx, int ty) => Math.Max(Math.Abs(tx - x), Math.Abs(ty - y));
     static int Distance(Unit a, Unit b) => Distance(a.X, a.Y, b.X, b.Y);
 
-    public Battle(Game game, Pack pack, Dir toward, bool partySurprised, bool foesSurprised, Random random)
+    public Battle(Game game, Pack pack, Dir toward, bool partySurprised, bool foesSurprised, Random random, bool distant = false)
     {
         (this.game, this.Pack, this.random) = (game, pack, random);
-        (left, top) = (game.X - 1, game.Y - 1);
+        // The party's square is in the middle, or the empty one between them when they attack from a distance.
+        (left, top) = distant ? (game.X + Dirs.Dx[(int)toward] - 1, game.Y + Dirs.Dy[(int)toward] - 1) : (game.X - 1, game.Y - 1);
         BuildTiles();
 
         // Both sides start in their own square, facing each other. "Deep" counts tiles away from the enemy, 0 to 3.
@@ -100,7 +101,7 @@ sealed class Battle
         for (int n = 0; n < party.Count; n++)
         {
             var u = new Unit { Hero = game.Party[party[n]], Index = party[n], Surprised = partySurprised };
-            (u.X, u.Y) = Spot(game.X, game.Y, toward, n < 2 ? 1 : 3, 1 + n % 2);
+            (u.X, u.Y) = Spot(game.X, game.Y, toward, (n < 2 ? 1 : 3) - (distant ? 1 : 0), 1 + n % 2);
             Units.Add(u);
         }
         int close = 0, far = 0;
@@ -352,6 +353,24 @@ sealed class Battle
 
     public bool InRange(Unit from, Unit to, int range) => Distance(from, to) <= range && Sees(from.X, from.Y, to.X, to.Y);
     public bool CanAttack(Unit from, Unit to) => from.IsHero != to.IsHero && to.Standing && InRange(from, to, Weapon(from, to).Range);
+
+    /// <summary>The furthest a hero can attack: with the weapon in hand, a sling, or a spell they have the magic for.</summary>
+    public int AttackRange(Unit u) => Math.Max(Math.Max(Weapon(u).Range, Sidearm(u)?.Range ?? 1),
+        u.Hero!.Spells.Where(s => s.Kind == "damage" && u.Hero.Magic >= s.Cost).Select(s => s.Range).DefaultIfEmpty(1).Max());
+
+    /// <summary>Every tile a unit could attack this turn, after walking first if that helps.</summary>
+    public HashSet<(int X, int Y)> InReach(Unit u, int range, bool walking = true)
+    {
+        var found = new HashSet<(int X, int Y)>();
+        if (!u.CanAct) return found;
+        var from = new List<(int X, int Y)> { (u.X, u.Y) };
+        // The critically wounded can move or act, but not both. Stepping onto an exit leaves the fight.
+        if (walking && u.CanMove && u.Wound != Wound.Critical) from.AddRange(Reach(u, u.StepsLeft).Keys.Where(p => this[p.X, p.Y] == Tile.Floor));
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+                if (tiles[x, y] is Tile.Floor or Tile.Exit && from.Any(p => p != (x, y) && Distance(p.X, p.Y, x, y) <= range && Sees(p.X, p.Y, x, y))) found.Add((x, y));
+        return found;
+    }
 
     /// <summary>What an attack is worth before dice: half damage for glancing blows, then resistances, then armor.</summary>
     int Damage(Unit to, Item weapon, int raw, bool glancing)
