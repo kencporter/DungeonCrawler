@@ -1,0 +1,8 @@
+// kind: damage, heal, ward, slow or blink. Known once the skill reaches the rank.
+[
+  { "name": "Firebolt",  "skill": "Elemental",   "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "damage", "power": 5, "range": 9, "about": "Burns one enemy. Armor doesn't help them." },
+  { "name": "Blink",     "skill": "Arcane",      "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "blink",  "power": 0, "range": 6, "about": "Step instantly to any empty tile you can see." },
+  { "name": "Mend",      "skill": "Restoration", "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "heal",   "power": 8, "range": 5, "about": "Heals an ally, and gets the fallen back on their feet." },
+  { "name": "Ward",      "skill": "Warding",     "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "ward",   "power": 0, "range": 6, "about": "An ally blocks 3 more damage from each hit, for 3 rounds." },
+  { "name": "Slow",      "skill": "Hexes",       "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "slow",   "power": 0, "range": 7, "about": "An enemy moves 2 fewer steps and hits less often, for 3 rounds." }
+]

@@ -115,6 +115,10 @@ static class BattleChecks
         expect(bones.Wound == Wound.Healthy, "skeletons ignore wounds");
         expect(b.AttackOdds(fighter, bones).Damage > b.AttackOdds(fighter, goblin).Damage && b.AttackOdds(thief, bones).Damage < b.AttackOdds(thief, goblin).Damage, "maces crush bones, arrows barely scratch them");
 
+        WardsLast(levels, expect);
+
+        NewMonsters(levels, expect);
+
         // Falling, being helped, and dying.
         g = NewGame(levels, Classic(), 0, 5, 4, 3);
         b = Start(g, Group(4, 4, "rat"), Dir.West);
@@ -130,12 +134,20 @@ static class BattleChecks
         b.Foes.First().Hp = 0; b.EndTurn(); g.FinishBattle();
         expect(hero.Hp == 1 && g.Battle == null && g.Xp == 0 && g.Level.Packs.Count == 0, "and are back on their feet after a win");
 
-        // Losing, and camping.
+        // Losing.
         g = NewGame(levels, Classic(), 1, 6, 7, 4);
         b = Start(g, Group(5, 7, "goblin"), Dir.West);
+        g.Gold = 41;
         foreach (var h in b.Heroes) h.Hp = 0;
         b.EndTurn(); g.FinishBattle();
-        expect(b.Outcome == Outcome.Lost && g.Depth == 0 && g.Party.All(c => !c.Dead && c.Hp > 0), "a beaten party wakes by the entrance");
+        expect(g.Gold == 21, "losing costs half the party's gold");
+        expect(b.Outcome == Outcome.Lost && g.InTown && g.Party.All(c => !c.Dead && c.Hp > 0), "a beaten party wakes in town");
+
+        // Finding gold.
+        g = NewGame(levels, Classic(), 0, 1, 1, 6);
+        b = Start(g, Group(1, 0, "skeleton"), Dir.North);
+        RunFight(b); g.FinishBattle();
+        expect(b.Outcome == Outcome.Won && g.Gold == Rules.Current.Monster("skeleton")!.Gold && g.Gold > 0, "winning finds the gold on whoever was killed");
 
         // Running into monsters.
         g = NewGame(levels, Classic(), 0, 5, 4, 5);
@@ -147,6 +159,7 @@ static class BattleChecks
         g.Move(0); expect(g.Battle == null && pack.Hunting == false, "resting monsters don't notice you");
         g.Wait(); expect(g.Battle != null && (g.X, g.Y) == (4, 4), "hungry ones come for you, without entering your square");
 
+        SavedMidFight(levels, expect);
         Patrols(levels, expect);
         Listening(levels, expect);
         Balance(levels);
@@ -236,6 +249,48 @@ static class BattleChecks
             foreach (var p in l.StartPacks.Where(p => p.Patrol)) expect(l.Route(p).Count >= 3, $"the patrol in {l.Name} has somewhere to go");
     }
 
+    static void NewMonsters(string levels, Action<bool, string> expect)
+    {
+        // Room to run around the front line: the spider starts beside the armored fighter, with the wizard behind.
+        var g = NewGame(levels, Classic(), 0, 1, 8, 1);
+        var b = Start(g, Group(1, 7, "spider"), Dir.North);
+        var spider = b.Foes.First();
+        Unit Find(string name) => b.Heroes.First(h => h.Name == name);
+        var (fighter, wizard) = (Find("Fighter"), Find("Wizard"));
+        foreach (var h in b.Heroes) h.Gone = h != fighter && h != wizard;
+        ((spider.X, spider.Y), (fighter.X, fighter.Y), (wizard.X, wizard.Y)) = ((7, 7), (7, 8), (7, 10));
+        while (b.Active != spider) b.EndTurn();
+        for (int i = 0; i < 10 && !spider.Acted; i++) b.MonsterStep();
+        expect(Battle.Distance(spider.X, spider.Y, wizard.X, wizard.Y) == 1, "a spider runs past the fighter to reach the wizard");
+        fighter.Hp = fighter.MaxHp;
+        for (int i = 0; i < 40; i++) { ((spider.X, spider.Y), wizard.Hp, spider.Acted) = ((6, 9), wizard.MaxHp, false); b.MonsterStep(); }
+        expect(b.Active == spider && fighter.Hp == fighter.MaxHp, "and never bites the fighter beside it instead");
+
+        var ooze = new Unit { Foe = new Monster { Kind = "ooze", Hp = 40 }, X = 7, Y = 7 };
+        (fighter.Hero!.Skills["Bludgeons"], fighter.Hero.Weapon) = (1, "Mace");
+        double mace = b.AttackOdds(fighter, ooze).Damage;
+        (fighter.Hero.Skills["Blades"], fighter.Hero.Weapon) = (1, "Short Sword");
+        expect(b.AttackOdds(fighter, ooze).Damage * 2 <= mace + 1, "a sword does half as much to an ooze as a mace");
+        expect(Group(0, 0, "ooze").Describe() == "an ooze" && Group(0, 0, "spider", "spider", "ogre").Describe() == "2 spiders and an ogre", "monsters are named properly");
+    }
+
+    /// <summary>A ward should cover three of an enemy's turns, whoever it is cast on.</summary>
+    static void WardsLast(string levels, Action<bool, string> expect)
+    {
+        var ward = Rules.Current.Spells.Find(s => s.Kind == "ward")!;
+        for (int seed = 1; seed <= 5; seed++)       // different turn orders
+            foreach (string name in new[] { "Healer", "Fighter", "Wizard", "Thief" })
+            {
+                var b = Start(NewGame(levels, Classic(), 0, 5, 4, seed), Group(4, 4, "rat"), Dir.West);
+                var (rat, friend) = (b.Foes.First(), b.Heroes.First(h => h.Name == name));
+                while (b.Active.Name != "Healer") b.EndTurn();
+                bool cast = b.Cast(ward, friend.X, friend.Y);
+                int covered = 0;
+                for (int i = 0; i < 40; i++) { b.EndTurn(); if (b.Active == rat && friend.Warded > 0) covered++; }
+                expect(cast && covered == 3, $"a ward on the {name} lasts 3 rounds (turn order {seed}: {covered})");
+            }
+    }
+
     /// <summary>Plays one hero's turn sensibly, if not brilliantly.</summary>
     static void Play(Battle b)
     {
@@ -278,6 +333,33 @@ static class BattleChecks
         return limit > 0;
     }
 
+    /// <summary>Closing the window saves the game, which must not be a way out of a fight.</summary>
+    static void SavedMidFight(string levels, Action<bool, string> expect)
+    {
+        var g = NewGame(levels, Classic(), 0, 4, 4, 5);
+        var pack = Group(3, 4, "rat", "rat");
+        g.Level.Packs.Add(pack);
+        int health = g.Party[0].Hp;
+        g.Wait();
+        expect(g.Battle != null, "a fight starts");
+        g.Party[0].Hp = 0;
+        pack.Members[0].Hp = 0;
+        var save = g.Save();
+        var back = new Game(levels, save.Party, save);
+        expect(back.Party[0].Hp == health, "saving mid-fight keeps the party as it was before the fight");
+        expect(back.Level.Packs is [{ X: 3, Y: 4, Members.Count: 2 }] && back.Level.Packs[0].Members.All(m => m.Hp == m.Rule.Hp), "and every monster is still waiting");
+        expect((back.X, back.Y, back.Turns) == (4, 4, 1), "in the same place");
+    }
+
+    /// <summary>The ready-made party with the best the shop has for them.</summary>
+    static List<Character> GearedUp()
+    {
+        var party = Party.ReadyMade();
+        foreach (var c in party)
+            foreach (var i in Rules.Current.Items.Where(i => i.ShopOnly && i.Price > 0 && c.Shortfall(i) == 0 && (!i.TwoHanded || i.Skill == "Ranged")).OrderBy(i => i.Average + i.Blocks)) { c.Pack.Add(i.Name); c.ToggleEquip(i); }
+        return party;
+    }
+
     static void Balance(string levels)
     {
         (string Name, int Depth, int X, int Y, Dir Toward, int PackX, int PackY, string[] Kinds)[] fights =
@@ -287,10 +369,13 @@ static class BattleChecks
             ("2 goblins + archer", 0, 6, 8, Dir.East, 7, 8, ["goblin", "goblin", "goblin archer"]),
             ("5 rats", 1, 2, 1, Dir.West, 1, 1, ["rat", "rat", "rat", "rat", "rat"]),
             ("3 skeletons", 1, 5, 6, Dir.North, 5, 5, ["skeleton", "skeleton", "skeleton"]),
-            ("3 goblins + 2 archers", 1, 1, 9, Dir.East, 2, 9, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"])
+            ("3 goblins + 2 archers", 1, 1, 9, Dir.East, 2, 9, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"]),
+            ("3 spiders", 1, 9, 5, Dir.West, 8, 5, ["spider", "spider", "spider"]),
+            ("2 oozes", 1, 2, 6, Dir.West, 1, 6, ["ooze", "ooze"]),
+            ("1 ogre", 1, 6, 9, Dir.West, 5, 9, ["ogre"])
         ];
         // Every fight has its own game and dice, so they can run side by side with the same results each time.
-        var runs = new (string, Func<List<Character>>)[] { ("others", Others), ("ready-made", Party.ReadyMade) }.SelectMany(p => fights.Select(f => (Who: p.Item1, Make: p.Item2, Fight: f)));
+        var runs = new (string, Func<List<Character>>)[] { ("others", Others), ("ready-made", Party.ReadyMade), ("geared up", GearedUp) }.SelectMany(p => fights.Select(f => (Who: p.Item1, Make: p.Item2, Fight: f)));
         foreach (var line in runs.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).Select(run =>
             {
                 var (who, make, f) = run;
@@ -328,6 +413,12 @@ static class BattleChecks
         Save("30-goblins-ahead", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "skeleton", "rat", "rat"); g.Turn(0);
         Save("31-skeleton-and-rats", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "spider", "spider", "spider"); g.Turn(0);
+        Save("35-spiders", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "ooze"); g.Turn(0);
+        Save("35-ooze", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "ogre"); g.Turn(0);
+        Save("36-ogre", g, normal, null);
         g.Level.Packs.Clear();
 
         var b = Start(g, Group(6, 8, "goblin", "goblin", "goblin archer"), Dir.East);
@@ -358,8 +449,13 @@ static class BattleChecks
         {
             view.Tick(now += 0.03);
             if (b.Active.IsHero) { Play(b); continue; }
-            if (b.Effects.Any(e => e.Melee) && b.Active.Acted && b.Round > 2 && ++seen == 1) { view.Tick(now += 0.12); Save("35-battle-strike", g, normal, view, now); }
+            if (b.Effects.Any(e => e.Melee) && b.Active.Acted && b.Round > 2 && ++seen == 1) { view.Tick(now += 0.12); Save("38-battle-strike", g, normal, view, now); }
         }
         expect(seen > 0 && b.Outcome != Outcome.None, "a fight watched on screen plays to its end");
+
+        g = NewGame(levels, Classic(), 0, 3, 4, 8);
+        b = Start(g, Group(2, 4, "ogre", "ooze", "spider", "spider"), Dir.West);
+        while (!b.Active.IsHero) b.MonsterStep();
+        Save("37-battle-new-monsters", g, normal, new BattleView(g));
     }
 }

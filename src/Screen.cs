@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace DungeonCrawler;
 
-enum Overlay { None, Map, Sheet, Log }
+enum Overlay { None, Map, Sheet, Log, Shop }
 
 /// <summary>Lays out the exploring screen: view, auto-map, status, messages and the party.</summary>
 sealed class Screen
@@ -22,7 +22,7 @@ sealed class Screen
         g.PixelOffsetMode = PixelOffsetMode.Default;
     }
 
-    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null, Action? showLog = null)
+    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null, Action? showLog = null, Action<Keys>? press = null)
     {
         var g = ui.G;
         g.Clear(Ui.BackColor);
@@ -39,7 +39,9 @@ sealed class Screen
         if (overlay == Overlay.Map) DrawAllMaps(g, view, game, ui.Bold, ui.Gold, ui.Panel);
         else if (overlay == Overlay.Sheet) SheetView.Draw(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, member, showSheet);
         else if (overlay == Overlay.Log) DrawLog(ui, Rectangle.FromLTRB(view.Left, view.Top, view.Right, messages.Bottom), game, "Messages   (mouse wheel scrolls, L closes)");
+        else if (overlay == Overlay.Shop) ShopView.Draw(ui, view, game, member, press ?? (_ => { }));
         else if (battle != null) battle.Draw(ui, view, time);
+        else if (game.InTown) TownView.Draw(ui, view, game, time, press ?? (_ => { }));
         else DrawView(g, view, game, cam, time);
 
         if (battle != null)
@@ -49,7 +51,7 @@ sealed class Screen
             float bw = ui.Body.Size * 9.5f, bh = ui.Bold.Height * 1.2f;
             ui.Button($"Pace: {BattleView.PaceName} (P)", new RectangleF(map.Right - pad / 2f - bw, map.Top + pad / 2f, bw, bh), BattleView.NextPace);
         }
-        else DrawStatus(ui, game, map, status);
+        else DrawStatus(ui, game, map, status, overlay);
 
         if (overlay is not (Overlay.Sheet or Overlay.Log))
         {
@@ -96,7 +98,7 @@ sealed class Screen
         }
     }
 
-    static void DrawStatus(Ui ui, Game game, Rectangle map, Rectangle status)
+    static void DrawStatus(Ui ui, Game game, Rectangle map, Rectangle status, Overlay overlay)
     {
         var g = ui.G;
         int pad = ui.Pad;
@@ -111,12 +113,18 @@ sealed class Screen
             ui.Text(text, f, b, new RectangleF(status.Left + pad, y, status.Width - 2 * pad, f.Height));
             y += f.Height * 1.08f;
         }
-        Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
-        Row(game.Here.MagicDark ? "Facing: ???" : $"Facing: {game.Facing}", ui.Body, ui.Ink);
-        Row($"Light: {game.LightName}", ui.Body, ui.Ink);
-        Row($"Torches: {game.Torches}     Turn: {game.Turns}     XP: {game.Xp}", ui.Body, ui.Ink);
+        if (game.InTown) Row("Town", ui.Bold, ui.Gold);
+        else
+        {
+            Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
+            Row(game.Here.MagicDark ? $"Facing: ???     Turn: {game.Turns}" : $"Facing: {game.Facing}     Turn: {game.Turns}", ui.Body, ui.Ink);
+            Row($"Light: {game.LightName}", ui.Body, ui.Ink);
+        }
+        Row($"Torches: {game.Torches}     XP: {game.Xp}     Gold: {game.Gold}", ui.Body, ui.Ink);
         y += pad / 2f;
-        foreach (var help in new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
+        foreach (var help in overlay == Overlay.Shop ? ["Mouse   click to buy or sell", "1-4   choose who is shopping", "C   character sheet", "B   leave the shop"]
+                 : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "B   shop", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave"]
+                 : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
                      "T   light or put out torch", "1-4   pass the torch", "X   wait a turn", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave" })
             Row(help, ui.Small, ui.Faded);
     }
@@ -219,6 +227,7 @@ sealed class Screen
                     }
             }
 
+        if (game.InTown) return;
         if (depth == game.Depth)
             foreach (var p in level.Packs.Where(p => p.Visible || p.Heard))
             {

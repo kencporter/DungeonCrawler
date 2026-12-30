@@ -20,12 +20,17 @@ sealed class SaveGame
     public int TorchLeft { get; set; }
     public bool TorchLit { get; set; }
     public int Xp { get; set; }
+    public int Gold { get; set; }
+    public bool InTown { get; set; }
     public List<LevelState> Levels { get; set; } = [];
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DungeonCrawler", "saves", "save.json");
 
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    /// <summary>A separate copy, which later changes to the game can't touch.</summary>
+    public SaveGame Copy() => JsonSerializer.Deserialize<SaveGame>(JsonSerializer.Serialize(this))!;
 
     public void Write(string path)
     {
@@ -54,7 +59,7 @@ sealed class SaveGame
     static void ReplaceHeavyWeapons(Character c)
     {
         if (c.Skills.Remove("Heavy Weapons", out int rank)) c.Skills["Bludgeons"] = rank;
-        c.Pack.AddRange(Rules.Current.Items.Where(i => i.Kind == "weapon" && c.Trained(i) && !c.Pack.Contains(i.Name)).Select(i => i.Name).ToList());
+        c.Pack.AddRange(Rules.Current.Items.Where(i => i.Kind == "weapon" && !i.ShopOnly && c.Trained(i) && !c.Pack.Contains(i.Name)).Select(i => i.Name).ToList());
         if (Rules.Current.Item(c.Weapon) is { } held && !c.Trained(held)) c.Weapon = c.BestWeapon();
     }
 

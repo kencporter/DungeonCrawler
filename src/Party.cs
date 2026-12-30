@@ -53,6 +53,7 @@ sealed class Character
     }
 
     public bool Trained(Item item) => item.Skill == "" || Skill(item.Skill) >= item.Rank;
+    public bool Uses(Item item) => item.Name == Weapon || item.Name == Shield || item.Name == Armor;
 
     /// <summary>What an item asks for that they don't have. Anything can be used anyway, but badly.</summary>
     public List<string> Lacks(Item item)
@@ -60,6 +61,13 @@ sealed class Character
         var lacks = (item.Needs ?? []).Where(n => Attribute(n.Key) < n.Value).Select(n => $"{n.Key} {n.Value}").ToList();
         if (!Trained(item)) lacks.Add($"{item.Skill} {item.Rank}");
         return lacks;
+    }
+
+    /// <summary>What to show beside an item: what it does or, when they can't handle it, what they lack.</summary>
+    public string Describe(Item item)
+    {
+        string Short(string need) => R.Attributes.Any(a => need.StartsWith(a.Name + " ")) ? need[..3] + need[need.LastIndexOf(' ')..] : need;
+        return Lacks(item) is { Count: > 0 } lacks ? string.Join(", ", lacks.Select(Short)) : item.Detail;
     }
 
     /// <summary>How many attribute points and skill ranks they are short of handling an item well.</summary>
@@ -101,11 +109,11 @@ sealed class Character
 
     public void Recover() { Hp = MaxHp; Magic = MaxMagic; Dead = false; }
 
-    /// <summary>Gives a new character full health and everything they are trained to use.</summary>
+    /// <summary>Gives a new character full health and everything they are trained to use, apart from what the shop keeps for itself.</summary>
     public void Outfit()
     {
         Recover();
-        Pack = R.Items.Where(Trained).Select(i => i.Name).ToList();
+        Pack = R.Items.Where(i => Trained(i) && !i.ShopOnly).Select(i => i.Name).ToList();
         Weapon = BestWeapon();
         Shield = Best("shield", i => i.Blocks)?.Name;
         Armor = Best("armor", i => i.Blocks)?.Name;

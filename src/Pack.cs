@@ -4,7 +4,7 @@ sealed class Monster
 {
     public string Kind { get; set; } = "";
     public int Hp { get; set; }
-    public MonsterRule Rule => Rules.Current.Monster(Kind) ?? throw new InvalidDataException($"rules.json has no monster called '{Kind}'");
+    public MonsterRule Rule => Rules.Current.Monster(Kind) ?? throw new InvalidDataException($"monsters.json has no monster called '{Kind}'");
 }
 
 /// <summary>How much the party can tell about monsters they only hear. Each step includes the ones before it.</summary>
@@ -40,5 +40,5 @@ sealed class Pack
 
     public Pack Fresh() => new() { X = HomeX, Y = HomeY, HomeX = HomeX, HomeY = HomeY, Patrol = Patrol, Members = Members.Select(m => new Monster { Kind = m.Kind, Hp = m.Rule.Hp }).ToList() };
 
-    public string Describe() => string.Join(" and ", Members.GroupBy(m => m.Kind).Select(g => g.Count() == 1 ? $"a {g.Key}" : $"{g.Count()} {g.Key}s"));
+    public string Describe() => string.Join(" and ", Members.GroupBy(m => m.Kind).Select(g => g.Count() == 1 ? $"{("aeiou".Contains(g.Key[0]) ? "an" : "a")} {g.Key}" : $"{g.Count()} {g.Key}s"));
 }

@@ -10,7 +10,7 @@ sealed class Unit
     public Character? Hero;
     public Monster? Foe;
     public int Number;          // tells apart monsters of the same kind; 0 when there is only one
-    public int Index, X, Y, StepsLeft, Warded, Slowed, DownRounds;
+    public int Index, X, Y, StepsLeft, Warded, WardedOn, Slowed, DownRounds;
     public double Initiative;
     public bool Moved, Acted, Braced, Stable, Gone, Surprised;
 
@@ -70,7 +70,7 @@ sealed class Battle
     public readonly Pack Pack;
     public readonly List<Unit> Units = [];      // in turn order
     public readonly List<Effect> Effects = [];
-    public int Round = 1, EarnedXp;
+    public int Round = 1, EarnedXp, EarnedGold;
     public Outcome Outcome;
     public (int X, int Y) FledTo = (-1, -1);
 
@@ -233,12 +233,14 @@ sealed class Battle
     {
         while (!CheckOver())
         {
-            if (++turn >= Units.Count) 
+            if (++turn >= Units.Count)
             {
                 turn = 0;
                 game.Say($"Round {++Round}", Tone.Heading);
                 foreach (var each in Units) each.Surprised = false;
             }
+            // Wards wear down as the turn order comes back to whoever cast them, so everyone gets the same protection.
+            foreach (var each in Units) if (each.Warded > 0 && each.WardedOn == turn) each.Warded--;
             var u = Active;
             if (u.Down && !u.Stable && --u.DownRounds <= 0)
             {
@@ -253,11 +255,10 @@ sealed class Battle
         }
     }
 
-    /// <summary>Ends the active unit's turn. Wards and hexes on them wear down.</summary>
+    /// <summary>Ends the active unit's turn. Hexes on them wear down.</summary>
     public void EndTurn()
     {
         if (Outcome != Outcome.None) return;
-        if (Active.Warded > 0) Active.Warded--;
         if (Active.Slowed > 0) Active.Slowed--;
         NextTurn();
     }
@@ -430,6 +431,7 @@ sealed class Battle
         else
         {
             EarnedXp += u.Foe!.Rule.Xp;
+            EarnedGold += u.Foe.Rule.Gold;      // whoever gets away keeps theirs
             Say($"{u.Title} {(u.Foe.Rule.Painless ? "collapses" : "dies")}.");
         }
     }
@@ -495,7 +497,7 @@ sealed class Battle
                 Say(wasDown ? $"{u.Name} gets {to.Name} back up with {to.Hp} health." : $"{u.Name} mends {to.Name} for {healed}.");
                 Show(x, y, $"+{healed}", Good);
                 break;
-            case "ward": to!.Warded = C.SpellRounds; Say($"A ward shimmers around {to.Name}."); Show(x, y, "warded", Magic); break;
+            case "ward": (to!.Warded, to.WardedOn) = (C.SpellRounds, turn); Say($"A ward shimmers around {to.Name}."); Show(x, y, "warded", Magic); break;
             case "slow": to!.Slowed = C.SpellRounds; Say($"{to.Title} slows to a crawl."); Show(x, y, "slowed", Magic); break;
             case "blink": (u.X, u.Y) = (x, y); Say($"{u.Name} vanishes and reappears."); Show(x, y, "blink", Magic); break;
         }
@@ -520,6 +522,15 @@ sealed class Battle
             var refuge = Reach(u, u.StepsLeft, false).MaxBy(r => Safety(r.Key.X, r.Key.Y) * 100 - r.Value.Steps);
             if (Safety(refuge.Key.X, refuge.Key.Y) > Safety(u.X, u.Y)) { Announce(u, "turns and runs"); WalkToward(u, refuge.Key); return; }
             if (u.Moved) { EndTurn(); return; }
+        }
+
+        // Stalkers slip past the front line to whoever has the least armor.
+        if (rule.Stalks && u.CanAct && heroes.MinBy(h => (Blocks(h), h.Hp)) is { } prey)
+        {
+            if (CanAttack(u, prey)) { Attack(prey); return; }
+            var spots = Reach(u, u.StepsLeft, false).Where(r => this[r.Key.X, r.Key.Y] == Tile.Floor && Distance(r.Key.X, r.Key.Y, prey.X, prey.Y) <= rule.Range
+                && Sees(r.Key.X, r.Key.Y, prey.X, prey.Y)).OrderBy(r => r.Value.Steps).ToList();
+            if (spots.Count > 0 && u.CanMove && u.Wound != Wound.Critical) { Announce(u, $"scurries toward {prey.Name}"); WalkToward(u, spots[0].Key); return; }
         }
 
         var targets = u.CanAct ? heroes.Where(h => CanAttack(u, h)).ToList() : [];

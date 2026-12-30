@@ -93,6 +93,57 @@ sealed class Sprite
         ..rrrrpp
         ..rrrrrr
         ...p..p.
+        """, Spider = """
+        ........
+        ........
+        ......dd
+        .....ddd
+        .d..ddnn
+        d.d.ddnd
+        d..ddddd
+        d....ddd
+        .ddddddd
+        d...dddd
+        d.dddedd
+        .d..dded
+        .d.ddddd
+        d.d..ddd
+        ..d...w.
+        .d......
+        """, Ooze = """
+        ........
+        ........
+        ........
+        ........
+        ........
+        ......gg
+        ....gggg
+        ...ggwgg
+        ..ggwggg
+        ..ggggyg
+        .gggggyg
+        .ggggggg
+        ggggGgdd
+        gGggggGg
+        GGGggGGG
+        .GGGGGGG
+        """, Ogre = """
+        ......oo
+        .....ooo
+        ....oooo
+        ....ooyo
+        ....oooo
+        .....owd
+        ..oooooo
+        .ooooooo
+        ooo.oooo
+        oo.ossss
+        oo.ossss
+        oo.kkkkk
+        ...kkkkk
+        ...ooo..
+        ...ooo..
+        ..oooo..
         """, Hero = """
         ......hh
         .....hhh
@@ -119,7 +170,10 @@ sealed class Sprite
         ["rat"] = new(Rat) { Height = 0.62 },
         ["goblin"] = new(Goblin, 0, Blade) { Height = 0.62 },
         ["goblin archer"] = new(Goblin, 0, Bow) { Height = 0.62 },
-        ["skeleton"] = new(Skeleton, 0, Blade) { Height = 0.8 }
+        ["skeleton"] = new(Skeleton, 0, Blade) { Height = 0.8 },
+        ["spider"] = new(Spider) { Height = 0.42 },
+        ["ooze"] = new(Ooze) { Height = 0.65 },
+        ["ogre"] = new(Ogre, 0, "13,4,2,6,h 13,10,1,2,k") { Height = 0.95 }
     };
     static readonly Dictionary<string, Sprite> heroes = [];
     static readonly int[] Tunics = [0x3E6FB4, 0xD9CFA8, 0x8A4FB0, 0x4C8A58];

@@ -41,6 +41,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Heavy armor limits dodging:** at most 6 Agility counts in chain and 4 in plate, so soaking up damage and staying nimble are two different ways to survive.
 - **Gear needs strength as well as training:** weapons and armor ask for Strength, bows for Agility.
 - **Anyone can equip anything, but badly:** each attribute point or skill rank they are short costs 10% to hit with a weapon or shield, or a step per turn in armor. Armor and shields they can't handle also give spells a 15% chance per point to fail in a fight, up to 95%. A mage strong enough and trained for plate casts normally in it.
+- **The shop sells anything to anyone:** what a character would be clumsy with is shown in red, and isn't readied when bought. It stocks better gear than new characters start with, but no capstone weapons.
 - **Slings for everyone:** a weak ranged weapon that needs no training, with unlimited stones. It is used automatically when nobody is within reach of the weapon in hand.
 - **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage.
 - **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch and fire a weak free bolt; each school's staff also strengthens its own spells.
@@ -64,27 +65,34 @@ All code, names, art, maps, monsters and spells in this project are original.
 - Light and noise affect who notices whom
 - Traps, monsters and other effects can put torches out
 - Better light later on: spells, besides the glowing magic staffs
-- Throwing knives (one hand, short range, Ranged 1) and longbows (Agility 7)
+- Throwing knives (one hand, short range, Ranged 1)
 - Better-made weapons for ranks 3 and 4, sold in town or found
+- Where the capstone weapons come from. For now the shop doesn't sell them.
 - Monsters weak to slashing (slimes?) and to piercing (giant spiders?)
 - The battlefield matches where the fight starts (corridor, room, doorway)
 - Battlefields around 14x14 (a 3x3 area of the map), fewer but more meaningful fights, and fleeing by reaching the edge
 
 ## Running it
 
-Double-click `play.cmd` (needs the .NET 10 SDK).
+**Just to play:** download `DungeonCrawler.zip` from the [latest test version](https://github.com/kencporter/DungeonCrawler/releases/latest), unzip it and double-click `DungeonCrawler.exe`. Nothing else to install.
+
+**From the code:** double-click `play.cmd` (needs the .NET 10 SDK).
+
+**To publish a new test version:** on GitHub, open Actions, choose "Publish a download" and press "Run workflow". It's public, so anyone can download it.
 
 **Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
 **Fights:** monsters of the same kind are numbered, the battle log on the right scrolls with the mouse wheel, and P changes the pace (Slow, Normal or Fast). While exploring, L shows all messages.
 
-All the numbers for characters, gear, spells, combat and monsters are in `src/data/rules.json`. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new game keeps the last five parties there, the latest as `previous-party.json`.
+All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json` (with shields) and `spells.json`, with characters and combat in `rules.json`. A new monster without artwork borrows the goblin's. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new game keeps the last five parties there, the latest as `previous-party.json`.
 
 **New game:** play right away with the ready-made party (a fighter, healer, wizard and thief, good for testing and for newcomers), or create your own four.
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 
-Still simplified: camping at the entrance stairs stands in for town (it heals, revives and refills torches, but monsters return), the fallen are carried along automatically, and XP is counted but not spent. Quick actions and reactions arrive with leveling up.
+The stairs up from the first level lead to town, to rest, revive the dead, shop and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
+
+Still simplified: resting and reviving are free, the fallen are carried along automatically, and XP is counted but not spent. Quick actions and reactions arrive with leveling up.
 
 ## Milestones
 

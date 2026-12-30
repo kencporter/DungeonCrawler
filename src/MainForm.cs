@@ -69,6 +69,7 @@ sealed class MainForm : Form
     bool Save()
     {
         if (game == null || editor != null) return true;
+        if (game.Battle is { Outcome: not Outcome.None }) SettleBattle();
         try { game.Save().Write(savePath); return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { game.Say($"Saving failed: {e.Message}"); return false; }
     }
@@ -109,13 +110,15 @@ sealed class MainForm : Form
         if (Moving && Now - started < MoveTime) { Invalidate(); return; }
         (started, queued, from) = (-1, Keys.None, to);
         if (battle == null || !battle.For(game!.Battle)) { battle = new BattleView(game!); overlay = Overlay.None; }
-        if (battle.Tick(Now))
-        {
-            game!.FinishBattle();
-            battle = null;
-            from = to = CameraFor(game);
-        }
+        if (battle.Tick(Now)) SettleBattle();
         if (++tick % 2 == 0) Invalidate();
+    }
+
+    void SettleBattle()
+    {
+        game!.FinishBattle();
+        battle = null;
+        from = to = CameraFor(game);
     }
 
     bool Editing => editor != null && game == null && creating == null;
@@ -249,7 +252,8 @@ sealed class MainForm : Form
                 else if (Save()) game = null;
                 return true;
         }
-        if (overlay == Overlay.Sheet)
+        if (key == Keys.B && game.InTown) { overlay = overlay == Overlay.Shop ? Overlay.None : Overlay.Shop; return true; }
+        if (overlay is Overlay.Sheet or Overlay.Shop)
         {
             if (number >= 0) member = number;
             else if (key == Keys.Left) member = (member + Party.Size - 1) % Party.Size;
@@ -258,6 +262,16 @@ sealed class MainForm : Form
             return true;
         }
         if (number >= 0) { game.PassTorch(number); return true; }
+        if (game.InTown)
+        {
+            switch (key)
+            {
+                case Keys.R: game.Rest(); return true;
+                case Keys.V: game.Revive(); return true;
+                case Keys.Enter: game.LeaveTown(); from = to = CameraFor(game); return true;
+                default: return false;
+            }
+        }
 
         int depth = game.Depth;
         double turn = 0;
@@ -301,7 +315,7 @@ sealed class MainForm : Form
                 cam = new Camera(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t, from.Angle + (to.Angle - from.Angle) * t,
                     strafing ? 0.4 * Math.Abs(1 - 2 * t) : 0.4);    // slip through the middle of doorways
             }
-            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog);
+            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog, key => GameKey(key));
         }
         spots = ui.Spots;
     }

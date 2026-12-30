@@ -17,16 +17,16 @@ static class Program
     {
         // --save and --levels let tests use their own files.
         string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
-        string levels = Option("--levels") ?? LevelFolder(), rules = Path.Combine(AppContext.BaseDirectory, "data", "rules.json");
+        string levels = Option("--levels") ?? LevelFolder(), data = Path.Combine(AppContext.BaseDirectory, "data");
         if (args is ["--check", ..])
         {
-            Rules.Load(rules);
+            Rules.Load(data);
             return Checks.Run(levels, args.Length > 1 ? args[1] : null);
         }
         ApplicationConfiguration.Initialize();
         try
         {
-            Rules.Load(rules);
+            Rules.Load(data);
             Application.Run(new MainForm(levels, Option("--save") ?? SaveGame.DefaultPath));
             return 0;
         }

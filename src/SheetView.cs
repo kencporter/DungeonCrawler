@@ -60,21 +60,19 @@ static class SheetView
         Line(x, "Gear (click to use or put away)", ui.Bold, ui.Gold);
         foreach (var item in c.Pack.Select(r.Item).OfType<Item>())
         {
-            bool chosen = item.Name == c.Weapon || item.Name == c.Shield || item.Name == c.Armor;
+            bool chosen = c.Uses(item);
             bool idle = item != main && item != off && item.Kind != "armor";
             var spot = new RectangleF(x, y, column, line);
             if (chosen) ui.G.FillRectangle(ui.Raised, spot);
             if (game.Battle == null) ui.Spot(spot, () => c.ToggleEquip(item));
-            var lacks = c.Lacks(item);
-            string detail = lacks.Count > 0 ? string.Join(", ", lacks.Select(Short)) : item.Kind == "weapon" ? $"{item.Low}-{item.High} {item.Type}{(item.TwoHanded ? ", two hands" : "")}" : $"blocks {item.Blocks}{(item.MaxDodge < 99 ? $", dodge up to {item.MaxDodge}" : "")}";
-            Line(x, $"{item.Name} ({detail}){(chosen && idle ? " - stowed" : item == c.Sidearm(torch) ? " - at range" : "")}", ui.Body, lacks.Count > 0 ? ui.Red : chosen && !idle ? ui.Ink : ui.Faded);
+            bool lacking = c.Shortfall(item) > 0;
+            Line(x, $"{item.Name} ({c.Describe(item)}){(chosen && idle ? " - stowed" : item == c.Sidearm(torch) ? " - at range" : "")}", ui.Body, lacking ? ui.Red : chosen && !idle ? ui.Ink : ui.Faded);
         }
         y += line / 2;
         if (y + b <= area.Bottom)
             ui.Button(torch ? "Holding the torch" : game.TorchLit ? "Take the torch" : member == game.Bearer ? "Carries the next torch" : "Carry the next torch",
                 new RectangleF(x, y, column, b), () => game.PassTorch(member), member != game.Bearer && game.Battle == null && !c.Dead);
 
-        static string Short(string need) => Rules.Current.Attributes.Any(a => need.StartsWith(a.Name + " ")) ? need[..3] + need[need.LastIndexOf(' ')..] : need;
 
         // Spells go under the attributes, where there is room.
         x = area.Left + pad * 1.5f; y = top + line * (r.Attributes.Count + 1.5f);

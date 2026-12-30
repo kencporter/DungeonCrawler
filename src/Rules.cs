@@ -5,25 +5,28 @@ namespace DungeonCrawler;
 sealed record AttributeRule(string Name, string About);
 sealed record SkillRule(string Name, string Attribute, string About);
 sealed record Item(string Name, string Kind, int[]? Damage = null, int Blocks = 0, string Skill = "", int Rank = 0, bool TwoHanded = false, string Type = "", int Range = 1, int Slows = 0,
-    Dictionary<string, int>? Needs = null, bool Light = false, int MaxDodge = 99)
+    Dictionary<string, int>? Needs = null, bool Light = false, int MaxDodge = 99, int Price = 0, bool ShopOnly = false)
 {
     public int Low => Damage?[0] ?? 0;
     public int High => Damage?[1] ?? 0;
     public double Average => (Low + High) / 2.0;
+    public int SellPrice => Price / 2;
+    public string Detail => Kind == "weapon" ? $"{Low}-{High} {Type}{(TwoHanded ? ", two hands" : "")}" : $"blocks {Blocks}{(MaxDodge < 99 ? $", dodge up to {MaxDodge}" : "")}";
 }
+
 sealed record Spell(string Name, string Skill, string Attribute, int Rank, int Cost, string Kind, int Power, int Range, string About);
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
-    int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, string WeakTo = "", string Resists = "");
+    int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0);
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
     int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds,
     int UntrainedHit, int UntrainedSteps, int UntrainedSpell);
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "");
 
-/// <summary>The numbers from data/rules.json.</summary>
+/// <summary>The numbers from the files in the data folder.</summary>
 sealed record Rules(
     int StartAttribute, int AttributePoints, int MinAttribute, int MaxStartAttribute, int ExpensiveFrom,
     int SkillPoints, int MaxStartRank, int MaxRank, int BaseHp, int HpPerEndurance, int BaseSpellsKnown,
-    int TorchSteps, int Torches, int BaseMagic, int MagicPerRank, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
+    int TorchSteps, int Torches, int TorchPrice, int BaseMagic, int MagicPerRank, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
     List<AttributeRule> Attributes, List<SkillRule> Skills, List<Item> Items, List<Preset> ReadyMade)
 {
     public static Rules Current { get; private set; } = null!;
@@ -33,26 +36,37 @@ sealed record Rules(
         PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
     };
 
-    public static void Load(string path)
+    /// <summary>Reads every file in the data folder.</summary>
+    public static void Load(string folder)
     {
-        try { Current = JsonSerializer.Deserialize<Rules>(File.ReadAllText(path), Options)!; }
-        catch (JsonException e) { throw new InvalidDataException($"rules.json, line {e.LineNumber + 1}: {e.Message}"); }
-        var r = Current;
-        if (r.Attributes is null || r.Skills is null || r.Items is null || r.Combat is null || r.Spells is null || r.Monsters is null || r.ReadyMade is not { Count: Party.Size })
-            throw new InvalidDataException($"rules.json needs attributes, skills, items, combat, spells, monsters and a readyMade party of {Party.Size}");
-        foreach (var i in r.Items)
-            if (i.Kind == "weapon" && i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"rules.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
-        static bool Range(int[]? d) => d is [var low, var high] && low >= 1 && high >= low;
-        foreach (var i in r.Items)
+        T Read<T>(string file)
         {
-            if (i.Kind == "weapon" && !Range(i.Damage)) throw new InvalidDataException($"rules.json: {i.Name} needs damage like [4, 8]");
-            foreach (var need in i.Needs?.Keys.ToList() ?? [])
-                if (r.Attributes.All(a => a.Name != need)) throw new InvalidDataException($"rules.json: {i.Name} needs an unknown attribute, {need}");
+            try { return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(folder, file)), Options) ?? throw new InvalidDataException($"{file} is empty"); }
+            catch (JsonException e) { throw new InvalidDataException($"{file}, line {e.LineNumber + 1}: {e.Message}"); }
+        }
+
+        List<Item> weapons = Read<List<Item>>("weapons.json"), armor = Read<List<Item>>("armor.json");
+        var r = Current = Read<Rules>("rules.json") with
+        {
+            Items = [.. weapons, .. armor], Spells = Read<List<Spell>>("spells.json"), Monsters = Read<List<MonsterRule>>("monsters.json")
+        };
+        if (r.Attributes is null || r.Skills is null || r.Combat is null || r.ReadyMade is not { Count: Party.Size })
+            throw new InvalidDataException($"rules.json needs attributes, skills, combat and a readyMade party of {Party.Size}");
+        static bool Range(int[]? d) => d is [var low, var high] && low >= 1 && high >= low;
+        foreach (var i in weapons)
+        {
+            if (i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"weapons.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
+            if (!Range(i.Damage)) throw new InvalidDataException($"weapons.json: {i.Name} needs damage like [4, 8]");
         }
         foreach (var m in r.Monsters)
-            if (!Range(m.Damage)) throw new InvalidDataException($"rules.json: {m.Name} needs damage like [4, 8]");
-        foreach (var i in r.Items)
-            if (i.Skill != "" && r.Skills.All(s => s.Name != i.Skill)) throw new InvalidDataException($"rules.json: {i.Name} needs an unknown skill, {i.Skill}");
+            if (!Range(m.Damage)) throw new InvalidDataException($"monsters.json: {m.Name} needs damage like [4, 8]");
+        foreach (var (file, items) in new[] { ("weapons.json", weapons), ("armor.json", armor) })
+            foreach (var i in items)
+            {
+                if (i.Skill != "" && r.Skills.All(s => s.Name != i.Skill)) throw new InvalidDataException($"{file}: {i.Name} needs an unknown skill, {i.Skill}");
+                foreach (var need in i.Needs?.Keys.ToList() ?? [])
+                    if (r.Attributes.All(a => a.Name != need)) throw new InvalidDataException($"{file}: {i.Name} needs an unknown attribute, {need}");
+            }
         foreach (var name in r.ReadyMade.SelectMany(p => p.Attributes.Keys).Except(r.Attributes.Select(a => a.Name))
                      .Concat(r.ReadyMade.SelectMany(p => p.Skills.Keys).Except(r.Skills.Select(s => s.Name))))
             throw new InvalidDataException($"rules.json: the readyMade party uses an unknown name, {name}");
