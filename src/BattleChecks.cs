@@ -128,6 +128,9 @@ static class BattleChecks
         while (b.Active != spider) b.EndTurn();
         for (int i = 0; i < 10 && !spider.Acted; i++) b.MonsterStep();
         expect(Battle.Distance(spider.X, spider.Y, wizard.X, wizard.Y) == 1, "a spider runs past the fighter to reach the wizard");
+        fighter.Hp = fighter.MaxHp;
+        for (int i = 0; i < 40; i++) { ((spider.X, spider.Y), wizard.Hp, spider.Acted) = ((6, 9), wizard.MaxHp, false); b.MonsterStep(); }
+        expect(b.Active == spider && fighter.Hp == fighter.MaxHp, "and never bites the fighter beside it instead");
 
         var ooze = new Unit { Foe = new Monster { Kind = "ooze", Hp = 40 }, X = 7, Y = 7 };
         int mace = b.AttackOdds(fighter, ooze).Damage;
