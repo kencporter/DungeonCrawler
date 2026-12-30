@@ -32,7 +32,7 @@ static class BattleChecks
     static Battle Start(Game g, Pack p, Dir toward, bool caught = false, bool unaware = false)
     {
         g.Level.Packs.Add(p);
-        return g.Battle = new Battle(g, p, toward, caught, unaware, g.Random);
+        return g.Battle = new Battle(g, p, toward, caught, unaware, g.Random, Math.Abs(p.X - g.X) + Math.Abs(p.Y - g.Y) == 2);
     }
 
     public static void Run(string levels, Action<bool, string> expect, string? shots)
@@ -162,6 +162,7 @@ static class BattleChecks
         SavedMidFight(levels, expect);
         Patrols(levels, expect);
         Listening(levels, expect);
+        FromADistance(levels, expect);
         Balance(levels);
         if (shots != null) Pictures(levels, shots, expect);
     }
@@ -210,6 +211,65 @@ static class BattleChecks
         Told(Turn(), "Now you can make out 2 goblins and a goblin archer to the ", ".");
         Place(5);
         expect(Turn() == "" && pack.Detail == Hearing.Exact, "they remember what they heard, and aren't told twice");
+    }
+
+    /// <summary>Noticing the party, and being attacked from two squares away.</summary>
+    static void FromADistance(string levels, Action<bool, string> expect)
+    {
+        (Game, Pack) Facing(int squares, int seed = 1, params string[] kinds)
+        {
+            var g = NewGame(levels, Classic(), 0, 5, 4, seed);
+            g.Facing = Dir.West;
+            var pack = Group(5 - squares, 4, kinds.Length > 0 ? kinds : ["rat", "rat", "rat"]);
+            (pack.Hunting, pack.Heard) = (false, false);
+            g.Level.Packs.Add(pack);
+            g.Turn(0);
+            return (g, pack);
+        }
+
+        // Some notice at once and others don't, more often in the light, and less often with a stealthy guide.
+        int Noticed(int squares, bool torch, int stealth)
+        {
+            int count = 0;
+            for (int seed = 0; seed < 300; seed++)
+            {
+                var (g, pack) = Facing(squares, seed);
+                for (int i = 0; i < g.Level.Width * g.Level.Height; i++) foreach (var t in g.Level[i % g.Level.Width, i / g.Level.Width].Torches) if (t != null) t.Lit = false;
+                g.Level.UpdateLight();
+                g.TorchLit = torch;
+                foreach (var c in g.Party) c.Skills["Stealth"] = stealth;
+                g.Wait();
+                if (pack.Hunting) count++;
+            }
+            return count * 100 / 300;
+        }
+        int close = Noticed(2, true, 0), far = Noticed(3, true, 0), dark = Noticed(2, false, 0), sly = Noticed(2, true, 3);
+        expect(close is > 65 and < 85 && far < close && dark < close - 15 && sly < close - 15, $"monsters 2 squares away notice you {close}% of the time, {far}% at 3 squares, {dark}% in the dark, {sly}% with Stealth 3");
+
+        var (game, rats) = Facing(2);
+        expect(game.InRange == rats, "monsters two squares ahead can be attacked from there");
+        game.AttackFromHere();
+        var b = game.Battle!;
+        expect(b != null && game.Turns == 1 && b.Units.All(u => b[u.X, u.Y] == Tile.Floor) && b.Units.Select(u => (u.X, u.Y)).Distinct().Count() == 7, "that starts a fight, with everyone on the floor");
+        int apart = b!.Heroes.Min(h => b.Foes.Min(f => Battle.Distance(h.X, h.Y, f.X, f.Y)));
+        expect(apart == 8 && b.Foes.All(f => f.Surprised), $"{apart} tiles apart, and by surprise");
+        foreach (var h in b.Heroes) h.Gone = true;
+        b.EndTurn(); game.FinishBattle();
+        rats.Resting = 0; (rats.X, rats.Y) = (game.X - 2, game.Y); rats.Visible = true;
+        expect(rats.Wary && game.InRange == null, "but only once: after getting away, the survivors are on their guard");
+        game.AttackFromHere();
+        expect(game.Battle == null, "and can't be attacked from a distance again");
+        var save = game.Save().Copy();
+        expect(new Game(levels, save.Party, save).Level.Packs.Single().Wary, "which saved games remember");
+
+        (game, rats) = Facing(2); rats.Hunting = true; game.AttackFromHere();
+        expect(game.Battle!.Foes.All(f => !f.Surprised), "monsters that noticed you aren't surprised");
+        (game, rats) = Facing(3);
+        expect(game.InRange == null, "three squares is too far");
+        (game, rats) = Facing(2); game.Turn(1);
+        expect(game.InRange == null, "and you have to face them");
+        (game, rats) = Facing(2); game.Level.Packs.Add(Group(4, 4, "rat")); game.Turn(0);
+        expect(game.InRange != rats, "with nobody in between");
     }
 
     static void Patrols(string levels, Action<bool, string> expect)
@@ -372,7 +432,10 @@ static class BattleChecks
             ("3 goblins + 2 archers", 1, 1, 9, Dir.East, 2, 9, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"]),
             ("3 spiders", 1, 9, 5, Dir.West, 8, 5, ["spider", "spider", "spider"]),
             ("2 oozes", 1, 2, 6, Dir.West, 1, 6, ["ooze", "ooze"]),
-            ("1 ogre", 1, 6, 9, Dir.West, 5, 9, ["ogre"])
+            ("1 ogre", 1, 6, 9, Dir.West, 5, 9, ["ogre"]),
+            ("band, next to them", 0, 5, 4, Dir.West, 4, 4, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"]),
+            ("band, 2 squares away", 0, 5, 4, Dir.West, 3, 4, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"]),
+            ("band, by surprise", 0, 5, 4, Dir.West, 3, 4, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"])
         ];
         // Every fight has its own game and dice, so they can run side by side with the same results each time.
         var runs = new (string, Func<List<Character>>)[] { ("others", Others), ("ready-made", Party.ReadyMade), ("geared up", GearedUp) }.SelectMany(p => fights.Select(f => (Who: p.Item1, Make: p.Item2, Fight: f)));
@@ -384,7 +447,7 @@ static class BattleChecks
                 for (int seed = 0; seed < tries; seed++)
                 {
                     var g = NewGame(levels, make(), f.Depth, f.X, f.Y, seed);
-                    var b = Start(g, Group(f.PackX, f.PackY, f.Kinds), f.Toward);
+                    var b = Start(g, Group(f.PackX, f.PackY, f.Kinds), f.Toward, unaware: f.Name.EndsWith("by surprise"));
                     if (!RunFight(b)) stuck++;
                     rounds += b.Round;
                     downs += b.Heroes.Count(h => h.Hp <= 0);
@@ -411,6 +474,14 @@ static class BattleChecks
         g.Level.Packs.Add(Group(7, 8, "goblin", "goblin", "goblin archer"));
         g.Turn(0);
         Save("30-goblins-ahead", g, normal, null);
+        var distant = NewGame(levels, Classic(), 0, 5, 4, 7);
+        distant.Facing = Dir.West;
+        distant.Level.Packs.Add(Group(3, 4, "rat", "rat", "rat")); distant.Level.Packs[0].Hunting = false;
+        distant.Turn(0);
+        Save("39-in-range", distant, normal, null);
+        Save("39-in-range-small", distant, new Size(884, 600), null);
+        distant.AttackFromHere();
+        Save("39-battle-from-a-distance", distant, normal, new BattleView(distant));
         g.Level.Packs[0] = Group(6, 8, "skeleton", "rat", "rat"); g.Turn(0);
         Save("31-skeleton-and-rats", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "spider", "spider", "spider"); g.Turn(0);

@@ -83,10 +83,11 @@ sealed class Battle
     public static int Distance(int x, int y, int tx, int ty) => Math.Max(Math.Abs(tx - x), Math.Abs(ty - y));
     static int Distance(Unit a, Unit b) => Distance(a.X, a.Y, b.X, b.Y);
 
-    public Battle(Game game, Pack pack, Dir toward, bool partySurprised, bool foesSurprised, Random random)
+    public Battle(Game game, Pack pack, Dir toward, bool partySurprised, bool foesSurprised, Random random, bool distant = false)
     {
         (this.game, this.Pack, this.random) = (game, pack, random);
-        (left, top) = (game.X - 1, game.Y - 1);
+        // The party's square is in the middle, or the empty one between them when they attack from a distance.
+        (left, top) = distant ? (game.X + Dirs.Dx[(int)toward] - 1, game.Y + Dirs.Dy[(int)toward] - 1) : (game.X - 1, game.Y - 1);
         BuildTiles();
 
         // Both sides start in their own square, facing each other. "Deep" counts tiles away from the enemy, 0 to 3.
@@ -100,7 +101,7 @@ sealed class Battle
         for (int n = 0; n < party.Count; n++)
         {
             var u = new Unit { Hero = game.Party[party[n]], Index = party[n], Surprised = partySurprised };
-            (u.X, u.Y) = Spot(game.X, game.Y, toward, n < 2 ? 1 : 3, 1 + n % 2);
+            (u.X, u.Y) = Spot(game.X, game.Y, toward, (n < 2 ? 1 : 3) - (distant ? 1 : 0), 1 + n % 2);
             Units.Add(u);
         }
         int close = 0, far = 0;

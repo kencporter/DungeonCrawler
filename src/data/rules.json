@@ -19,6 +19,17 @@
   "torches": 3,
   "torchPrice": 5,
 
+  // The chance each turn, in percent, that monsters notice the party.
+  "notice": {
+    "beside": 90,               // in good light, from the next square
+    "perSquare": -15,           // for each square further away, up to 6 in good light or 3 in the dark
+    "dark": -30,
+    "unseen": 25,               // within 2 squares, but out of sight
+    "uneasy": 20,               // when they almost noticed the turn before
+    "perStealth": -10,          // for each rank of the party's best Stealth
+    "least": 5
+  },
+
   // Magic: only characters with a rank in some school of magic have any.
   "baseMagic": 3,
   "magicPerRank": 2,

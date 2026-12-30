@@ -42,7 +42,15 @@ sealed class Screen
         else if (overlay == Overlay.Shop) ShopView.Draw(ui, view, game, member, press ?? (_ => { }));
         else if (battle != null) battle.Draw(ui, view, time);
         else if (game.InTown) TownView.Draw(ui, view, game, time, press ?? (_ => { }));
-        else DrawView(g, view, game, cam, time);
+        else
+        {
+            DrawView(g, view, game, cam, time);
+            if (game.InRange is { } target)
+            {
+                float wide = Math.Min(view.Width - 2 * pad, ui.Body.Size * 30), high = ui.Body.Height * 1.8f;
+                ui.Button($"G   Attack from here{(target.Hunting ? "" : ", before they notice you")}", new RectangleF(view.Left + (view.Width - wide) / 2, view.Bottom - high - pad, wide, high), () => press?.Invoke(Keys.G));
+            }
+        }
 
         if (battle != null)
         {

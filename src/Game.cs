@@ -337,9 +337,23 @@ sealed class Game
             var d = canOpen ? doors : walk;
             int away = d[p.X, p.Y], sight = Here.MagicDark ? 0 : lit > 0.27 ? 6 : 3;
             double line = Math.Sqrt((p.X - X) * (p.X - X) + (p.Y - Y) * (p.Y - Y));
-            bool notices = (away >= 0 && walk[p.X, p.Y] is >= 0 and <= 2) || (line <= sight && Level.Clear(p.X, p.Y, X, Y));
-            if (notices && away >= 0) p.Hunting = true;
-            else if (away is < 0 or > 8) p.Hunting = false;
+            bool sees = line <= sight && Level.Clear(p.X, p.Y, X, Y), near = walk[p.X, p.Y] is >= 0 and <= 2;
+            p.News = "";
+            if (away >= 0 && (sees || near) && !p.Hunting)
+            {
+                int chance = p.Wary ? 100 : NoticeChance(sees, lit > 0.27, line, p.Uneasy), roll = Random.Next(100);
+                p.Uneasy = roll >= chance && roll < chance + 25;
+                bool one = p.Members.Count == 1;
+                if (p.Uneasy) p.News = $"{Capital(p.Describe())} {(one ? "grows" : "grow")} uneasy.";
+                if (roll < chance)
+                {
+                    p.Hunting = true;
+                    p.News = $"{Capital(p.Describe())} {(one ? "has" : "have")} noticed you!";
+                    if (away > 1) continue;     // noticing takes them a turn
+                }
+            }
+            else p.Uneasy = false;
+            if (away is < 0 or > 8) p.Hunting = false;
 
             int best = -1;
             int Closer(int[,] to)
@@ -385,6 +399,36 @@ sealed class Game
         }
     }
 
+    /// <summary>The chance, in percent, that monsters notice the party this turn. The stealthiest of the party guides the rest.</summary>
+    int NoticeChance(bool seen, bool lit, double squares, bool uneasy)
+    {
+        var n = Rules.Current.Notice;
+        int stealth = Party.Where(c => !c.Dead).Select(c => c.Skill("Stealth")).DefaultIfEmpty(0).Max();
+        double chance = seen ? n.Beside + n.PerSquare * (squares - 1) + (lit ? 0 : n.Dark) : n.Unseen;
+        return Math.Clamp((int)chance + (uneasy ? n.Uneasy : 0) + n.PerStealth * stealth, n.Least, 100);
+    }
+
+    /// <summary>The monsters in sight exactly two squares straight ahead, with nothing in between.</summary>
+    Pack? TwoAhead()
+    {
+        if (Battle != null || InTown || Here.MagicDark) return null;
+        int side = (int)Facing, x = X + Dirs.Dx[side], y = Y + Dirs.Dy[side];
+        if (!Here.Sides[side].Passable || Level.PackAt(x, y) != null || !Level[x, y].Sides[side].Passable) return null;
+        return Level.PackAt(x + Dirs.Dx[side], y + Dirs.Dy[side]) is { Visible: true } pack ? pack : null;
+    }
+
+    /// <summary>Monsters the party could attack from where they stand.</summary>
+    public Pack? InRange => TwoAhead() is { Wary: false } pack ? pack : null;
+
+    /// <summary>Starts a fight from two squares away.</summary>
+    public void AttackFromHere()
+    {
+        if (Battle != null || InTown) return;
+        if (InRange is { } pack) { Turns++; Fight(pack, Facing, true); }
+        else Say(TwoAhead() != null ? "They have fought you before, and keep to cover. You will have to go to them."
+            : "To attack from a distance, face monsters you can see two squares ahead.");
+    }
+
     bool CanEnter(Pack p, int side, bool openDoors)
     {
         var e = Level[p.X, p.Y].Sides[side];
@@ -393,15 +437,16 @@ sealed class Game
         return (x, y) == (X, Y) || (Level[x, y].Stairs == 0 && Level.PackAt(x, y) == null);
     }
 
-    void Fight(Pack pack, Dir toward)
+    void Fight(Pack pack, Dir toward, bool distant = false)
     {
         if (Battle != null || Party.All(c => c.Dead)) return;
         beforeBattle = Snapshot().Copy();
-        bool caughtOut = !pack.Visible && !pack.Heard, unaware = !pack.Hunting;
+        bool caughtOut = !pack.Visible && !pack.Heard, unaware = !pack.Hunting && !pack.Wary;
         Facing = toward;
-        Say(caughtOut && !unaware ? $"Ambush! {Capital(pack.Describe())} rush out at you!"
+        Say(distant ? $"You attack {pack.Describe()} from a distance{(unaware ? ", before they notice you" : "")}!"
+            : caughtOut && !unaware ? $"Ambush! {Capital(pack.Describe())} rush out at you!"
             : unaware && !caughtOut ? $"You catch {pack.Describe()} by surprise!" : $"You face {pack.Describe()}!");
-        Battle = new Battle(this, pack, toward, caughtOut && !unaware, unaware && !caughtOut, Random);
+        Battle = new Battle(this, pack, toward, caughtOut && !unaware, unaware && !caughtOut, Random, distant);
     }
 
     static string Capital(string s) => char.ToUpper(s[0]) + s[1..];
@@ -423,7 +468,7 @@ sealed class Game
         else
         {
             b.Pack.Members = b.Foes.Where(f => f.Standing).Select(f => f.Foe!).ToList();
-            b.Pack.Resting = 5;
+            (b.Pack.Resting, b.Pack.Wary) = (5, true);
             foreach (var c in Party.Where(c => c.Hp <= 0)) c.Dead = true;
             if (b.Outcome == Outcome.Fled)
             {
@@ -476,6 +521,8 @@ sealed class Game
                 else if (placed) Say($"The sound is coming from the {side}.");
             }
             (p.Visible, p.Heard, p.Detail) = (visible, heard, detail);
+            if (visible && p.News != "") Say(p.News);
+            p.News = "";
         }
     }
 

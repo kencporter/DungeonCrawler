@@ -18,11 +18,15 @@ sealed class Pack
     public int HomeX { get; set; }
     public int HomeY { get; set; }
     public bool Hunting { get; set; }
+    public bool Wary { get; set; }              // has fought the party before, so can't be surprised or shot at from a distance
     public int Resting { get; set; }            // turns before it moves again
     public int RouteStep { get; set; }          // which stop of its route a patrol is heading for
     public List<Monster> Members { get; set; } = [];
     [System.Text.Json.Serialization.JsonIgnore] public bool Patrol;     // the level decides this, not the save
     [System.Text.Json.Serialization.JsonIgnore] public bool OpensDoors => Members.All(m => m.Rule.OpensDoors);
+
+    [System.Text.Json.Serialization.JsonIgnore] public bool Uneasy;     // almost noticed the party last turn
+    [System.Text.Json.Serialization.JsonIgnore] public string News = "";        // what to tell the party, if they can see it
 
     // What the party knows about it right now.
     [System.Text.Json.Serialization.JsonIgnore] public bool Visible;
