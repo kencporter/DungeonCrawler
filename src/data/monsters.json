@@ -8,5 +8,5 @@
                              "weakTo": "bludgeoning", "resists": "piercing" },
   { "name": "spider",        "hp": 14, "aim": 5, "agility": 7, "damage": 7, "type": "piercing", "steps": 7, "xp": 9,  "sound": "skittering", "stalks": true },
   { "name": "ooze",          "hp": 40, "aim": 5, "agility": 1, "damage": 10, "type": "bludgeoning", "steps": 2, "xp": 18, "sound": "a wet slithering", "painless": true, "resists": "slashing" },
-  { "name": "ogre",          "hp": 90, "aim": 7, "agility": 3, "damage": 18, "type": "bludgeoning", "steps": 4, "xp": 45, "sound": "heavy footsteps", "blocks": 1, "opensDoors": true }
+  { "name": "ogre",          "hp": 90, "aim": 7, "agility": 3, "damage": 18, "type": "bludgeoning", "steps": 4, "xp": 60, "sound": "heavy footsteps", "blocks": 1, "opensDoors": true }
 ]
