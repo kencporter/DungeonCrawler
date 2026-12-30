@@ -1,0 +1,6 @@
+<Project>
+  <!-- Build files go outside OneDrive so syncing can't lock them. -->
+  <PropertyGroup>
+    <ArtifactsPath>$(LOCALAPPDATA)\DungeonCrawler\build</ArtifactsPath>
+  </PropertyGroup>
+</Project>

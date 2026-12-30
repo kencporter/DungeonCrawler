@@ -1,0 +1,38 @@
+# Walls:  --- and | are walls, D is a door, S is a secret door, blank is open.
+# Squares are numbered x,y from the top left, starting at 0,0. North is up.
++---+---+---+---+---+---+---+---+---+---+
+|               |       |           |   |
++   +   +   +   +   +   +   +   +   +   +
+|               |       D           D   |
++---+ S +---+---+---+ D +   +   +   +   +
+|                       |           |   |
++---+---+ D +---+---+   +---+---+---+   +
+|               |   |   |           |   |
++   +   +   +   +   +   +   +   +   +   +
+|                                       |
++   +   +   +   +   +   +   +   +   +   +
+|               |   |   |           |   |
++   +---+---+---+---+   +---+---+---+   +
+|           |       D                   |
++---+ D +---+   +   +   +---+---+---+---+
+|           |       |   |               |
++   +   +   + S +---+   +   +   +   +   +
+|           D           D               |
++   +   +   +---+---+   +   +   +   +   +
+|           |           |               |
++---+---+---+---+---+---+---+---+---+---+
+name The Upper Halls
+start 1,8 north
+up 0,9 south
+down 9,0 north
+torch 1,9 south lit
+torch 0,7 west lit
+torch 0,4 west lit
+torch 2,5 south lit
+torch 8,9 south lit
+torch 7,0 north lit
+torch 8,6 south lit
+torch 5,7 east unlit
+torch 0,1 west unlit
+torch 3,9 west unlit
+dark 6,3 8,5
