@@ -9,7 +9,7 @@ sealed class Unit
 {
     public Character? Hero;
     public Monster? Foe;
-    public int Index, X, Y, StepsLeft, Warded, Slowed, DownRounds;
+    public int Index, X, Y, StepsLeft, Warded, WardedOn, Slowed, DownRounds;
     public double Initiative;
     public bool Moved, Acted, Braced, Stable, Gone, Surprised;
 
@@ -224,6 +224,8 @@ sealed class Battle
         while (!CheckOver())
         {
             if (++turn >= Units.Count) { turn = 0; Round++; foreach (var each in Units) each.Surprised = false; }
+            // Wards wear down as the turn order comes back to whoever cast them, so everyone gets the same protection.
+            foreach (var each in Units) if (each.Warded > 0 && each.WardedOn == turn) each.Warded--;
             var u = Active;
             if (u.Down && !u.Stable && --u.DownRounds <= 0)
             {
@@ -238,11 +240,10 @@ sealed class Battle
         }
     }
 
-    /// <summary>Ends the active unit's turn. Wards and hexes on them wear down.</summary>
+    /// <summary>Ends the active unit's turn. Hexes on them wear down.</summary>
     public void EndTurn()
     {
         if (Outcome != Outcome.None) return;
-        if (Active.Warded > 0) Active.Warded--;
         if (Active.Slowed > 0) Active.Slowed--;
         NextTurn();
     }
@@ -466,7 +467,7 @@ sealed class Battle
                 game.Say(wasDown ? $"{u.Name} gets {to.Name} back up with {to.Hp} health." : $"{u.Name} mends {to.Name} for {healed}.");
                 Show(x, y, $"+{healed}", Good);
                 break;
-            case "ward": to!.Warded = C.SpellRounds; game.Say($"A ward shimmers around {to.Name}."); Show(x, y, "warded", Magic); break;
+            case "ward": (to!.Warded, to.WardedOn) = (C.SpellRounds, turn); game.Say($"A ward shimmers around {to.Name}."); Show(x, y, "warded", Magic); break;
             case "slow": to!.Slowed = C.SpellRounds; game.Say($"{to.Title} slows to a crawl."); Show(x, y, "slowed", Magic); break;
             case "blink": (u.X, u.Y) = (x, y); game.Say($"{u.Name} vanishes and reappears."); Show(x, y, "blink", Magic); break;
         }
