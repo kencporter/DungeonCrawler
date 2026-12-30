@@ -74,6 +74,8 @@ static class BattleChecks
         expect(bones.Wound == Wound.Healthy, "skeletons ignore wounds");
         expect(b.AttackOdds(fighter, bones).Damage > b.AttackOdds(fighter, goblin).Damage && b.AttackOdds(thief, bones).Damage < b.AttackOdds(thief, goblin).Damage, "maces crush bones, arrows barely scratch them");
 
+        WardsLast(levels, expect);
+
         // Falling, being helped, and dying.
         g = NewGame(levels, Classic(), 0, 5, 4, 3);
         b = Start(g, Group(4, 4, "rat"), Dir.West);
@@ -108,6 +110,23 @@ static class BattleChecks
 
         Balance(levels);
         if (shots != null) Pictures(levels, shots);
+    }
+
+    /// <summary>A ward should cover three of an enemy's turns, whoever it is cast on.</summary>
+    static void WardsLast(string levels, Action<bool, string> expect)
+    {
+        var ward = Rules.Current.Spells.Find(s => s.Kind == "ward")!;
+        for (int seed = 1; seed <= 5; seed++)       // different turn orders
+            foreach (string name in new[] { "Healer", "Fighter", "Wizard", "Thief" })
+            {
+                var b = Start(NewGame(levels, Classic(), 0, 5, 4, seed), Group(4, 4, "rat"), Dir.West);
+                var (rat, friend) = (b.Foes.First(), b.Heroes.First(h => h.Name == name));
+                while (b.Active.Name != "Healer") b.EndTurn();
+                bool cast = b.Cast(ward, friend.X, friend.Y);
+                int covered = 0;
+                for (int i = 0; i < 40; i++) { b.EndTurn(); if (b.Active == rat && friend.Warded > 0) covered++; }
+                expect(cast && covered == 3, $"a ward on the {name} lasts 3 rounds (turn order {seed}: {covered})");
+            }
     }
 
     /// <summary>Plays one hero's turn sensibly, if not brilliantly.</summary>
