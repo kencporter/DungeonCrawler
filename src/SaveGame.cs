@@ -7,6 +7,8 @@ sealed class SaveGame
 {
     public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; }
 
+    const int Latest = 2;
+    public int Version { get; set; }        // missing, so 0, in the earliest saves
     public List<Character> Party { get; set; } = [];
     public int Bearer { get; set; }
     public int Depth { get; set; }
@@ -26,15 +28,29 @@ sealed class SaveGame
 
     public void Write(string path)
     {
+        Version = Latest;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Write to one side first, so a crash halfway can't ruin the existing save.
         File.WriteAllText(path + ".new", JsonSerializer.Serialize(this, Options));
         File.Move(path + ".new", path, true);
     }
 
-    public static SaveGame Read(string path) =>
-        JsonSerializer.Deserialize<SaveGame>(File.ReadAllText(path)) is { Party.Count: DungeonCrawler.Party.Size } save
-            ? save : throw new InvalidDataException("the save file is incomplete");
+    public static SaveGame Read(string path)
+    {
+        if (JsonSerializer.Deserialize<SaveGame>(File.ReadAllText(path)) is not { Party.Count: DungeonCrawler.Party.Size } save)
+            throw new InvalidDataException("the save file is incomplete");
+        if (save.Version < 2) foreach (var c in save.Party) ReplaceHeavyWeapons(c);
+        return save;
+    }
+
+    /// <summary>Heavy Weapons became Bludgeons, and new starting weapons arrived with it.</summary>
+    static void ReplaceHeavyWeapons(Character c)
+    {
+        if (c.Skills.Remove("Heavy Weapons", out int rank)) c.Skills["Bludgeons"] = rank;
+        c.Pack.AddRange(Rules.Current.Items.Where(i => i.Kind == "weapon" && c.CanUse(i) && !c.Pack.Contains(i.Name)).Select(i => i.Name).ToList());
+        if (Rules.Current.Item(c.Weapon) is { } held && !c.CanUse(held))
+            c.Weapon = c.Pack.Select(Rules.Current.Item).OfType<Item>().Where(i => i.Kind == "weapon" && c.CanUse(i)).MaxBy(i => i.Damage)?.Name;
+    }
 
     /// <summary>Sets the current save aside before a new party starts.</summary>
     public static void KeepBackup(string path)

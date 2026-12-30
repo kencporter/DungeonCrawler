@@ -25,8 +25,11 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Separate points:** attributes and skills each have their own points, so they never compete.
 - **Rising costs:** each improvement costs more than the last. A character can reach at most 2-3 capstone abilities, and a generalist won't max out any tree.
 - **Health and armor are separate:** Endurance gives more HP. Skill points unlock better armor, which reduces the damage taken (plate reduces physical damage, for example) by a fixed amount per hit.
+- **Weapon skills go by type:** Blades (daggers, swords, axes), Bludgeons (clubs, maces, mauls) and Ranged. Two-handed weapons come at higher ranks.
+- **Three damage types:** slashing, piercing and bludgeoning. Monsters can be weak or resistant to each, and bludgeoning ignores some armor.
 - **Known spells are limited:** Intellect decides how many spells a character can know.
 - **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost gold.
+- **Saving only in town:** reloading can't undo a bad moment in the dungeon. (Saving anywhere stays in for now, to help with testing.)
 - **Death comes in stages:**
   - *Down:* at 0 HP a character falls and has 3 rounds to be healed or stabilized by an ally next to them.
   - *Dead:* the body must be carried home (using both of the carrier's hands) and revived for gold, or revived with rare, powerful Restoration magic.

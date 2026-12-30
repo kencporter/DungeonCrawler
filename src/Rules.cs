@@ -4,7 +4,7 @@ namespace DungeonCrawler;
 
 sealed record AttributeRule(string Name, string About);
 sealed record SkillRule(string Name, string Attribute, string About);
-sealed record Item(string Name, string Kind, int Damage = 0, int Blocks = 0, string Skill = "", int Rank = 0, bool TwoHanded = false);
+sealed record Item(string Name, string Kind, int Damage = 0, int Blocks = 0, string Skill = "", int Rank = 0, bool TwoHanded = false, string Type = "");
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills);
 
 /// <summary>The numbers from data/rules.json.</summary>
@@ -28,6 +28,8 @@ sealed record Rules(
         var r = Current;
         if (r.Attributes is null || r.Skills is null || r.Items is null || r.ReadyMade is not { Count: Party.Size })
             throw new InvalidDataException($"rules.json needs attributes, skills, items and a readyMade party of {Party.Size}");
+        foreach (var i in r.Items)
+            if (i.Kind == "weapon" && i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"rules.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
         foreach (var i in r.Items)
             if (i.Skill != "" && r.Skills.All(s => s.Name != i.Skill)) throw new InvalidDataException($"rules.json: {i.Name} needs an unknown skill, {i.Skill}");
         foreach (var name in r.ReadyMade.SelectMany(p => p.Attributes.Keys).Except(r.Attributes.Select(a => a.Name))

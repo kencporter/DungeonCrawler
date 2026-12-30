@@ -53,9 +53,25 @@ sealed class Game
         Torches = Torches, TorchLeft = TorchLeft, TorchLit = TorchLit, Levels = Levels.Select(l => l.Capture()).ToList()
     };
 
-    public void Say(string text) { Log.Add(text); if (Log.Count > 50) Log.RemoveAt(0); }
+    string lastSaid = "";
+    int repeats;
 
-    public void Turn(int quarterTurns) { Facing = Facing.Turn(quarterTurns); Look(); }
+    /// <summary>Adds a message. Repeats are counted on one line, so each one still shows.</summary>
+    public void Say(string text)
+    {
+        repeats = text == lastSaid ? repeats + 1 : 1;
+        lastSaid = text;
+        if (repeats > 1) Log[^1] = $"{text} (x{repeats})";
+        else Log.Add(text);
+        if (Log.Count > 50) Log.RemoveAt(0);
+    }
+
+    public void Turn(int quarterTurns)
+    {
+        Facing = Facing.Turn(quarterTurns);
+        if (Here.MagicDark && quarterTurns != 0) Say(quarterTurns < 0 ? "You turn left." : "You turn right.");
+        Look();
+    }
 
     /// <summary>Steps one square. 0 = forward, 1 = right, 2 = back, 3 = left.</summary>
     public void Move(int relative)
@@ -71,10 +87,17 @@ sealed class Game
             EndTurn();
             return;
         }
-        if (!edge.Passable) { Say("A wall blocks your way."); return; }
+        if (!edge.Passable)
+        {
+            // With nothing to see, the messages have to say exactly what happened.
+            Say(!Here.MagicDark ? "A wall blocks your way."
+                : $"You bump into a wall {relative switch { 0 => "ahead", 1 => "on your right", 2 => "behind you", _ => "on your left" }}.");
+            return;
+        }
         bool wasDark = Here.MagicDark;
         X += Dirs.Dx[(int)dir]; Y += Dirs.Dy[(int)dir];
         if (Here.MagicDark && !wasDark) Say("Unnatural darkness swallows your light. You lose your bearings.");
+        if (Here.MagicDark && wasDark) Say(relative switch { 0 => "You step forward.", 1 => "You step to the right.", 2 => "You step back.", _ => "You step to the left." });
         if (!Here.MagicDark && wasDark) Say("You stumble out of the darkness.");
         if (Here.Stairs != 0) Say(Here.Stairs > 0 ? "Stairs lead down. Walk into them to descend." : "Stairs lead up. Walk into them to climb.");
         EndTurn();

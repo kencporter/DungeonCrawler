@@ -43,6 +43,10 @@ static class Checks
 
         Place(0, 5, 4, Dir.East); g.Move(0);
         Expect(g.Here.MagicDark && !g.Here.Seen, "magical darkness is never mapped");
+        g.Move(0); Expect(g.X == 7 && g.Log[^1] == "You step forward.", "steps in magical darkness are announced");
+        g.Move(0); Expect(g.X == 8 && g.Log[^1] == "You step forward. (x2)", "and repeats are counted");
+        g.Turn(-1); Expect(g.Log[^1] == "You turn left.", "so are turns");
+        g.Move(0); g.Move(0); g.Move(0); Expect(g.Y == 3 && g.Log[^2] == "You step forward." && g.Log[^1] == "You bump into a wall ahead. (x2)", "bumps are clearly different from steps");
         Shot("7-magic-dark");
 
         Place(0, 9, 1, Dir.North); Shot("8-stairs-down");
@@ -75,13 +79,26 @@ static class Checks
         Expect(n.Attribute("Strength") == 8 && n.AttributePointsLeft == 2, "attributes stop at the limit and cost more past 6");
         for (int i = 0; i < 20; i++) n.AdjustAttribute("Agility", 1);
         Expect(n.AttributePointsLeft == 0 && n.Attribute("Agility") == 6, "points cannot be overspent");
-        n.AdjustSkill("Shields", 1); n.AdjustSkill("Heavy Weapons", 1); n.AdjustSkill("Heavy Weapons", 1);
-        Expect(n.Skill("Heavy Weapons") == 1 && n.SkillPointsLeft == 1, "a second rank costs 2 points");
+        n.AdjustSkill("Shields", 1); n.AdjustSkill("Bludgeons", 1); n.AdjustSkill("Bludgeons", 1);
+        Expect(n.Skill("Bludgeons") == 1 && n.SkillPointsLeft == 1, "a second rank costs 2 points");
         n.Outfit();
+        Expect(n.Hands(false) is ({ Name: "Mace" }, { Name: "Wooden Shield" }), "a mace leaves a hand for a shield");
+        Expect(n.TorchStows() == "Wooden Shield" && n.Hands(true) is ({ Name: "Mace" }, null), "a torch replaces a shield, not a one-handed weapon");
+        n.Skills["Bludgeons"] = 2; n.Outfit();
         Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
-        n.ToggleEquip(Rules.Current.Item("Cudgel")!);
-        Expect(n.Hands(false).Off?.Name == "Wooden Shield" && n.Hands(true) is ({ Name: "Cudgel" }, null), "a torch replaces a shield, not a one-handed weapon");
+
+        var old = Party.ReadyMade();
+        old[0].Skills = new() { ["Heavy Weapons"] = 1, ["Shields"] = 1 }; old[0].Pack = ["Cudgel", "Maul", "Wooden Shield"]; old[0].Weapon = "Maul";
+        string oldFile = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(oldFile, System.Text.Json.JsonSerializer.Serialize(new SaveGame { Party = old }));
+            var c = SaveGame.Read(oldFile).Party[0];
+            Expect(c.Skill("Bludgeons") == 1 && !c.Skills.ContainsKey("Heavy Weapons") && c.SkillPointsLeft == 1, "old saves turn Heavy Weapons into Bludgeons");
+            Expect(c.Weapon == "Mace" && c.Pack.Contains("Maul"), "and ready a mace, keeping the maul for rank 2");
+        }
+        finally { File.Delete(oldFile); }
 
         var g = new Game(levels, Party.ReadyMade());
         Expect(g.TorchBearer.TorchStows() == null, "the torch starts with someone who loses nothing by holding it");

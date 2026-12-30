@@ -27,8 +27,8 @@
   ],
 
   "skills": [
-    { "name": "Blades",        "attribute": "Agility",    "about": "Swords and daggers: quick, and light enough to use with a shield or torch." },
-    { "name": "Heavy Weapons", "attribute": "Strength",   "about": "Mauls and greatswords. Terrible damage, but they need both hands." },
+    { "name": "Blades",        "attribute": "Agility",    "about": "Daggers, swords and axes. They cut and stab, but struggle against heavy armor." },
+    { "name": "Bludgeons",     "attribute": "Strength",   "about": "Clubs, maces and mauls. They crush bone and shrug off armor." },
     { "name": "Ranged",        "attribute": "Perception", "about": "Bows and crossbows. Strong at a distance, but they need both hands." },
     { "name": "Shields",       "attribute": "Strength",   "about": "Block blows and hold a doorway for the people behind you." },
     { "name": "Armor",         "attribute": "",           "about": "Heavier armor blocks more physical damage from every hit." },
@@ -42,15 +42,19 @@
   ],
 
   // kind: weapon, shield or armor. New characters get every item their skills allow.
+  // type: slashing, piercing or bludgeoning. It will matter once there are monsters to hit.
   "items": [
-    { "name": "Cudgel",         "kind": "weapon", "damage": 3 },
-    { "name": "Short Sword",    "kind": "weapon", "damage": 5, "skill": "Blades",        "rank": 1 },
-    { "name": "Maul",           "kind": "weapon", "damage": 8, "skill": "Heavy Weapons", "rank": 1, "twoHanded": true },
-    { "name": "Shortbow",       "kind": "weapon", "damage": 5, "skill": "Ranged",        "rank": 1, "twoHanded": true },
-    { "name": "Wooden Shield",  "kind": "shield", "blocks": 1, "skill": "Shields",       "rank": 1 },
+    { "name": "Cudgel",         "kind": "weapon", "damage": 3, "type": "bludgeoning" },
+    { "name": "Dagger",         "kind": "weapon", "damage": 3, "type": "piercing",    "skill": "Blades",    "rank": 1 },
+    { "name": "Short Sword",    "kind": "weapon", "damage": 5, "type": "slashing",    "skill": "Blades",    "rank": 1 },
+    { "name": "Hand Axe",       "kind": "weapon", "damage": 6, "type": "slashing",    "skill": "Blades",    "rank": 2 },
+    { "name": "Mace",           "kind": "weapon", "damage": 5, "type": "bludgeoning", "skill": "Bludgeons", "rank": 1 },
+    { "name": "Maul",           "kind": "weapon", "damage": 8, "type": "bludgeoning", "skill": "Bludgeons", "rank": 2, "twoHanded": true },
+    { "name": "Shortbow",       "kind": "weapon", "damage": 5, "type": "piercing",    "skill": "Ranged",    "rank": 1, "twoHanded": true },
+    { "name": "Wooden Shield",  "kind": "shield", "blocks": 1, "skill": "Shields", "rank": 1 },
     { "name": "Travel Clothes", "kind": "armor",  "blocks": 0 },
-    { "name": "Leather Armor",  "kind": "armor",  "blocks": 2, "skill": "Armor",         "rank": 1 },
-    { "name": "Chain Shirt",    "kind": "armor",  "blocks": 3, "skill": "Armor",         "rank": 2 }
+    { "name": "Leather Armor",  "kind": "armor",  "blocks": 2, "skill": "Armor", "rank": 1 },
+    { "name": "Chain Shirt",    "kind": "armor",  "blocks": 3, "skill": "Armor", "rank": 2 }
   ],
 
   // Anything not listed stays at startAttribute, or rank 0.

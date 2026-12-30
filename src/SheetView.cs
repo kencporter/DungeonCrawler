@@ -19,7 +19,7 @@ static class SheetView
         ui.Button("Close", new RectangleF(area.Right - pad - b * 3, y, b * 3, b), () => show(-1));
         y += ui.Title.Height + pad;
         var (main, off) = c.Hands(torch);
-        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {main?.Damage ?? 1}     Blocks {c.Blocks(torch)}     Can know {c.SpellsKnown} spells",
+        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {main?.Damage ?? 1} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     Can know {c.SpellsKnown} spells",
             ui.Body, ui.Ink, new RectangleF(x, y, area.Width - pad * 3, ui.Body.Height));
         y += ui.Body.Height + pad;
 
@@ -61,7 +61,7 @@ static class SheetView
             var spot = new RectangleF(x, y, column, line);
             if (chosen) ui.G.FillRectangle(ui.Raised, spot);
             ui.Spot(spot, () => c.ToggleEquip(item));
-            string detail = item.Kind == "weapon" ? $"damage {item.Damage}{(item.TwoHanded ? ", two hands" : "")}" : $"blocks {item.Blocks}";
+            string detail = !c.CanUse(item) ? $"needs {item.Skill} {item.Rank}" : item.Kind == "weapon" ? $"{item.Damage} {item.Type}{(item.TwoHanded ? ", two hands" : "")}" : $"blocks {item.Blocks}";
             Line(x, $"{item.Name} ({detail}){(chosen && idle ? " - stowed" : "")}", ui.Body, chosen && !idle ? ui.Ink : ui.Faded);
         }
         y += line / 2;
