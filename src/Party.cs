@@ -8,6 +8,7 @@ sealed class Character
     public int Hp { get; set; }
     public int Magic { get; set; }
     public bool Dead { get; set; }
+    public int Look { get; set; } = -1;     // the color they wear, wherever they walk
     public List<string> Pack { get; set; } = [];
     // What they use when their hands are free. A torch overrides these without changing them.
     public string? Weapon { get; set; }
@@ -88,7 +89,8 @@ sealed class Character
     public int Steps => Math.Max(1, R.Combat.Steps + R.Combat.ExtraStepAt.Count(a => Attribute("Agility") >= a) - ArmorSteps);
 
     /// <summary>Added to the chance to hit, for a weapon or shield they can't handle well.</summary>
-    public int HandlingHit(Item weapon, bool torch) => (Shortfall(weapon) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedHit;
+    public int HandlingHit(Item weapon, bool torch) => (Shortfall(weapon) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedHit
+        + (weapon.Range > 1 && weapon.Skill != "" && Skill(weapon.Skill) == 0 ? R.Combat.UntrainedAim : 0);
 
     /// <summary>The chance, in percent, that armor and a shield they can't handle ruin a spell.</summary>
     public int SpellFailure(bool torch) => Math.Min(95, (Shortfall(R.Item(Armor)) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedSpell);
@@ -96,6 +98,13 @@ sealed class Character
     /// <summary>A one-handed ranged weapon in the pack, for when nobody is within reach of the one in hand.</summary>
     public Item? Sidearm(bool torch) => (Hands(torch).Main?.Range ?? 1) > 1 ? null
         : Pack.Select(R.Item).OfType<Item>().Where(i => i is { Kind: "weapon", Range: > 1, TwoHanded: false }).MaxBy(i => i.Average - Shortfall(i));
+
+    /// <summary>A weapon in the pack for enemies too close to shoot. Skilled archers don't need one.</summary>
+    public Item? Backup(bool torch) => !TooClose(Hands(torch).Main) ? null
+        : Pack.Select(R.Item).OfType<Item>().Where(i => i is { Kind: "weapon", Range: <= 1 } && !(torch && i.TwoHanded)).MaxBy(i => i.Average - 2 * Shortfall(i));
+
+    /// <summary>Whether they can't use a weapon on someone right beside them.</summary>
+    public bool TooClose(Item? weapon) => weapon is { Range: > 1 } && Skill("Ranged") < R.Combat.PointBlankRank;
 
     Item? Best(string kind, Func<Item, double> worth) =>
         Pack.Select(R.Item).OfType<Item>().Where(i => i.Kind == kind && Trained(i)).MaxBy(i => worth(i) - 2 * Shortfall(i));
@@ -154,12 +163,14 @@ sealed class Character
 static class Party
 {
     public const int Size = 4;
+    /// <summary>The marching order is the order of the party: this many walk in front.</summary>
+    public const int FrontRow = 2;
 
     public static List<Character> Blank() => Enumerable.Range(0, Size).Select(_ => new Character()).ToList();
 
     public static List<Character> ReadyMade() => Rules.Current.ReadyMade.Select(p =>
     {
-        var c = new Character { Name = p.Name, Attributes = new(p.Attributes), Skills = new(p.Skills) };
+        var c = new Character { Name = p.Name, Attributes = new(p.Attributes), Skills = new(p.Skills), Look = p.Look };
         c.Outfit();
         return c;
     }).ToList();

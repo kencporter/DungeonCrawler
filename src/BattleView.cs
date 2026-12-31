@@ -28,6 +28,7 @@ sealed class BattleView
     public BattleView(Game game) { (this.game, battle) = (game, game.Battle!); nextStep = -1; }
 
     public bool For(Battle? b) => ReferenceEquals(b, battle);
+    public bool Aiming => aiming && PlayersTurn;
     public int ActiveHero => PlayersTurn ? battle.Active.Index : -1;
     bool PlayersTurn => battle.Outcome == Outcome.None && battle.Active.IsHero;
 
@@ -68,11 +69,24 @@ sealed class BattleView
     HashSet<(int X, int Y)> Threatened(Unit u)
     {
         var key = (u, u.X, u.Y, u.StepsLeft, u.CanAct, aiming, spell);
-        if (key != reachKey) (reachKey, inReach) = (key, battle.InReach(u, aiming && spell != null ? spell.Range : aiming ? Math.Max(battle.Weapon(u).Range, battle.Sidearm(u)?.Range ?? 1) : battle.AttackRange(u), !aiming));
+        if (key != reachKey) (reachKey, inReach) = (key, battle.InReach(u, aiming && spell != null ? spell.Range : aiming ? Math.Max(battle.Weapon(u).Range, battle.Sidearm(u)?.Range ?? 1) : battle.AttackRange(u), !aiming, aiming && spell != null ? spell.Least : 1));
         return inReach;
     }
 
-    void After() { StopAiming(); hint = ""; }
+    void After()
+    {
+        hint = "";
+        // The rest of the darts: stay on the same enemy, or move on to the nearest.
+        var u = battle.Active;
+        if (spell?.Kind == "darts" && PlayersTurn && u.Darts > 0 && Targets() is { Count: > 0 } targets)
+        {
+            if (!targets.Contains(cursor)) cursor = targets.MinBy(t => Battle.Distance(u.X, u.Y, t.X, t.Y));
+            hint = DartsLeft(u);
+        }
+        else StopAiming();
+    }
+
+    static string DartsLeft(Unit u) => u.Darts == 1 ? "1 dart left" : $"{u.Darts} darts left";
 
     List<(int X, int Y)> Targets() =>
         spell == null ? battle.Foes.Where(f => battle.CanAttack(battle.Active, f)).Select(f => (f.X, f.Y)).ToList()
@@ -81,8 +95,9 @@ sealed class BattleView
     void Aim(Spell? with)
     {
         if (!PlayersTurn) return;
-        if (!battle.Active.CanAct) { hint = battle.Active.Acted ? "Already acted this turn." : "Too badly hurt to move and act."; return; }
-        if (with != null && battle.Active.Hero!.Magic < with.Cost) { hint = "Not enough magic left."; return; }
+        bool more = with?.Kind == "darts" && battle.Active.Darts > 0;
+        if (!more && !battle.Active.CanAct) { hint = battle.Active.Acted ? "Already acted this turn." : "Too badly hurt to move and act."; return; }
+        if (!more && with != null && battle.Active.Hero!.Magic < with.Cost) { hint = "Not enough magic left."; return; }
         spell = with;
         aiming = true;
         hint = "";
@@ -99,7 +114,8 @@ sealed class BattleView
     {
         if (!PlayersTurn) return;
         bool done = spell != null ? battle.Cast(spell, x, y) : battle.StandingAt(x, y) is { IsHero: false } foe && battle.Attack(foe);
-        if (done) After(); else hint = spell == null ? "That's out of reach." : "Can't cast there.";
+        if (done) After();
+        else hint = spell == null ? "That's out of reach." : Battle.Distance(battle.Active.X, battle.Active.Y, x, y) < spell.Least ? "Too close for that spell." : "Can't cast there.";
     }
 
     void Do(Func<bool> order, string otherwise) { if (!PlayersTurn) return; if (order()) After(); else hint = otherwise; }
@@ -115,11 +131,11 @@ sealed class BattleView
     public bool Key(Keys key)
     {
         if (key == Keys.P) { NextPace(); return true; }
-        if (!PlayersTurn) return key is not (Keys.F5 or Keys.Escape);
+        if (!PlayersTurn) return key != Keys.Escape;
         Dir? d = key switch { Keys.Up or Keys.W => Dir.North, Keys.Right or Keys.D => Dir.East, Keys.Down or Keys.S => Dir.South, Keys.Left or Keys.A => Dir.West, _ => null };
         if (d is { } dir)
         {
-            if (!aiming) Do(() => battle.Step(dir), battle.Active.CanMove ? "Something is in the way." : battle.Active.Acted && battle.Active.StepsLeft > 0 ? "Too badly hurt to move and act." : "No steps left.");
+            if (!aiming) Do(() => battle.Step(dir), battle.Active.CanMove ? Blocked(dir) : battle.Active.Acted && battle.Active.StepsLeft > 0 ? "Too badly hurt to move and act." : "No steps left.");
             else if (spell?.Kind == "blink") cursor = (Math.Clamp(cursor.X + Dirs.Dx[(int)dir], 0, Battle.Size - 1), Math.Clamp(cursor.Y + Dirs.Dy[(int)dir], 0, Battle.Size - 1));
             else NextTarget(dir is Dir.East or Dir.South ? 1 : -1);
             return true;
@@ -131,13 +147,20 @@ sealed class BattleView
         {
             case Keys.F or Keys.Enter: if (aiming) Confirm(cursor.X, cursor.Y); else Aim(null); return true;
             case Keys.Tab: if (aiming) NextTarget(1); return true;
-            case Keys.Escape: if (!aiming) hint = "There's no leaving now. Reach a gold tile to flee."; StopAiming(); return true;
+            case Keys.Escape: StopAiming(); return true;
             case Keys.R: Do(battle.Dash, "Can't run now."); return true;
             case Keys.B: Do(battle.Brace, "Only before moving."); return true;
             case Keys.H: Do(battle.Help, "Nobody fallen beside you."); return true;
             case Keys.Space: EndTurn(); return true;
             default: return true;
         }
+    }
+
+    string Blocked(Dir d)
+    {
+        var u = battle.Active;
+        int x = u.X + Dirs.Dx[(int)d], y = u.Y + Dirs.Dy[(int)d];
+        return battle[x, y] is Tile.Floor or Tile.Exit && battle.StandingAt(x, y) == null ? $"Getting away takes {battle.StepCost(u, u.X, u.Y, x, y)} steps." : "Something is in the way.";
     }
 
     void NextTarget(int by)
@@ -222,7 +245,7 @@ sealed class BattleView
             var state = g.Save();
             g.TranslateTransform(r.X + s / 2f, r.Y + s / 2f);
             g.RotateTransform(90);
-            Sprite.Of(u.Hero!, u.Index, game.HoldsTorch(u.Index)).Draw(g, new RectangleF(-s / 2f, -s / 2f, s, s));
+            Sprite.Of(u.Hero!, game.HoldsTorch(u.Index)).Draw(g, new RectangleF(-s / 2f, -s / 2f, s, s));
             g.Restore(state);
             ui.Centre(u.Hero!.Dead ? "✝" : u.Stable ? "✓" : u.DownRounds.ToString(), ui.Bold, u.Stable ? ui.Gold : ui.Red, r);
         }
@@ -244,7 +267,7 @@ sealed class BattleView
             }
             if (u == active) { using var glow = new SolidBrush(Color.FromArgb(110, Ui.GoldColor)); g.FillRectangle(glow, r); }
             if (u.Warded > 0) { using var ward = new Pen(Color.FromArgb(200, 150, 190, 255), 2); g.DrawEllipse(ward, r.X + 1, r.Y + 1, s - 3, s - 3); }
-            (u.IsHero ? Sprite.Of(u.Hero!, u.Index, game.HoldsTorch(u.Index)) : Sprite.Of(u.Foe!.Kind)).Draw(g, new RectangleF(r.X + s * 0.05f, r.Y, s * 0.9f, s * 0.9f));
+            (u.IsHero ? Sprite.Of(u.Hero!, game.HoldsTorch(u.Index)) : Sprite.Of(u.Foe!.Kind)).Draw(g, new RectangleF(r.X + s * 0.05f, r.Y, s * 0.9f, s * 0.9f));
             g.FillRectangle(Brushes.Black, r.X + 2, r.Bottom - 4, s - 4, 3);
             using var life = new SolidBrush(u.Wound switch { Wound.Critical => Color.FromArgb(240, 70, 55), Wound.Wounded => Color.FromArgb(240, 180, 60), _ => Color.FromArgb(110, 200, 90) });
             g.FillRectangle(life, r.X + 2, r.Bottom - 4, (s - 4) * (float)u.Hp / u.MaxHp, 3);
@@ -299,6 +322,8 @@ sealed class BattleView
         if (!active.IsHero) { Line("is acting...", ui.Body, ui.Ink); return; }
         Line($"Steps {(active.CanMove ? active.StepsLeft : 0)}   {(active.CanAct ? "Can act" : "Acted")}", ui.Body, ui.Ink);
         if (wounds != "") Line(wounds, ui.Body, ui.Red);
+        int crowd = battle.Crowd(active);
+        if (crowd > 0 && active.CanMove) Line($"Leaving {(crowd == 1 ? "an enemy" : $"{crowd} enemies")}: +{crowd * Rules.Current.Combat.LeaveSteps} steps", ui.Small, ui.Gold);
 
         float bh = Math.Min(ui.Body.Height * 1.4f, (area.Height - line * 8) / 9);
         void Order(string text, Action click, bool enabled, bool chosen = false)
@@ -309,10 +334,10 @@ sealed class BattleView
         }
         y += 3;
         bool can = active.CanAct;
-        var sidearm = battle.Sidearm(active);
+        var sidearm = battle.Sidearm(active) ?? battle.Backup(active);
         Order($"F  Attack ({battle.Weapon(active).Name}{(sidearm == null ? "" : $" or {sidearm.Name}")})", () => Aim(null), can, aiming && spell == null);
         int n = 1;
-        foreach (var s in active.Hero!.Spells) { var each = s; Order($"{n++}  {s.Name} ({s.Cost})", () => Aim(each), battle.CanCast(active, s), aiming && spell == s); }
+        foreach (var s in active.Hero!.Spells) { var each = s; Order($"{n++}  {s.Name} ({(s.Kind == "darts" && active.Darts > 0 ? $"{active.Darts} left" : s.Price)})", () => Aim(each), battle.CanCast(active, s), aiming && spell == s); }
         if (battle.Fallen() is { } friend) Order($"H  Help {friend.Name}", () => Do(battle.Help, ""), can);
         Order("B  Brace", () => Do(battle.Brace, ""), !active.Moved && active.CanMove);
         Order("R  Run", () => Do(battle.Dash, ""), can && active.Wound != Wound.Critical);
@@ -320,19 +345,28 @@ sealed class BattleView
         y += 4;
 
         if (active.Hero!.Spells.Any() && battle.SpellFailure(active) is > 0 and var fail) Line($"Armor: spells fail {fail}%", ui.Small, ui.Red);
+        if (aiming && spell != null && battle.SpellSpoiled(active, spell) is > 0 and var spoiled) Line($"Enemy beside you: {spoiled}% to fail", ui.Small, ui.Red);
 
         // What the mouse or the aim is on.
         var at = aiming ? cursor : hover ?? (-1, -1);
         if (battle.StandingAt(at.X, at.Y) is { } u)
         {
             Line($"{u.Title}  {u.Hp}/{u.MaxHp}{(u.Wound == Wound.Healthy ? "" : u.Wound == Wound.Wounded ? "  wounded" : "  critical")}", ui.Bold, u.IsHero ? ui.Ink : ui.Red);
-            if (!u.IsHero && (spell == null || spell.Kind == "damage"))
+            if (!u.IsHero && spell?.Kind == "darts")
+            {
+                var o = battle.SpellOdds(active, spell, u);
+                Line("Always hits", ui.Body, ui.Ink);
+                Line($"Damage {(o.Low == o.High ? o.Low : $"{o.Low}-{o.High}")} a dart", ui.Body, ui.Ink);
+            }
+            else if (!u.IsHero && (spell == null || spell.Kind == "damage"))
             {
                 var o = spell == null ? battle.AttackOdds(active, u) : battle.SpellOdds(active, spell, u);
                 Line($"Hit {o.Solid}%  Graze {o.Glance}%", ui.Body, ui.Ink);
                 Line($"Miss {o.Miss}%  Damage {o.Low}-{o.High}", ui.Body, ui.Ink);
                 if ((spell != null || battle.Weapon(active, u).Range > 1) && battle.InShadow(u)) Line($"In the dark: {Rules.Current.Combat.DarkHit}% to hit", ui.Small, ui.Gold);
-                if (spell == null && sidearm != null) Line($"With the {battle.Weapon(active, u).Name.ToLower()}", ui.Small, ui.Faded);
+                if (spell == null && crowd > 0 && battle.Weapon(active, u).Range > 1) Line($"Enemy beside you: {Rules.Current.Combat.CrowdedHit}% to hit", ui.Small, ui.Red);
+                if (spell == null && active.Hero!.HandlingHit(battle.Weapon(active, u), game.HoldsTorch(active.Index)) is < 0 and var clumsy) Line($"Clumsy with this: {clumsy}% to hit", ui.Small, ui.Red);
+                if (spell == null && (sidearm != null || battle.Weapon(active, u) != battle.Weapon(active))) Line($"With the {battle.Weapon(active, u).Name.ToLower()}", ui.Small, ui.Faded);
                 if (!aiming && !battle.CanAttack(active, u)) Line(Threatened(active).Contains((u.X, u.Y)) ? "Walk closer to attack" : "Out of reach this turn", ui.Small, ui.Faded);
             }
             else if (u.IsHero && spell?.Kind == "heal") Line($"Heals up to {Battle.HealAmount(active.Hero!, spell)}", ui.Body, ui.Ink);

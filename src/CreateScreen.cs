@@ -79,6 +79,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         ui.G.FillRectangle(ui.Raised, box);
         ui.Text(Who.Name + "|", ui.Body, ui.Ink, box);
         ui.Text("just start typing", ui.Small, ui.Faded, new RectangleF(box.Right + pad, y, 300, line));
+        ui.Text("The first two walk in front. You can change that later.", ui.Small, ui.Faded, new RectangleF(pad * 3 + (w - 3 * pad) / 2, y, (w - 5 * pad) / 2, line));
         y += line + pad;
 
         float bottom = h - 2 * (line * 1.25f + pad) - pad, half = (w - 3 * pad) / 2;

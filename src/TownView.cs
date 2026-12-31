@@ -30,7 +30,7 @@ static class TownView
         ui.Text("Town", ui.Title, ui.Gold, new RectangleF(area.X + pad, area.Y + pad, area.Width - 2 * pad, ui.Title.Height));
         var orders = new (string Text, Keys Key, bool Enabled)[]
         {
-            ("R  Rest", Keys.R, true), ("V  Revive the dead", Keys.V, game.Party.Any(c => c.Dead)), ("B  Shop", Keys.B, true), ("F5  Save", Keys.F5, true), ("Enter  Dungeon", Keys.Enter, true)
+            ("R  Rest", Keys.R, true), ("V  Revive the dead", Keys.V, game.Party.Any(c => c.Dead)), ("B  Shop", Keys.B, true), ("Esc  Menu", Keys.Escape, true), ("Enter  Dungeon", Keys.Enter, true)
         };
         for (int i = 0; i < orders.Length; i++)
         {

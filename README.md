@@ -21,11 +21,16 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
+- **Marching order:** the first two in the party walk in front and meet monsters first; the other two walk behind. Change it at any time outside a fight, with the arrows on the party's cards, or Shift and the arrow keys on a character sheet. When someone in front dies, the next one steps up. An ambush scatters everyone.
 - **Move and act:** on their turn, a character can move and take an action. Attributes, armor, level and skills affect how far they move and what they can do.
-- **Full and quick actions:** everyone starts with one full action per turn. Quick actions are earned by leveling up.
-- **Reactions use a quick action:** save one to make a free attack when an enemy moves near you, so an experienced fighter controls the tiles around them. New characters can't do this yet. (Exact trigger to be tested, starting with enemies moving away from a tile next to you.)
+- **Full and quick actions:** everyone starts with one full action per turn. Quick actions are for melee fighters: rank 3 in Blades, Bludgeons or Shields earns one each round. (To be built with leveling up.) Mages grow through more magic and better spells instead.
+- **Each melee skill has its own quick action (to be built):** Blades strikes another enemy beside you after a kill, Bludgeons knocks an enemy back a tile after a solid hit, and Shields braces after attacking.
+- **Reactions use a quick action (to be built):** save it to strike an enemy that moves away from a tile next to you, so an experienced fighter controls the tiles around them. Using it on your own turn means not having it to stop someone slipping past.
 - **Stronger monsters react too (to be built):** weak ones like rats and goblins never do, so slipping past them is safe. Tougher ones can strike when you move away from them, but only with a melee weapon: archers can't.
 - **Shadow spoils your aim:** shooting, slinging or casting at a monster in the dark is 20% less likely to hit, and the odds say so. Striking up close isn't affected, and neither are monsters. The torch only lights what its bearer can see, so where they stand matters.
+- **Bows need room:** nobody can shoot an enemy right beside them, so archers draw a hand weapon instead (goblin archers have a knife). Shooting past an enemy beside you at someone else is 30% less likely to hit. From rank 3 in Ranged an archer can shoot anyone, close or not, at the same -30%.
+- **Spells need room too:** an enemy beside the caster has a 30% chance to spoil a spell, which costs the action but not the magic. Harmful spells can't be aimed at that enemy. Firebolt, Star Darts and Blink work as well as ever, and so will Trade Places and Mending Touch.
+- **Getting away takes steps:** leaving an enemy beside you costs 2 extra steps, and more for each one. Most can slip away from one, but from two only by running or with high Agility. It holds monsters back just as much, so fighters protect the people behind them. Enemies caught by surprise don't hold anyone.
 - **Rolling to hit:** an attack hits solidly, lands a glancing blow for half damage, or misses. The odds are shown before you commit.
 - **Defenses stack:** a glancing blow is halved first, then armor and shields reduce what's left. A blow that lands always does at least 1 damage.
 - **Wounds matter:** the more damage a character or monster has taken, the less they can do on their turn, but never nothing at all. Weakening several enemies can be as useful as killing one.
@@ -33,11 +38,15 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Combat zooms in:** each map square becomes 4x4 battle tiles (to be tested), and thin walls become solid tiles. This leaves room for bigger groups and large monsters.
 - **Party of four, no fixed classes:** each character becomes what you make of them.
 - **Shared XP:** picking a lock, winning a battle and so on earn every party member the same XP, so everyone levels up together.
-- **Diminishing returns:** easy challenges give less XP as you level, down to nothing. To keep advancing, take on harder monsters, locks and traps.
+- **Diminishing returns:** easy challenges give less XP as you level, down to nothing. To keep advancing, take on harder monsters, locks and traps. Goblins, for example, are worth a quarter less for each level gained, and nothing from level 5.
+- **Level 12 is the top (to be built with leveling up):** each level gives 1 attribute point and 3 skill points, enough by the end for two rank 5 masteries and a little more. The last dungeon levels are built to challenge a level 12 party with good gear, so grinding can't outgrow them.
+- **No attribute goes above 10:** getting there from 4 costs 10 points of the 19 a character ever gets, so nobody has two of them at 10.
+- **Bonuses stay small (like "bounded accuracy" in D&D):** a bonus to hit is worth the same at every level, there are few of them, and magic items stop at +3 and stay rare. Tougher monsters come from more health, better defenses and nastier tricks.
 - **Choices at level-up:** improve attributes and skills, and unlock new weapons, armor and spells.
 - **Leveling up happens in town and costs gold:** you earn the XP in the dungeon, but have to get home to use it.
 - **Separate points:** attributes and skills each have their own points, so they never compete.
 - **Rising costs:** each improvement costs more than the last. A character can reach at most 2-3 capstone abilities, and a generalist won't max out any tree.
+- **Health grows with level (to be built with leveling up):** each level adds half of Endurance, so the tough end up with far more health than the frail. Raising Endurance later counts for the levels already gained.
 - **Health and armor are separate:** Endurance gives more HP. Skill points unlock better armor, which reduces the damage taken (plate reduces physical damage, for example) by a fixed amount per hit.
 - **Weapon skills go by type:** Blades (daggers, swords, axes), Bludgeons (clubs, maces, mauls) and Ranged. Two-handed weapons come at higher ranks.
 - **Three damage types:** slashing, piercing and bludgeoning. Monsters can be weak or resistant to each, and bludgeoning ignores some armor.
@@ -49,10 +58,29 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Anyone can equip anything, but badly:** each attribute point or skill rank they are short costs 10% to hit with a weapon or shield, or a step per turn in armor. Armor and shields they can't handle also give spells a 15% chance per point to fail in a fight, up to 95%. A mage strong enough and trained for plate casts normally in it.
 - **The shop sells anything to anyone:** what a character would be clumsy with is shown in red, and isn't readied when bought. It stocks better gear than new characters start with.
 - **Capstone weapons are only found in the dungeon:** like the magic staffs, they are never sold in the shop. (Finding treasure is still to be built.)
-- **Slings for everyone:** a weak ranged weapon that needs no training, with unlimited stones. It is used automatically when nobody is within reach of the weapon in hand.
+- **Weapon ranks add damage (to be built with leveling up):** each rank in Blades, Bludgeons or Ranged gives +5% to hit, and each one after the first also adds 1 damage. A master at rank 5 has +25% to hit and +4 damage.
+- **Monsters have a Defense number (to be built with leveling up):** it sets how hard they are to hit, whether from speed, parrying or magic, so a slow knight can be as hard to hit as a quick spider. Today's monsters keep a Defense equal to their Agility. Armor is separate: it reduces the damage of blows that land.
+- **Mastery beats weak monsters, but not strong ones:** a level 10 fighter who specialized should land a solid hit on a goblin about 95% of the time, but only about 50-60% on end-game monsters (Defense 12-14). There is always at least a 5% chance to miss.
+- **Magic weapons (to be built with treasure):** each plus, up to +3, gives +5% to hit and +1 damage. A few special ones do something of their own, such as a flaming sword. They are found in the dungeon, never sold in the shop.
+- **Fighting at range takes training:** even a sling needs a rank in Ranged. Without any, the chance to hit drops by 25%, so an average person lands a solid hit on a goblin only 15% of the time. Only those with training start with a sling; others can buy one.
+- **Slings are the simplest ranged weapon:** weak, but they need only one hand and have unlimited stones. One in the pack is used automatically when nobody is within reach of the weapon in hand.
 - **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage.
-- **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch and fire a weak free bolt; each school's staff also strengthens its own spells.
-- **Known spells are limited:** every attribute point spent on Intellect or Spirit, whichever is higher, lets a character know one more spell. Points that cost double (beyond 6) therefore give two. At average (4) they know none, and training in magic does not help.
+- **Mages always have something to do:** Firebolt is free to cast, but modest, a little better than a shortbow. Magic is for the spells that matter.
+- **Star Darts never miss:** three weak darts of light, aimed one at a time at the same enemy or different ones. Shadow, bracing and enemies close by don't spoil them. It is the first attack spell of the Arcane school.
+- **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch, and each school's staff strengthens its own spells (a stronger Firebolt, for example).
+- **Casts for each spell level (to be built with leveling up, replacing magic points):** every spell uses one cast of its own level, and resting in town restores them all. Each rank in a school opens that level of its spells. The attribute sets how many casts come with it: half of it (rounded down) at level 1, and one fewer for each level above, but at least 1. With Intellect 8 and rank 3 that is 4, 3 and 2. Raising the attribute later counts for every rank already gained. Free spells such as Firebolt don't use a cast.
+- **Two kinds of magic, two sets of casts (to be built):** Elemental and Arcane use Intellect; Restoration, Warding and Hexes use Spirit. Schools that share an attribute share its casts, and the best rank among them decides which levels have any. A character can train in both kinds, but has to split their points.
+- **A new spell each level (to be built):** at every level-up a caster learns one spell, from any school and level they have opened. New characters pick their first spells by the points spent on Intellect or Spirit, whichever is higher, so points that cost double (beyond 6) give two. At average (4) they know none. Raising the attribute later gives more casts and stronger spells, not more spells known.
+- **Spells for levels 2 and 3 (to be built, after leveling up):** two for each school at each level. Levels 4 and 5 come later.
+
+  | School | Level 2 | Level 3 |
+  |---|---|---|
+  | Elemental | *Frost Grip:* damages and slows one enemy<br>*Arc:* lightning that jumps to a second enemy | *Fire Burst:* burns everyone in an area, friends too<br>*Ice Wall:* blocks tiles for a few rounds |
+  | Arcane | *Wayfinding:* shows the map around you<br>*Unravel:* ends the magic on someone | *Trade Places:* swaps any two people in a fight<br>*Star Storm:* six darts instead of three |
+  | Restoration | *Cleanse:* cures poison and slowing<br>*Mending Touch:* a big heal for someone beside you | *Circle of Mending:* heals the whole party<br>*Second Wind:* an ally acts again this round |
+  | Warding | *Lantern:* light with no torch in hand<br>*Thorns:* hurts whoever attacks an ally | *Shield Circle:* wards everyone nearby<br>*Hold the Line:* enemies can't get past an ally |
+  | Hexes | *Blind:* the target mostly misses<br>*Weaken:* its hits do less damage | *Dread:* a group of enemies runs away<br>*Sleep:* the target is out until it is hit |
+
 - **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost gold.
 - **Saving only in town:** reloading can't undo a bad moment in the dungeon. (Saving anywhere stays in for now, to help with testing.)
 - **Death comes in stages:**
@@ -88,6 +116,8 @@ All code, names, art, maps, monsters and spells in this project are original.
 
 **Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
+**Menu:** Esc opens it, to save, load the last save or go back to the title screen. In a fight you can't save, and leaving takes you back to just before it. Closing the window saves too.
+
 **Fights:** monsters of the same kind are numbered, the battle log on the right scrolls with the mouse wheel, and P changes the pace (Slow, Normal or Fast). While exploring, L shows all messages.
 
 All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json` (with shields) and `spells.json`, with characters and combat in `rules.json`. A new monster without artwork borrows the goblin's. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new game keeps the last five parties there, the latest as `previous-party.json`.
@@ -111,7 +141,7 @@ Still simplified: resting and reviving are free, the fallen are carried along au
 
 ## Still to decide
 
-- What each skill rank and capstone gives (the draft attributes, skills and costs are in `src/data/rules.json`)
+- What each rank in the other skills gives, and each capstone (the draft attributes, skills and costs are in `src/data/rules.json`)
 - Setting
 - Final artwork, keeping the old-school look with modern lighting
 - Hand-designed levels, random levels, or a mix

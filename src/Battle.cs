@@ -11,6 +11,7 @@ sealed class Unit
     public Monster? Foe;
     public int Number;          // tells apart monsters of the same kind; 0 when there is only one
     public int Index, X, Y, StepsLeft, Warded, WardedOn, Slowed, DownRounds;
+    public int Darts;           // already paid for, and still to be thrown this turn
     public double Initiative;
     public bool Moved, Acted, Braced, Stable, Gone, Surprised;
 
@@ -97,11 +98,12 @@ sealed class Battle
             return facing switch { Dir.North => (x + lane, y + deep), Dir.South => (x + lane, y + 3 - deep), Dir.East => (x + 3 - deep, y + lane), _ => (x + deep, y + lane) };
         }
         var party = Enumerable.Range(0, game.Party.Count).Where(i => !game.Party[i].Dead).ToList();
-        party = partySurprised ? party.OrderBy(_ => random.Next()).ToList() : party.OrderByDescending(i => Sturdiness(game, i)).ToList();
+        // The marching order, unless they are caught off guard. If someone in front is dead, the next one steps up.
+        if (partySurprised) party = party.OrderBy(_ => random.Next()).ToList();
         for (int n = 0; n < party.Count; n++)
         {
             var u = new Unit { Hero = game.Party[party[n]], Index = party[n], Surprised = partySurprised };
-            (u.X, u.Y) = Spot(game.X, game.Y, toward, (n < 2 ? 1 : 3) - (distant ? 1 : 0), 1 + n % 2);
+            (u.X, u.Y) = Spot(game.X, game.Y, toward, (n < DungeonCrawler.Party.FrontRow ? 1 : 3) - (distant ? 1 : 0), 1 + n % 2);
             Units.Add(u);
         }
         int close = 0, far = 0;
@@ -124,12 +126,6 @@ sealed class Battle
         NextTurn();
     }
 
-    static double Sturdiness(Game game, int i)
-    {
-        var c = game.Party[i];
-        bool torch = game.HoldsTorch(i);
-        return c.Blocks(torch) * 5 + c.Hp * 0.3 + (c.Hands(torch).Main is { Range: 1, Skill: not "" } ? 6 : 0) - (c.Hands(torch).Main is { Range: > 1 } ? 6 : 0);
-    }
 
     // ---- The ground ----
 
@@ -206,23 +202,36 @@ sealed class Battle
     public Dictionary<(int X, int Y), (int Steps, (int X, int Y) From)> Reach(Unit u, int steps, bool passFriends = true)
     {
         var found = new Dictionary<(int X, int Y), (int Steps, (int X, int Y) From)> { [(u.X, u.Y)] = (0, (u.X, u.Y)) };
-        var todo = new Queue<(int X, int Y)>([(u.X, u.Y)]);
-        while (todo.TryDequeue(out var p))
+        // The nearest first, and among those the first found, so the same fight always goes the same way.
+        var todo = new PriorityQueue<(int X, int Y), (int, int)>([((u.X, u.Y), (0, 0))]);
+        int order = 0;
+        while (todo.TryDequeue(out var p, out var rank))
         {
-            int cost = found[p].Steps + 1;
-            if (cost > steps || this[p.X, p.Y] == Tile.Exit) continue;
+            if (rank.Item1 > found[p].Steps || this[p.X, p.Y] == Tile.Exit) continue;
             for (int d = 0; d < 4; d++)
             {
                 (int X, int Y) next = (p.X + Dirs.Dx[d], p.Y + Dirs.Dy[d]);
-                if (this[next.X, next.Y] is Tile.Wall or Tile.Void || found.ContainsKey(next)) continue;
+                if (this[next.X, next.Y] is Tile.Wall or Tile.Void) continue;
+                int cost = found[p].Steps + StepCost(u, p.X, p.Y, next.X, next.Y);
+                if (cost > steps || (found.TryGetValue(next, out var known) && known.Steps <= cost)) continue;
                 if (StandingAt(next.X, next.Y) is { } other && (!passFriends || other.IsHero != u.IsHero)) continue;
                 found[next] = (cost, p);
-                todo.Enqueue(next);
+                todo.Enqueue(next, (cost, ++order));
             }
         }
         foreach (var o in Units) if (o != u && o.Standing) found.Remove((o.X, o.Y));
         return found;
     }
+
+    /// <summary>Whether someone has an enemy ready to fight right beside a tile.</summary>
+    bool Beside(Unit enemy, int x, int y) => Distance(enemy.X, enemy.Y, x, y) <= 1 && Sees(enemy.X, enemy.Y, x, y);
+
+    /// <summary>The enemies right beside someone, who get in the way of shooting, casting and leaving.</summary>
+    public int Crowd(Unit u) => Units.Count(o => o.Standing && !o.Surprised && o.IsHero != u.IsHero && Beside(o, u.X, u.Y));
+
+    /// <summary>The steps it takes to move to the next tile: more for each enemy left behind.</summary>
+    public int StepCost(Unit u, int x, int y, int tx, int ty) =>
+        1 + C.LeaveSteps * Units.Count(o => o.Standing && !o.Surprised && o.IsHero != u.IsHero && Beside(o, x, y) && !Beside(o, tx, ty));
 
     // ---- Turns ----
 
@@ -251,6 +260,7 @@ sealed class Battle
             }
             if (!u.Standing || u.Surprised) continue;
             u.Braced = u.Moved = u.Acted = false;
+            u.Darts = 0;
             u.StepsLeft = u.MaxSteps;
             return;
         }
@@ -273,15 +283,17 @@ sealed class Battle
     }
 
     /// <summary>Whether the active unit has anything left to do this turn.</summary>
-    public bool Finished => !Active.CanAct && !Active.CanMove;
+    public bool Finished => !Active.CanAct && !Active.CanMove && !(Active.Darts > 0 && Active.Hero!.Spells.Any(s => CanCast(Active, s) && Foes.Any(f => f.Standing && ValidTarget(Active, s, f.X, f.Y))));
 
     public bool Step(Dir d)
     {
         var u = Active;
         int x = u.X + Dirs.Dx[(int)d], y = u.Y + Dirs.Dy[(int)d];
         if (Outcome != Outcome.None || !u.CanMove || this[x, y] is Tile.Wall or Tile.Void || StandingAt(x, y) != null) return false;
+        int cost = StepCost(u, u.X, u.Y, x, y);
+        if (cost > u.StepsLeft) return false;
+        u.StepsLeft -= cost;
         Place(u, x, y);
-        u.StepsLeft--;
         return true;
     }
 
@@ -342,12 +354,23 @@ sealed class Battle
 
     // ---- Attacks ----
 
-    /// <summary>What someone attacks with. Against a distant target that can mean a sling instead of the weapon in hand.</summary>
-    public Item Weapon(Unit u, Unit? to = null) => u.IsHero ? (to != null && Distance(u, to) > 1 ? Sidearm(u) : null) ?? u.Hero!.Hands(game.HoldsTorch(u.Index)).Main ?? Fists
-        : new Item(u.Foe!.Kind, "weapon", u.Foe.Rule.Damage, Type: u.Foe.Rule.Type, Range: u.Foe.Rule.Range);
+    /// <summary>What someone attacks with. Against a distant target that can mean a sling instead of the weapon in hand, and against a close one something other than a bow.</summary>
+    public Item Weapon(Unit u, Unit? to = null)
+    {
+        bool close = to != null && Distance(u, to) <= 1;
+        if (u.Foe is { Rule: var rule })
+            return close && rule.Range > 1 ? new Item(rule.Name, "weapon", rule.CloseDamage ?? rule.Damage, Type: rule.Type) : new Item(rule.Name, "weapon", rule.Damage, Type: rule.Type, Range: rule.Range);
+        var main = u.Hero!.Hands(game.HoldsTorch(u.Index)).Main;
+        if (close && u.Hero.TooClose(main)) return Backup(u) ?? Fists;
+        return (to != null && !close ? Sidearm(u) : null) ?? main ?? Fists;
+    }
 
+    public Item? Backup(Unit u) => u.Hero?.Backup(game.HoldsTorch(u.Index));
     public Item? Sidearm(Unit u) => u.Hero?.Sidearm(game.HoldsTorch(u.Index));
     public int SpellFailure(Unit u) => u.Hero!.SpellFailure(game.HoldsTorch(u.Index));
+
+    /// <summary>The chance, in percent, that an enemy right beside them spoils a spell.</summary>
+    public int SpellSpoiled(Unit u, Spell s) => !s.Steady && Crowd(u) > 0 ? C.CrowdedSpell : 0;
 
     public int Blocks(Unit u) => (u.IsHero ? u.Hero!.Blocks(game.HoldsTorch(u.Index)) : u.Foe!.Rule.Blocks) + (u.Warded > 0 ? C.WardBlocks : 0);
 
@@ -356,19 +379,19 @@ sealed class Battle
 
     /// <summary>The furthest a hero can attack: with the weapon in hand, a sling, or a spell they have the magic for.</summary>
     public int AttackRange(Unit u) => Math.Max(Math.Max(Weapon(u).Range, Sidearm(u)?.Range ?? 1),
-        u.Hero!.Spells.Where(s => s.Kind == "damage" && u.Hero.Magic >= s.Cost).Select(s => s.Range).DefaultIfEmpty(1).Max());
+        u.Hero!.Spells.Where(s => s.Harms && u.Hero.Magic >= s.Cost).Select(s => s.Range).DefaultIfEmpty(1).Max());
 
     /// <summary>Every tile a unit could attack this turn, after walking first if that helps.</summary>
-    public HashSet<(int X, int Y)> InReach(Unit u, int range, bool walking = true)
+    public HashSet<(int X, int Y)> InReach(Unit u, int range, bool walking = true, int least = 1)
     {
         var found = new HashSet<(int X, int Y)>();
-        if (!u.CanAct) return found;
+        if (!u.CanAct && u.Darts == 0) return found;
         var from = new List<(int X, int Y)> { (u.X, u.Y) };
         // The critically wounded can move or act, but not both. Stepping onto an exit leaves the fight.
         if (walking && u.CanMove && u.Wound != Wound.Critical) from.AddRange(Reach(u, u.StepsLeft).Keys.Where(p => this[p.X, p.Y] == Tile.Floor));
         for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
-                if (tiles[x, y] is Tile.Floor or Tile.Exit && from.Any(p => p != (x, y) && Distance(p.X, p.Y, x, y) <= range && Sees(p.X, p.Y, x, y))) found.Add((x, y));
+                if (tiles[x, y] is Tile.Floor or Tile.Exit && from.Any(p => Distance(p.X, p.Y, x, y) is var far && far >= least && far <= range && Sees(p.X, p.Y, x, y))) found.Add((x, y));
         return found;
     }
 
@@ -388,7 +411,7 @@ sealed class Battle
 
     static int Bonus(Unit from, Item weapon) => (from.IsHero ? (int)Math.Floor((from.Hero!.Attribute(from.Hero.AttackAttribute(weapon)) - 4) / 2.0) : 0);
 
-    Odds Chances(Unit from, Unit to, int attribute, int rank, bool ranged, int low, int high, int handling = 0)
+    Odds Chances(Unit from, Unit to, int attribute, int rank, bool ranged, int low, int high, int handling = 0, bool steady = false)
     {
         int solid = C.HitBase + handling + C.HitPerPoint * (attribute - to.Dodge) + C.HitPerRank * rank;
         solid += from.Wound switch { Wound.Critical => C.CriticalHit, Wound.Wounded => C.WoundedHit, _ => 0 };
@@ -397,7 +420,7 @@ sealed class Battle
         if (ranged)
         {
             if (from.IsHero && InShadow(to)) solid += C.DarkHit;
-            if (Units.Any(o => o.Standing && o.IsHero != from.IsHero && Distance(o, from) <= 1)) solid += C.CrowdedHit;
+            if (!steady && Crowd(from) > 0) solid += C.CrowdedHit;
         }
         solid = Math.Clamp(solid, 5, 100 - C.LeastMiss);
         return new Odds(solid, Math.Min(C.GlanceBand, 100 - C.LeastMiss - solid), low, high);
@@ -460,11 +483,12 @@ sealed class Battle
 
     // ---- Spells ----
 
-    public bool CanCast(Unit u, Spell s) => u.CanAct && u.Hero!.Magic >= s.Cost;
+    public bool CanCast(Unit u, Spell s) => (u.CanAct && u.Hero!.Magic >= s.Cost) || (s.Kind == "darts" && u.Darts > 0);
 
     public bool ValidTarget(Unit u, Spell s, int x, int y)
     {
-        if (Distance(u.X, u.Y, x, y) > s.Range || !Sees(u.X, u.Y, x, y)) return false;
+        int far = Distance(u.X, u.Y, x, y);
+        if (far > s.Range || far < s.Least && s.Least > 1 || !Sees(u.X, u.Y, x, y)) return false;
         var there = StandingAt(x, y);
         return s.Kind switch
         {
@@ -481,20 +505,25 @@ sealed class Battle
 
     public Odds SpellOdds(Unit u, Spell s, Unit to)
     {
-        int power = s.Power + (u.Hero!.Attribute(s.Attribute) - 4) / 2;
-        return Chances(u, to, u.Hero.Attribute(s.Attribute), u.Hero.Skill(s.Skill), true, Math.Max(1, power - 1), power + 1);
+        int bonus = (u.Hero!.Attribute(s.Attribute) - 4) / 2, power = s.Power + bonus;
+        if (s.Kind == "darts") return new Odds(100, 0, s.Power, s.Power + Math.Max(0, bonus / 2));     // each
+        return Chances(u, to, u.Hero.Attribute(s.Attribute), u.Hero.Skill(s.Skill), true, Math.Max(1, power - 1), power + 1, steady: s.Steady);
     }
 
     public bool Cast(Spell s, int x, int y)
     {
         var u = Active;
         if (Outcome != Outcome.None || !u.IsHero || !CanCast(u, s) || !ValidTarget(u, s, x, y)) return false;
+        bool another = s.Kind == "darts" && u.Darts > 0;        // the rest of a spell already cast
         u.Acted = true;
-        u.Hero!.Magic -= s.Cost;
-        if (SpellFailure(u) is > 0 and var fail && random.Next(100) < fail)
+        if (!another) u.Hero!.Magic -= s.Cost;
+        int fail = another ? 0 : SpellFailure(u), spoiled = another ? 0 : SpellSpoiled(u, s);
+        if (fail + spoiled > 0 && random.Next(100) is var luck && luck < fail + spoiled)
         {
-            Say($"{u.Name}'s {s.Name} fizzles, spoiled by unfamiliar armor.");
-            Show(u.X, u.Y, "fizzle", Magic);
+            bool armor = luck < fail;
+            if (!armor) u.Hero!.Magic += s.Cost;
+            Say(armor ? $"{u.Name}'s {s.Name} fizzles, spoiled by unfamiliar armor." : $"With an enemy so close, {u.Name} can't finish {s.Name}. The magic isn't spent.");
+            Show(u.X, u.Y, armor ? "fizzle" : "interrupted", Magic);
             return true;
         }
         var to = StandingAt(x, y);
@@ -510,9 +539,17 @@ sealed class Battle
                 Say($"{u.Name}'s {s.Name} {(roll >= odds.Solid ? "singes" : "burns")} {to!.Name} for {amount}.");
                 Hurt(to, amount);
                 break;
+            case "darts":
+                u.Darts = (another ? u.Darts : s.Count) - 1;
+                var each = SpellOdds(u, s, to!);
+                int hurt = random.Next(each.Low, each.High + 1);
+                Show(x, y, "", Magic, u.X, u.Y);
+                Say($"{u.Name}'s star dart strikes {to!.Name} for {hurt}.");
+                Hurt(to, hurt);
+                break;
             case "heal":
                 to = HealTarget(x, y)!;
-                int healed = Math.Min(HealAmount(u.Hero, s), to.MaxHp - to.Hp);
+                int healed = Math.Min(HealAmount(u.Hero!, s), to.MaxHp - to.Hp);
                 bool wasDown = to.Down;
                 to.Hp += healed;
                 to.Stable = false;
@@ -542,7 +579,7 @@ sealed class Battle
         {
             int Safety(int x, int y) => (this[x, y] == Tile.Exit ? 100 : 0) + heroes.Min(h => Distance(x, y, h.X, h.Y));
             var refuge = Reach(u, u.StepsLeft, false).MaxBy(r => Safety(r.Key.X, r.Key.Y) * 100 - r.Value.Steps);
-            if (Safety(refuge.Key.X, refuge.Key.Y) > Safety(u.X, u.Y)) { Announce(u, "turns and runs"); WalkToward(u, refuge.Key); return; }
+            if (Safety(refuge.Key.X, refuge.Key.Y) > Safety(u.X, u.Y)) { WalkToward(u, refuge.Key, "turns and runs"); return; }
             if (u.Moved) { EndTurn(); return; }
         }
 
@@ -552,18 +589,18 @@ sealed class Battle
             if (CanAttack(u, prey)) { Attack(prey); return; }
             var spots = Reach(u, u.StepsLeft, false).Where(r => this[r.Key.X, r.Key.Y] == Tile.Floor && Distance(r.Key.X, r.Key.Y, prey.X, prey.Y) <= rule.Range
                 && Sees(r.Key.X, r.Key.Y, prey.X, prey.Y)).OrderBy(r => r.Value.Steps).ToList();
-            if (spots.Count > 0 && u.CanMove && u.Wound != Wound.Critical) { Announce(u, $"scurries toward {prey.Name}"); WalkToward(u, spots[0].Key); return; }
+            if (spots.Count > 0 && u.CanMove && u.Wound != Wound.Critical) { WalkToward(u, spots[0].Key, $"scurries toward {prey.Name}"); return; }
         }
 
         var targets = u.CanAct ? heroes.Where(h => CanAttack(u, h)).ToList() : [];
         if (targets.Count > 0)
         {
-            // Archers back off a step before shooting, if they can.
-            if (rule.Range > 1 && !u.Moved && u.CanMove && u.Wound != Wound.Critical && heroes.Any(h => Distance(u, h) <= 1))
+            // Archers get clear before shooting, if they can.
+            if (rule.Range > 1 && u.CanMove && u.Wound != Wound.Critical && heroes.Any(h => Distance(u, h) <= 1))
             {
                 var away = Reach(u, u.StepsLeft, false).Where(r => this[r.Key.X, r.Key.Y] == Tile.Floor && heroes.All(h => Distance(r.Key.X, r.Key.Y, h.X, h.Y) > 1)
                     && heroes.Any(h => Sees(r.Key.X, r.Key.Y, h.X, h.Y))).OrderBy(r => r.Value.Steps).ToList();
-                if (away.Count > 0) { Announce(u, "backs away"); WalkToward(u, away[0].Key); return; }
+                if (away.Count > 0) { WalkToward(u, away[0].Key, "backs away"); return; }
             }
             Attack(targets.MaxBy(h => { var o = AttackOdds(u, h); return o.Damage * (o.Solid + o.Glance / 2.0) / h.Hp + random.NextDouble() * 4; })!);
             return;
@@ -573,23 +610,24 @@ sealed class Battle
         {
             int range = rule.Range;
             var ways = Reach(u, 99, false).Where(r => this[r.Key.X, r.Key.Y] == Tile.Floor).ToList();
-            var spots = ways.Where(r => heroes.Any(h => Distance(r.Key.X, r.Key.Y, h.X, h.Y) <= range && Sees(r.Key.X, r.Key.Y, h.X, h.Y))).OrderBy(r => r.Value.Steps).ToList();
+            var spots = ways.Where(r => heroes.Any(h => Distance(r.Key.X, r.Key.Y, h.X, h.Y) <= range && Sees(r.Key.X, r.Key.Y, h.X, h.Y)))
+                .OrderBy(r => range > 1 && heroes.Any(h => Beside(h, r.Key.X, r.Key.Y))).ThenBy(r => r.Value.Steps).ToList();
             var goal = spots.Count > 0 ? spots[0].Key : ways.MinBy(r => heroes.Min(h => Distance(r.Key.X, r.Key.Y, h.X, h.Y)) * 100 + r.Value.Steps).Key;
-            if (goal != (u.X, u.Y)) { Announce(u, range > 1 ? "looks for a clear shot" : "moves in"); WalkToward(u, goal); return; }
+            if (goal != (u.X, u.Y) && WalkToward(u, goal, range > 1 ? "looks for a clear shot" : "moves in")) return;
         }
         if (!u.Moved && !u.Acted) Say($"{u.Title} waits.");
         EndTurn();
     }
 
-    /// <summary>Says what a monster is up to as it sets off, but not again on every step.</summary>
-    void Announce(Unit u, string what) { if (!u.Moved) Say($"{u.Title} {what}."); }
-
-    /// <summary>Takes the first step of the way to a tile.</summary>
-    void WalkToward(Unit u, (int X, int Y) goal)
+    /// <summary>Takes the first step of the way to a tile, if there are steps enough. Says what they are up to as they set off, but not again on every step.</summary>
+    bool WalkToward(Unit u, (int X, int Y) goal, string what)
     {
         var ways = Reach(u, 99, false);
         while (ways[goal].From != (u.X, u.Y)) goal = ways[goal].From;
-        u.StepsLeft--;
+        if (ways[goal].Steps > u.StepsLeft) return false;
+        if (!u.Moved) Say($"{u.Title} {what}.");
+        u.StepsLeft -= ways[goal].Steps;
         Place(u, goal.X, goal.Y);
+        return true;
     }
 }

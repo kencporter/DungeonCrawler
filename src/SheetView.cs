@@ -66,7 +66,7 @@ static class SheetView
             if (chosen) ui.G.FillRectangle(ui.Raised, spot);
             if (game.Battle == null) ui.Spot(spot, () => c.ToggleEquip(item));
             bool lacking = c.Shortfall(item) > 0;
-            Line(x, $"{item.Name} ({c.Describe(item)}){(chosen && idle ? " - stowed" : item == c.Sidearm(torch) ? " - at range" : "")}", ui.Body, lacking ? ui.Red : chosen && !idle ? ui.Ink : ui.Faded);
+            Line(x, $"{item.Name} ({c.Describe(item)}){(chosen && idle ? " - stowed" : item == c.Sidearm(torch) ? " - at range" : item == c.Backup(torch) ? " - up close" : "")}", ui.Body, lacking ? ui.Red : chosen && !idle ? ui.Ink : ui.Faded);
         }
         y += line / 2;
         if (y + b <= area.Bottom)
@@ -81,7 +81,7 @@ static class SheetView
         foreach (var s in c.Spells)
         {
             if (y + line > area.Bottom) return;
-            Line(x, $"{s.Name} ({s.Cost} magic)", ui.Body, ui.Ink);
+            Line(x, $"{s.Name} ({s.Price})", ui.Body, ui.Ink);
             if (s.Kind != "heal") continue;
             ui.Button("Cast on the worst hurt", new RectangleF(x, y, column, line), () => game.Mend(member, s), game.Battle == null && c.Magic >= s.Cost && !c.Dead);
             y += line * 1.2f;

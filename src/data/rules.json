@@ -46,7 +46,11 @@
     "extraStepAt": [6, 9],      // Agility needed for one more step, and another
     "woundedAt": 50,            // percent of health
     "criticalAt": 25,
-    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "darkHit": -20, "crowdedHit": -15, "bracedHit": -15,
+    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "darkHit": -20, "bracedHit": -15,
+    "crowdedHit": -30,          // shooting with an enemy beside you
+    "crowdedSpell": 30,         // chance, in percent, that an enemy beside you spoils a spell (steady ones are safe)
+    "leaveSteps": 2,            // extra steps to get away from each enemy beside you
+    "pointBlankRank": 3,        // the rank in Ranged needed to shoot someone right beside you
     "slowedSteps": 2,
     "wardBlocks": 3,
     "spellRounds": 3,           // how long wards and hexes last
@@ -54,6 +58,7 @@
 
     // For each skill rank or attribute point someone is short of what an item needs:
     "untrainedHit": -10,        // weapons and shields: chance to hit
+    "untrainedAim": -15,        // on top of that, once, for using a ranged weapon with no training at all
     "untrainedSteps": 1,        // armor: steps lost each turn
     "untrainedSpell": 15        // armor and shields: chance, in percent, that a spell fails (95 at most)
   },
@@ -82,19 +87,19 @@
     { "name": "Hexes",         "attribute": "Spirit",     "about": "Slow, blind, weaken and frighten your enemies." }
   ],
 
-  // Anything not listed stays at startAttribute, or rank 0.
+  // Anything not listed stays at startAttribute, or rank 0. The first two walk in front. look is the color they wear.
   "readyMade": [
-    { "name": "Fighter", "attributes": { "Strength": 8, "Endurance": 6 },
+    { "name": "Fighter", "look": 0, "attributes": { "Strength": 8, "Endurance": 6 },
                          "skills": { "Blades": 1, "Shields": 1, "Armor": 1 },
                          "about": "Tough and strong. Stands in front and protects the others." },
-    { "name": "Healer",  "attributes": { "Spirit": 7, "Perception": 6, "Intellect": 5, "Strength": 5 },
+    { "name": "Thief",   "look": 3, "attributes": { "Perception": 7, "Agility": 6, "Endurance": 6 },
+                         "skills": { "Ranged": 1, "Thievery": 1, "Stealth": 1 },
+                         "about": "Quick on their feet, and shoots a bow from a distance." },
+    { "name": "Healer",  "look": 1, "attributes": { "Spirit": 7, "Perception": 6, "Intellect": 5, "Strength": 5 },
                          "skills": { "Restoration": 1, "Warding": 1, "Hexes": 1 },
                          "about": "Heals the wounded, shields allies and slows enemies." },
-    { "name": "Wizard",  "attributes": { "Intellect": 8, "Endurance": 6 },
-                         "skills": { "Elemental": 2 },
-                         "about": "Burns enemies from afar. Best kept at the back." },
-    { "name": "Thief",   "attributes": { "Perception": 7, "Agility": 6, "Endurance": 6 },
-                         "skills": { "Ranged": 1, "Thievery": 1, "Stealth": 1 },
-                         "about": "Quick on their feet, and shoots a bow from a distance." }
+    { "name": "Wizard",  "look": 2, "attributes": { "Intellect": 8, "Endurance": 6 },
+                         "skills": { "Elemental": 1, "Arcane": 1, "Bludgeons": 1 },
+                         "about": "Burns enemies from afar, with darts that never miss. Best kept at the back." }
   ]
 }

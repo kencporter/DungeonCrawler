@@ -45,6 +45,7 @@ sealed class Game
     public Game(List<Level> levels, List<Character> party, SaveGame? save = null)
     {
         Party = party;
+        if (party.Select(c => c.Look).Distinct().Count() < party.Count || party.Any(c => c.Look < 0)) for (int i = 0; i < party.Count; i++) party[i].Look = i;
         Bearer = DungeonCrawler.Party.BestBearer(party);
         Levels = levels;
         (X, Y, Facing) = (Math.Max(0, Level.StartX), Level.StartY, Level.StartFacing);
@@ -85,6 +86,7 @@ sealed class Game
             Say($"Your party gathers itself and presses on. {Level.Name}, turn {Turns}.");
         }
         else Say("The dungeon has shifted since you were last here. You start again from the entrance.");
+        if (s.Unordered) Say($"{Party[0].Name} and {Party[1].Name} now walk in front. The arrows on the party's cards change the order.");
     }
 
     SaveGame? beforeBattle;
@@ -207,6 +209,18 @@ sealed class Game
     }
 
     string Stowing() => TorchBearer.TorchStows() is { } item ? $" and puts away the {item}" : "";
+
+    /// <summary>Moves someone forward (-1) or back (1) in the marching order, changing places with whoever is there. Takes no time.</summary>
+    public bool March(int member, int by)
+    {
+        int to = member + by;
+        if (Battle != null || to < 0 || to >= Party.Count) return false;
+        (Party[member], Party[to]) = (Party[to], Party[member]);
+        if (Bearer == member) Bearer = to; else if (Bearer == to) Bearer = member;
+        const int row = DungeonCrawler.Party.FrontRow;
+        if (member < row != to < row) Say($"{Party[Math.Min(member, to)].Name} now walks in front, and {Party[Math.Max(member, to)].Name} behind.");
+        return true;
+    }
 
     /// <summary>Gives the torch, or the job of carrying it, to another party member.</summary>
     public void PassTorch(int member)
