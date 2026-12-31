@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace DungeonCrawler;
 
-enum Overlay { None, Map, Sheet, Log, Shop }
+enum Overlay { None, Map, Sheet, Log, Shop, Menu }
 
 /// <summary>Lays out the exploring screen: view, auto-map, status, messages and the party.</summary>
 sealed class Screen
@@ -87,7 +87,7 @@ sealed class Screen
     static readonly string[] BattleHelp =
     [
         "Arrows  step      F  attack, F again to confirm      1-9  cast      Space  end turn",
-        "B  brace: harder to hit      R  run: move again, no action      H  help the fallen",
+        "B  brace: harder to hit      R  run: move again, no action      H  help the fallen      Esc  menu",
         "Gold tiles  escape      Mouse  point for odds, click to act, wheel scrolls the log      P  pace"
     ];
 
@@ -137,9 +137,9 @@ sealed class Screen
         Row($"Torches: {game.Torches}     XP: {game.Xp}     Gold: {game.Gold}", ui.Body, ui.Ink);
         y += pad / 2f;
         foreach (var help in overlay == Overlay.Shop ? ["Mouse   click to buy or sell", "1-4   choose who is shopping", "C   character sheet", "B   leave the shop"]
-                 : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "B   shop", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave"]
+                 : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "B   shop", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map     L   all messages", "Esc   menu, save and load"]
                  : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
-                     "T   light or put out torch", "1-4   pass the torch", "X   wait a turn     H   hide", "C   character sheet", "M   full map     L   all messages", "F5   save", "Esc   save and leave" })
+                     "T   light or put out torch", "1-4   pass the torch", "X   wait a turn     H   hide", "C   character sheet", "M   full map     L   all messages", "Esc   menu, save and load" })
             Row(help, ui.Small, ui.Faded);
     }
 

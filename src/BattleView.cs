@@ -28,6 +28,7 @@ sealed class BattleView
     public BattleView(Game game) { (this.game, battle) = (game, game.Battle!); nextStep = -1; }
 
     public bool For(Battle? b) => ReferenceEquals(b, battle);
+    public bool Aiming => aiming && PlayersTurn;
     public int ActiveHero => PlayersTurn ? battle.Active.Index : -1;
     bool PlayersTurn => battle.Outcome == Outcome.None && battle.Active.IsHero;
 
@@ -130,7 +131,7 @@ sealed class BattleView
     public bool Key(Keys key)
     {
         if (key == Keys.P) { NextPace(); return true; }
-        if (!PlayersTurn) return key is not (Keys.F5 or Keys.Escape);
+        if (!PlayersTurn) return key != Keys.Escape;
         Dir? d = key switch { Keys.Up or Keys.W => Dir.North, Keys.Right or Keys.D => Dir.East, Keys.Down or Keys.S => Dir.South, Keys.Left or Keys.A => Dir.West, _ => null };
         if (d is { } dir)
         {
@@ -146,7 +147,7 @@ sealed class BattleView
         {
             case Keys.F or Keys.Enter: if (aiming) Confirm(cursor.X, cursor.Y); else Aim(null); return true;
             case Keys.Tab: if (aiming) NextTarget(1); return true;
-            case Keys.Escape: if (!aiming) hint = "There's no leaving now. Reach a gold tile to flee."; StopAiming(); return true;
+            case Keys.Escape: StopAiming(); return true;
             case Keys.R: Do(battle.Dash, "Can't run now."); return true;
             case Keys.B: Do(battle.Brace, "Only before moving."); return true;
             case Keys.H: Do(battle.Help, "Nobody fallen beside you."); return true;

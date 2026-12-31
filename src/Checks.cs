@@ -174,6 +174,8 @@ static class Checks
         Shot("22-create-ready-small", new Size(884, 600), full.Draw);
         Shot("23-party", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { }));
         Shot("24-sheet", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 0, _ => { }));
+        Shot("26-menu", normal, ui => { new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Menu, 0, _ => { }); MenuView.Draw(ui, false, DateTime.Today.AddHours(14), false, "", _ => { }); });
+        Shot("26-menu-sure-small", new Size(884, 600), ui => { new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Menu, 0, _ => { }); MenuView.Draw(ui, true, new DateTime(2026, 3, 9, 20, 15, 0), true, "", _ => { }); });
         Shot("26-messages", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Log, 0, _ => { }));
         var clumsy = g.Party[3];        // the Wizard
         clumsy.Pack.AddRange(["Plate Armor", "Two-Handed Sword"]); clumsy.Armor = "Plate Armor"; clumsy.Weapon = "Two-Handed Sword";

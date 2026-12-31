@@ -116,6 +116,8 @@ All code, names, art, maps, monsters and spells in this project are original.
 
 **Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
+**Menu:** Esc opens it, to save, load the last save or go back to the title screen. In a fight you can't save, and leaving takes you back to just before it. Closing the window saves too.
+
 **Fights:** monsters of the same kind are numbered, the battle log on the right scrolls with the mouse wheel, and P changes the pace (Slow, Normal or Fast). While exploring, L shows all messages.
 
 All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json` (with shields) and `spells.json`, with characters and combat in `rules.json`. A new monster without artwork borrows the goblin's. The game saves to `%LOCALAPPDATA%\DungeonCrawler\saves`, and starting a new game keeps the last five parties there, the latest as `previous-party.json`.

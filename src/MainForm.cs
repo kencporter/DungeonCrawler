@@ -20,6 +20,7 @@ sealed class MainForm : Form
     LevelEditor? editor;        // while this is open, any game being played is only a test
     string notice = "";
     Overlay overlay;
+    bool sure;                  // loading from the menu has to be chosen twice
     int member;
 
     Camera from, to;
@@ -87,6 +88,24 @@ sealed class MainForm : Form
         if (member == who) member += by; else if (member == who + by) member = who;
     }
 
+    void OpenMenu() => (overlay, sure, notice) = (Overlay.Menu, false, "");
+
+    void MenuKey(Keys key)
+    {
+        bool wasSure = sure;
+        (sure, notice) = (false, "");
+        switch (key)
+        {
+            case Keys.Escape: overlay = Overlay.None; break;
+            case Keys.S when game!.Battle == null: if (Save()) game.Say("Game saved."); overlay = Overlay.None; break;
+            case Keys.L when File.Exists(savePath):
+                if (!wasSure) sure = true;
+                else { Continue(); if (notice == "") game!.Say("You pick up where you last saved."); }
+                break;
+            case Keys.T: overlay = Overlay.None; if (Save()) (game, battle) = (null, null); break;
+        }
+    }
+
     void ShowLog() => overlay = overlay == Overlay.Log ? Overlay.None : Overlay.Log;
 
     protected override void OnMouseWheel(MouseEventArgs e)
@@ -116,6 +135,7 @@ sealed class MainForm : Form
         // Let the step that led here finish first.
         if (Moving && Now - started < MoveTime) { Invalidate(); return; }
         (started, queued, from) = (-1, Keys.None, to);
+        if (overlay == Overlay.Menu) { if (++tick % 4 == 0) Invalidate(); return; }     // the fight waits
         if (battle == null || !battle.For(game!.Battle)) { battle = new BattleView(game!); overlay = Overlay.None; }
         if (battle.Tick(Now)) SettleBattle();
         if (++tick % 2 == 0) Invalidate();
@@ -236,27 +256,22 @@ sealed class MainForm : Form
     bool GameKey(Keys key)
     {
         if (game == null) return false;
-        if (editor != null)
-        {
-            if (key == Keys.Escape && overlay == Overlay.None) { game = null; battle = null; return true; }
-            if (key == Keys.F5) { game.Say("This is only a test walk, so nothing is saved. Press Esc to go back to the editor."); return true; }
-        }
+        if (overlay == Overlay.Menu) { MenuKey(key); return true; }
+        // Leaving a test walk goes back to the editor. There is nothing to save.
+        if (editor != null && key == Keys.Escape && overlay == Overlay.None) { game = null; battle = null; return true; }
         if (game.Battle != null)
         {
-            // Saving waits until the fight is settled.
-            if (key == Keys.F5) { game.Say("You can't save in the middle of a fight."); return true; }
+            if (key == Keys.Escape && battle is not { Aiming: true }) { OpenMenu(); return true; }
             return battle?.Key(key) ?? true;
         }
         int number = key is >= Keys.D1 and <= Keys.D4 ? key - Keys.D1 : key is >= Keys.NumPad1 and <= Keys.NumPad4 ? key - Keys.NumPad1 : -1;
         switch (key)
         {
-            case Keys.F5: if (Save()) game.Say("Game saved."); return true;
             case Keys.M: overlay = overlay == Overlay.Map ? Overlay.None : Overlay.Map; return true;
             case Keys.L: ShowLog(); return true;
             case Keys.C: ShowSheet(member); return true;
             case Keys.Escape:
-                if (overlay != Overlay.None) overlay = Overlay.None;
-                else if (Save()) game = null;
+                if (overlay != Overlay.None) overlay = Overlay.None; else OpenMenu();
                 return true;
         }
         if (key == Keys.B && game.InTown) { overlay = overlay == Overlay.Shop ? Overlay.None : Overlay.Shop; return true; }
@@ -327,6 +342,7 @@ sealed class MainForm : Form
                     strafing ? 0.4 * Math.Abs(1 - 2 * t) : 0.4);    // slip through the middle of doorways
             }
             screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog, key => GameKey(key), March);
+            if (overlay == Overlay.Menu) MenuView.Draw(ui, game.Battle != null, File.Exists(savePath) ? File.GetLastWriteTime(savePath) : null, sure, notice, MenuKey);
         }
         spots = ui.Spots;
     }
