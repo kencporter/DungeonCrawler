@@ -54,6 +54,7 @@
 
     // For each skill rank or attribute point someone is short of what an item needs:
     "untrainedHit": -10,        // weapons and shields: chance to hit
+    "untrainedAim": -15,        // on top of that, once, for using a ranged weapon with no training at all
     "untrainedSteps": 1,        // armor: steps lost each turn
     "untrainedSpell": 15        // armor and shields: chance, in percent, that a spell fails (95 at most)
   },

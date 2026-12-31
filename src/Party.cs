@@ -89,7 +89,8 @@ sealed class Character
     public int Steps => Math.Max(1, R.Combat.Steps + R.Combat.ExtraStepAt.Count(a => Attribute("Agility") >= a) - ArmorSteps);
 
     /// <summary>Added to the chance to hit, for a weapon or shield they can't handle well.</summary>
-    public int HandlingHit(Item weapon, bool torch) => (Shortfall(weapon) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedHit;
+    public int HandlingHit(Item weapon, bool torch) => (Shortfall(weapon) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedHit
+        + (weapon.Range > 1 && weapon.Skill != "" && Skill(weapon.Skill) == 0 ? R.Combat.UntrainedAim : 0);
 
     /// <summary>The chance, in percent, that armor and a shield they can't handle ruin a spell.</summary>
     public int SpellFailure(bool torch) => Math.Min(95, (Shortfall(R.Item(Armor)) + Shortfall(Hands(torch).Off)) * R.Combat.UntrainedSpell);

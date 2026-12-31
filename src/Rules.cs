@@ -23,7 +23,7 @@ sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damag
     int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0);
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
     int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds,
-    int UntrainedHit, int UntrainedSteps, int UntrainedSpell);
+    int UntrainedHit, int UntrainedAim, int UntrainedSteps, int UntrainedSpell);
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "", int Look = -1);
 
 /// <summary>The numbers from the files in the data folder.</summary>

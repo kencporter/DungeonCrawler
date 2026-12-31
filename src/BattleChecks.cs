@@ -61,7 +61,14 @@ static class BattleChecks
         expect(b.AttackOdds(fighter, goblin) is { Solid: 65, Glance: 20, Miss: 15 }, "fighter against goblin: 65 / 20 / 15");
         expect(b.AttackOdds(wizard, goblin) is { Solid: 40, Glance: 20, Miss: 40 }, "wizard with a cudgel: 40 / 20 / 40");
         Put(wizard, 6, 8);
-        expect(b.Weapon(wizard, goblin).Name == "Sling" && b.CanAttack(wizard, goblin) && b.AttackOdds(wizard, goblin) is { Solid: 40, Low: 2, High: 4 }, "from a distance the wizard uses a sling, aimed with Perception");
+        expect(!b.CanAttack(wizard, goblin), "which doesn't reach anyone further away");
+        wizard.Hero.Pack.Add("Sling");
+        expect(b.Weapon(wizard, goblin).Name == "Sling" && b.CanAttack(wizard, goblin) && b.AttackOdds(wizard, goblin) is { Solid: 15, Low: 2, High: 4 }, "without any training in Ranged, a sling hardly ever hits: 15%");
+        wizard.Hero.Skills["Ranged"] = 1;
+        expect(b.AttackOdds(wizard, goblin).Solid == 45, "one rank makes that 45%");
+        wizard.Hero.Skills["Ranged"] = 0;
+        int bow = thief.Hero!.HandlingHit(Rules.Current.Item("Longbow")!, false);
+        expect(bow == 2 * Rules.Current.Combat.UntrainedHit, "a trained archer is only a little clumsy with a bow beyond their skill");
         Put(wizard, 7, 8);
         expect(b.Weapon(wizard, goblin).Name == "Cudgel" && b.Weapon(thief, goblin).Name == "Shortbow", "and the cudgel up close; archers just use their bow");
         expect(b.AttackOdds(fighter, goblin) is { Low: 5, High: 9 }, "a mace does 3-7, plus 2 for Strength 8");

@@ -91,7 +91,8 @@ static class Checks
         var mage = new Character { Name = "Mage", Skills = new() { ["Bludgeons"] = 1 } };
         mage.Outfit();
         Expect(mage.Weapon == "Staff" && mage.Blocks(false) == 1 && mage.Blocks(true) == 0, "a staff blocks 1, but not while holding a torch");
-        Expect(mage.Sidearm(false)?.Name == "Sling" && mage.Lacks(Rules.Current.Item("Mace")!) is ["Strength 5"], "everyone gets a sling, and a mace takes some strength");
+        Expect(mage.Sidearm(false) == null && mage.Lacks(Rules.Current.Item("Sling")!) is ["Ranged 1"] && mage.Lacks(Rules.Current.Item("Mace")!) is ["Strength 5"], "a sling takes training, and a mace takes some strength");
+        Expect(made.All(c => c.Pack.Contains("Sling") == c.Skill("Ranged") > 0), "so only those trained in Ranged start with one");
         mage.Pack.Add("Plate Armor"); mage.ToggleEquip(Rules.Current.Item("Plate Armor")!);
         Expect(mage.Armor == "Plate Armor", "anyone can put on anything");
         var dabbler = new Character { Name = "Dabbler", Skills = new() { ["Elemental"] = 1, ["Hexes"] = 1 } };
