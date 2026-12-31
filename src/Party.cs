@@ -8,6 +8,7 @@ sealed class Character
     public int Hp { get; set; }
     public int Magic { get; set; }
     public bool Dead { get; set; }
+    public int Look { get; set; } = -1;     // the color they wear, wherever they walk
     public List<string> Pack { get; set; } = [];
     // What they use when their hands are free. A torch overrides these without changing them.
     public string? Weapon { get; set; }
@@ -154,12 +155,14 @@ sealed class Character
 static class Party
 {
     public const int Size = 4;
+    /// <summary>The marching order is the order of the party: this many walk in front.</summary>
+    public const int FrontRow = 2;
 
     public static List<Character> Blank() => Enumerable.Range(0, Size).Select(_ => new Character()).ToList();
 
     public static List<Character> ReadyMade() => Rules.Current.ReadyMade.Select(p =>
     {
-        var c = new Character { Name = p.Name, Attributes = new(p.Attributes), Skills = new(p.Skills) };
+        var c = new Character { Name = p.Name, Attributes = new(p.Attributes), Skills = new(p.Skills), Look = p.Look };
         c.Outfit();
         return c;
     }).ToList();

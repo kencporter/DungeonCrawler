@@ -22,7 +22,7 @@ sealed class Screen
         g.PixelOffsetMode = PixelOffsetMode.Default;
     }
 
-    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null, Action? showLog = null, Action<Keys>? press = null)
+    public void Draw(Ui ui, Game game, Camera cam, double time, Overlay overlay, int member, Action<int> showSheet, BattleView? battle = null, Action? showLog = null, Action<Keys>? press = null, Action<int, int>? march = null)
     {
         var g = ui.G;
         g.Clear(Ui.BackColor);
@@ -81,7 +81,7 @@ sealed class Screen
 
         float cw = (w - pad * (Party.Size + 1f)) / Party.Size;
         for (int i = 0; i < game.Party.Count; i++)
-            Card(ui, new RectangleF(pad + i * (cw + pad), h - cards - pad, cw, cards), game, i, battle != null ? i == battle.ActiveHero : overlay == Overlay.Sheet && i == member, showSheet);
+            Card(ui, new RectangleF(pad + i * (cw + pad), h - cards - pad, cw, cards), game, i, battle != null ? i == battle.ActiveHero : overlay == Overlay.Sheet && i == member, showSheet, battle == null ? march ?? ((_, _) => { }) : null);
     }
 
     static readonly string[] BattleHelp =
@@ -143,7 +143,7 @@ sealed class Screen
             Row(help, ui.Small, ui.Faded);
     }
 
-    static void Card(Ui ui, RectangleF area, Game game, int i, bool chosen, Action<int> showSheet)
+    static void Card(Ui ui, RectangleF area, Game game, int i, bool chosen, Action<int> showSheet, Action<int, int>? march)
     {
         var c = game.Party[i];
         bool torch = game.HoldsTorch(i);
@@ -161,11 +161,17 @@ sealed class Screen
         }
         y += pad;
         var (main, off) = c.Hands(torch);
-        ui.Text(main?.Name ?? "Empty hand", ui.Small, ui.Faded, new RectangleF(x, y, w, ui.Small.Height));
-        y += ui.Small.Height * 1.1f;
+        // Beside what they hold: their place in the marching order, which can't change during a fight.
+        float row = ui.Small.Height * 1.1f, arrow = ui.Small.Height * 1.25f, order = march == null ? 0 : arrow * 2 + pad / 2;
+        ui.Text(main?.Name ?? "Empty hand", ui.Small, ui.Faded, new RectangleF(x, y, w - order, ui.Small.Height));
         ui.Text(torch ? $"Torch, {game.TorchLeft} turns" : main is { TwoHanded: true } ? "(both hands)" : off?.Name ?? "Empty hand",
-            ui.Small, torch ? ui.Gold : ui.Faded, new RectangleF(x, y, w, ui.Small.Height));
+            ui.Small, torch ? ui.Gold : ui.Faded, new RectangleF(x, y + row, w - order, ui.Small.Height));
         ui.Spot(area, () => showSheet(i));
+        if (march == null) return;
+        float left = area.Right - pad - arrow * 2;
+        ui.Centre(i < Party.FrontRow ? "Front" : "Back", ui.Small, i < Party.FrontRow ? ui.Ink : ui.Faded, new RectangleF(left - pad, y, arrow * 2 + 2 * pad, ui.Small.Height));
+        ui.Button("◂", new RectangleF(left, y + row, arrow - 1, ui.Small.Height * 1.15f), () => march(i, -1), i > 0);
+        ui.Button("▸", new RectangleF(left + arrow + 1, y + row, arrow - 1, ui.Small.Height * 1.15f), () => march(i, 1), i < game.Party.Count - 1);
     }
 
     static void DrawAllMaps(Graphics g, Rectangle area, Game game, Font font, Brush gold, Brush panel)

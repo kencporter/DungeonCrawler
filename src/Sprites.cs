@@ -181,8 +181,9 @@ sealed class Sprite
     /// <summary>Monsters added to the rules without artwork borrow the goblin's.</summary>
     public static Sprite Of(string kind) => monsters.GetValueOrDefault(kind, monsters["goblin"]);
 
-    public static Sprite Of(Character c, int index, bool torch)
+    public static Sprite Of(Character c, bool torch)
     {
+        int index = Math.Max(0, c.Look);
         var (main, off) = c.Hands(torch);
         string weapon = main switch { null => "", { Range: > 1 } => Bow, { Type: "bludgeoning", Blocks: > 0 } => Staff, { Type: "bludgeoning" } => Club, _ => Blade };
         string left = torch ? Torch : off != null ? Shield : "", head = Rules.Current.Item(c.Armor)?.Blocks >= 2 ? Helmet : "", key = $"{index}|{weapon}|{left}|{head}";

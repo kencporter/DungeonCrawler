@@ -24,7 +24,7 @@ sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damag
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
     int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds,
     int UntrainedHit, int UntrainedSteps, int UntrainedSpell);
-sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "");
+sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "", int Look = -1);
 
 /// <summary>The numbers from the files in the data folder.</summary>
 /// <summary>How likely monsters are to notice the party each turn, in percent.</summary>

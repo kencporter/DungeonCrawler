@@ -21,7 +21,7 @@ static class StartScreen
         {
             var c = party[i];
             float picture = Math.Min(card * 0.92f, ui.Body.Height * 3.6f), x = left + pad * 2 + picture, room = left + width - pad - x, small = ui.Small.Height * 1.1f;
-            Sprite.Of(c, i, false).Draw(ui.G, new RectangleF(left + pad, y, picture, picture));
+            Sprite.Of(c, false).Draw(ui.G, new RectangleF(left + pad, y, picture, picture));
             float ty = y + (card - ui.Bold.Height * 1.1f - small * 2) / 2;
             ui.Text(c.Name, ui.Bold, ui.Ink, new RectangleF(x, ty, room, ui.Bold.Height));
             ty += ui.Bold.Height * 1.1f;

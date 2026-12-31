@@ -80,6 +80,13 @@ sealed class MainForm : Form
         if (who >= 0) member = who;
     }
 
+    /// <summary>Moves someone in the marching order. An open sheet stays with the same person.</summary>
+    void March(int who, int by)
+    {
+        if (game == null || !game.March(who, by)) return;
+        if (member == who) member += by; else if (member == who + by) member = who;
+    }
+
     void ShowLog() => overlay = overlay == Overlay.Log ? Overlay.None : Overlay.Log;
 
     protected override void OnMouseWheel(MouseEventArgs e)
@@ -256,6 +263,8 @@ sealed class MainForm : Form
         if (overlay is Overlay.Sheet or Overlay.Shop)
         {
             if (number >= 0) member = number;
+            else if (key == (Keys.Shift | Keys.Left)) March(member, -1);
+            else if (key == (Keys.Shift | Keys.Right)) March(member, 1);
             else if (key == Keys.Left) member = (member + Party.Size - 1) % Party.Size;
             else if (key == Keys.Right) member = (member + 1) % Party.Size;
             else return false;
@@ -317,7 +326,7 @@ sealed class MainForm : Form
                 cam = new Camera(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t, from.Angle + (to.Angle - from.Angle) * t,
                     strafing ? 0.4 * Math.Abs(1 - 2 * t) : 0.4);    // slip through the middle of doorways
             }
-            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog, key => GameKey(key));
+            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog, key => GameKey(key), March);
         }
         spots = ui.Spots;
     }

@@ -126,6 +126,7 @@ static class BattleChecks
 
         WardsLast(levels, expect);
         MageSpells(levels, expect);
+        MarchingOrder(levels, expect);
 
         NewMonsters(levels, expect);
 
@@ -509,6 +510,49 @@ static class BattleChecks
             }
     }
 
+    /// <summary>The first two in the party walk in front, and the player decides who they are.</summary>
+    static void MarchingOrder(string levels, Action<bool, string> expect)
+    {
+        var g = NewGame(levels, Classic(), 0, 5, 4, 2);
+        string Order(Game of) => string.Join(" ", of.Party.Select(c => c.Name));
+        string Front(Game of)
+        {
+            var b = Start(of, Group(4, 4, "goblin"), Dir.West);
+            int nearest = b.Heroes.Min(h => h.X);
+            of.Battle = null; of.Level.Packs.Clear();
+            return string.Join(" ", b.Heroes.Where(h => h.X == nearest).OrderBy(h => h.Index).Select(h => h.Name));
+        }
+        var looks = g.Party.ToDictionary(c => c.Name, c => c.Look);
+        expect(Front(g) == "Fighter Thief" && looks.Values.Distinct().Count() == 4, "the ready-made Fighter and Thief walk in front");
+        string bearer = g.TorchBearer.Name;
+        int turns = g.Turns;
+        expect(g.March(2, -1) && Order(g) == "Fighter Healer Thief Wizard" && Front(g) == "Fighter Healer", "moving someone forward puts them in front");
+        expect(g.TorchBearer.Name == bearer && bearer == "Healer" && g.Turns == turns, "they keep the torch, and it takes no time");
+        expect(g.March(1, 1) && g.TorchBearer.Name == bearer && Front(g) == "Fighter Thief", "and so does moving back");
+        expect(!g.March(0, -1) && !g.March(3, 1) && Order(g) == "Fighter Thief Healer Wizard", "nobody goes past the ends");
+        expect(g.Party.All(c => looks[c.Name] == c.Look), "everyone keeps their colors");
+        g.Party[0].Dead = true; g.Party[0].Hp = 0;
+        expect(Front(g) == "Thief Healer", "when someone in front is dead, the next steps up");
+        g.Party[0].Dead = false; g.Party[0].Hp = 10;
+        g.March(3, -1);
+        var fight = Start(g, Group(4, 4, "goblin"), Dir.West);
+        expect(!g.March(0, 1), "it can't change during a fight");
+        g.Battle = null;
+
+        string file = Path.GetTempFileName();
+        try
+        {
+            g.Save().Write(file);
+            var save = SaveGame.Read(file);
+            expect(!save.Unordered && Order(new Game(levels, save.Party, save)) == "Fighter Thief Wizard Healer", "the order is saved");
+            File.WriteAllText(file, File.ReadAllText(file).Replace("\"Version\": 4", "\"Version\": 3"));
+            save = SaveGame.Read(file);
+            var older = new Game(levels, save.Party, save);
+            expect(older.Log.Any(l => l.Text.Contains("now walk in front")) && Order(older) == "Fighter Thief Wizard Healer", "older saves are told who walks in front");
+        }
+        finally { File.Delete(file); }
+    }
+
     /// <summary>Firebolt is free, and Star Darts never miss.</summary>
     static void MageSpells(string levels, Action<bool, string> expect)
     {
@@ -732,7 +776,7 @@ static class BattleChecks
         var nightView = new BattleView(night);
         nightView.Key(Keys.D1);
         Save("33-aiming-in-the-dark-small", night, new Size(884, 600), nightView);
-        nightView.Key(Keys.D1 + night.Party[2].Spells.ToList().FindIndex(s => s.Name == "Star Darts"));
+        nightView.Key(Keys.D1 + night.Party.First(c => c.Name == "Wizard").Spells.ToList().FindIndex(s => s.Name == "Star Darts"));
         nightView.Key(Keys.F);
         Save("33-star-darts", night, normal, nightView);
         Save("33-star-darts-small", night, new Size(884, 600), nightView);

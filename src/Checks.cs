@@ -100,7 +100,7 @@ static class Checks
         dabbler.Attributes["Intellect"] = 6; Expect(dabbler.Spells.Count() == 2 && dabbler.SpellsMissed == 0, "and the higher of the two counts");
         var known = Enumerable.Range(2, 7).Select(v => new Character { Attributes = new() { ["Intellect"] = v } }.SpellsKnown);
         Expect(known.SequenceEqual([0, 0, 0, 1, 2, 4, 6]), "points that cost double give two spells");
-        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.SpellsKnown}")) == "0/0 3/4 3/6 0/0", "the ready-made party keeps its spells, and the Fighter and Thief have none");
+        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.SpellsKnown}")) == "0/0 0/0 3/4 3/6", "the ready-made party keeps its spells, and the Fighter and Thief have none");
         n.Skills["Bludgeons"] = 2; n.Outfit();
         Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
@@ -174,10 +174,11 @@ static class Checks
         Shot("23-party", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { }));
         Shot("24-sheet", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 0, _ => { }));
         Shot("26-messages", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Log, 0, _ => { }));
-        g.Party[2].Pack.AddRange(["Plate Armor", "Two-Handed Sword"]); g.Party[2].Armor = "Plate Armor"; g.Party[2].Weapon = "Two-Handed Sword";
-        Shot("27-sheet-clumsy", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 2, _ => { }));
-        Shot("28-sheet-clumsy-small", new Size(884, 600), ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 2, _ => { }));
-        Shot("25-sheet-small", new Size(884, 600), ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 1, _ => { }));
+        var clumsy = g.Party[3];        // the Wizard
+        clumsy.Pack.AddRange(["Plate Armor", "Two-Handed Sword"]); clumsy.Armor = "Plate Armor"; clumsy.Weapon = "Two-Handed Sword";
+        Shot("27-sheet-clumsy", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 3, _ => { }));
+        Shot("28-sheet-clumsy-small", new Size(884, 600), ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 3, _ => { }));
+        Shot("25-sheet-small", new Size(884, 600), ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.Sheet, 2, _ => { }));
     }
 
     static int Unreachable(Level l)

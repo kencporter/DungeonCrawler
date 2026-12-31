@@ -7,7 +7,7 @@ sealed class SaveGame
 {
     public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; public List<Pack>? Packs { get; set; } }
 
-    const int Latest = 3;
+    const int Latest = 4;
     public int Version { get; set; }        // missing, so 0, in the earliest saves
     public List<Character> Party { get; set; } = [];
     public int Bearer { get; set; }
@@ -24,6 +24,8 @@ sealed class SaveGame
     public bool InTown { get; set; }
     public bool Hidden { get; set; }
     public List<LevelState> Levels { get; set; } = [];
+    /// <summary>Whether this was saved before the party had a marching order.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Unordered { get; private set; }
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DungeonCrawler", "saves", "save.json");
@@ -46,6 +48,7 @@ sealed class SaveGame
     {
         if (JsonSerializer.Deserialize<SaveGame>(File.ReadAllText(path)) is not { Party.Count: DungeonCrawler.Party.Size } save)
             throw new InvalidDataException("the save file is incomplete");
+        save.Unordered = save.Version < 4;
         if (save.Version < 2) foreach (var c in save.Party) ReplaceHeavyWeapons(c);
         foreach (var c in save.Party)
         {

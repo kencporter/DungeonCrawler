@@ -21,6 +21,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
+- **Marching order:** the first two in the party walk in front and meet monsters first; the other two walk behind. Change it at any time outside a fight, with the arrows on the party's cards, or Shift and the arrow keys on a character sheet. When someone in front dies, the next one steps up. An ambush scatters everyone.
 - **Move and act:** on their turn, a character can move and take an action. Attributes, armor, level and skills affect how far they move and what they can do.
 - **Full and quick actions:** everyone starts with one full action per turn. Quick actions are for melee fighters: rank 3 in Blades, Bludgeons or Shields earns one each round. (To be built with leveling up.) Mages grow through more magic and better spells instead.
 - **Each melee skill has its own quick action (to be built):** Blades strikes another enemy beside you after a kill, Bludgeons knocks an enemy back a tile after a solid hit, and Shields braces after attacking.

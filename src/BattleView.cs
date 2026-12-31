@@ -236,7 +236,7 @@ sealed class BattleView
             var state = g.Save();
             g.TranslateTransform(r.X + s / 2f, r.Y + s / 2f);
             g.RotateTransform(90);
-            Sprite.Of(u.Hero!, u.Index, game.HoldsTorch(u.Index)).Draw(g, new RectangleF(-s / 2f, -s / 2f, s, s));
+            Sprite.Of(u.Hero!, game.HoldsTorch(u.Index)).Draw(g, new RectangleF(-s / 2f, -s / 2f, s, s));
             g.Restore(state);
             ui.Centre(u.Hero!.Dead ? "✝" : u.Stable ? "✓" : u.DownRounds.ToString(), ui.Bold, u.Stable ? ui.Gold : ui.Red, r);
         }
@@ -258,7 +258,7 @@ sealed class BattleView
             }
             if (u == active) { using var glow = new SolidBrush(Color.FromArgb(110, Ui.GoldColor)); g.FillRectangle(glow, r); }
             if (u.Warded > 0) { using var ward = new Pen(Color.FromArgb(200, 150, 190, 255), 2); g.DrawEllipse(ward, r.X + 1, r.Y + 1, s - 3, s - 3); }
-            (u.IsHero ? Sprite.Of(u.Hero!, u.Index, game.HoldsTorch(u.Index)) : Sprite.Of(u.Foe!.Kind)).Draw(g, new RectangleF(r.X + s * 0.05f, r.Y, s * 0.9f, s * 0.9f));
+            (u.IsHero ? Sprite.Of(u.Hero!, game.HoldsTorch(u.Index)) : Sprite.Of(u.Foe!.Kind)).Draw(g, new RectangleF(r.X + s * 0.05f, r.Y, s * 0.9f, s * 0.9f));
             g.FillRectangle(Brushes.Black, r.X + 2, r.Bottom - 4, s - 4, 3);
             using var life = new SolidBrush(u.Wound switch { Wound.Critical => Color.FromArgb(240, 70, 55), Wound.Wounded => Color.FromArgb(240, 180, 60), _ => Color.FromArgb(110, 200, 90) });
             g.FillRectangle(life, r.X + 2, r.Bottom - 4, (s - 4) * (float)u.Hp / u.MaxHp, 3);

@@ -98,11 +98,12 @@ sealed class Battle
             return facing switch { Dir.North => (x + lane, y + deep), Dir.South => (x + lane, y + 3 - deep), Dir.East => (x + 3 - deep, y + lane), _ => (x + deep, y + lane) };
         }
         var party = Enumerable.Range(0, game.Party.Count).Where(i => !game.Party[i].Dead).ToList();
-        party = partySurprised ? party.OrderBy(_ => random.Next()).ToList() : party.OrderByDescending(i => Sturdiness(game, i)).ToList();
+        // The marching order, unless they are caught off guard. If someone in front is dead, the next one steps up.
+        if (partySurprised) party = party.OrderBy(_ => random.Next()).ToList();
         for (int n = 0; n < party.Count; n++)
         {
             var u = new Unit { Hero = game.Party[party[n]], Index = party[n], Surprised = partySurprised };
-            (u.X, u.Y) = Spot(game.X, game.Y, toward, (n < 2 ? 1 : 3) - (distant ? 1 : 0), 1 + n % 2);
+            (u.X, u.Y) = Spot(game.X, game.Y, toward, (n < DungeonCrawler.Party.FrontRow ? 1 : 3) - (distant ? 1 : 0), 1 + n % 2);
             Units.Add(u);
         }
         int close = 0, far = 0;
@@ -125,12 +126,6 @@ sealed class Battle
         NextTurn();
     }
 
-    static double Sturdiness(Game game, int i)
-    {
-        var c = game.Party[i];
-        bool torch = game.HoldsTorch(i);
-        return c.Blocks(torch) * 5 + c.Hp * 0.3 + (c.Hands(torch).Main is { Range: 1, Skill: not "" } ? 6 : 0) - (c.Hands(torch).Main is { Range: > 1 } ? 6 : 0);
-    }
 
     // ---- The ground ----
 
