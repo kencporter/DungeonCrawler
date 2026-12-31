@@ -35,7 +35,10 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Combat zooms in:** each map square becomes 4x4 battle tiles (to be tested), and thin walls become solid tiles. This leaves room for bigger groups and large monsters.
 - **Party of four, no fixed classes:** each character becomes what you make of them.
 - **Shared XP:** picking a lock, winning a battle and so on earn every party member the same XP, so everyone levels up together.
-- **Diminishing returns:** easy challenges give less XP as you level, down to nothing. To keep advancing, take on harder monsters, locks and traps.
+- **Diminishing returns:** easy challenges give less XP as you level, down to nothing. To keep advancing, take on harder monsters, locks and traps. Goblins, for example, are worth a quarter less for each level gained, and nothing from level 5.
+- **Level 12 is the top (to be built with leveling up):** each level gives 1 attribute point and 3 skill points, enough by the end for two rank 5 masteries and a little more. The last dungeon levels are built to challenge a level 12 party with good gear, so grinding can't outgrow them.
+- **No attribute goes above 10:** getting there from 4 costs 10 points of the 19 a character ever gets, so nobody has two of them at 10.
+- **Bonuses stay small (like "bounded accuracy" in D&D):** a bonus to hit is worth the same at every level, there are few of them, and magic items stop at +3 and stay rare. Tougher monsters come from more health, better defenses and nastier tricks.
 - **Choices at level-up:** improve attributes and skills, and unlock new weapons, armor and spells.
 - **Leveling up happens in town and costs gold:** you earn the XP in the dungeon, but have to get home to use it.
 - **Separate points:** attributes and skills each have their own points, so they never compete.
@@ -62,7 +65,9 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Mages always have something to do:** Firebolt is free to cast, but modest, a little better than a shortbow. Magic is for the spells that matter.
 - **Star Darts never miss:** three weak darts of light, aimed one at a time at the same enemy or different ones. Shadow, bracing and enemies close by don't spoil them. It is the first attack spell of the Arcane school.
 - **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch, and each school's staff strengthens its own spells (a stronger Firebolt, for example).
-- **Known spells are limited:** every attribute point spent on Intellect or Spirit, whichever is higher, lets a character know one more spell. Points that cost double (beyond 6) therefore give two. At average (4) they know none, and training in magic does not help.
+- **Casts for each spell level (to be built with leveling up, replacing magic points):** every spell uses one cast of its own level, and resting in town restores them all. Each rank in a school opens that level of its spells. The attribute sets how many casts come with it: half of it (rounded down) at level 1, and one fewer for each level above, but at least 1. With Intellect 8 and rank 3 that is 4, 3 and 2. Raising the attribute later counts for every rank already gained. Free spells such as Firebolt don't use a cast.
+- **Two kinds of magic, two sets of casts (to be built):** Elemental and Arcane use Intellect; Restoration, Warding and Hexes use Spirit. Schools that share an attribute share its casts, and the best rank among them decides which levels have any. A character can train in both kinds, but has to split their points.
+- **A new spell each level (to be built):** at every level-up a caster learns one spell, from any school and level they have opened. New characters pick their first spells by the points spent on Intellect or Spirit, whichever is higher, so points that cost double (beyond 6) give two. At average (4) they know none. Raising the attribute later gives more casts and stronger spells, not more spells known.
 - **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost gold.
 - **Saving only in town:** reloading can't undo a bad moment in the dungeon. (Saving anywhere stays in for now, to help with testing.)
 - **Death comes in stages:**
