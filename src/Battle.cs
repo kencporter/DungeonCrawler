@@ -11,6 +11,7 @@ sealed class Unit
     public Monster? Foe;
     public int Number;          // tells apart monsters of the same kind; 0 when there is only one
     public int Index, X, Y, StepsLeft, Warded, WardedOn, Slowed, DownRounds;
+    public int Darts;           // already paid for, and still to be thrown this turn
     public double Initiative;
     public bool Moved, Acted, Braced, Stable, Gone, Surprised;
 
@@ -251,6 +252,7 @@ sealed class Battle
             }
             if (!u.Standing || u.Surprised) continue;
             u.Braced = u.Moved = u.Acted = false;
+            u.Darts = 0;
             u.StepsLeft = u.MaxSteps;
             return;
         }
@@ -273,7 +275,7 @@ sealed class Battle
     }
 
     /// <summary>Whether the active unit has anything left to do this turn.</summary>
-    public bool Finished => !Active.CanAct && !Active.CanMove;
+    public bool Finished => !Active.CanAct && !Active.CanMove && !(Active.Darts > 0 && Active.Hero!.Spells.Any(s => CanCast(Active, s) && Foes.Any(f => f.Standing && ValidTarget(Active, s, f.X, f.Y))));
 
     public bool Step(Dir d)
     {
@@ -356,13 +358,13 @@ sealed class Battle
 
     /// <summary>The furthest a hero can attack: with the weapon in hand, a sling, or a spell they have the magic for.</summary>
     public int AttackRange(Unit u) => Math.Max(Math.Max(Weapon(u).Range, Sidearm(u)?.Range ?? 1),
-        u.Hero!.Spells.Where(s => s.Kind == "damage" && u.Hero.Magic >= s.Cost).Select(s => s.Range).DefaultIfEmpty(1).Max());
+        u.Hero!.Spells.Where(s => s.Harms && u.Hero.Magic >= s.Cost).Select(s => s.Range).DefaultIfEmpty(1).Max());
 
     /// <summary>Every tile a unit could attack this turn, after walking first if that helps.</summary>
     public HashSet<(int X, int Y)> InReach(Unit u, int range, bool walking = true)
     {
         var found = new HashSet<(int X, int Y)>();
-        if (!u.CanAct) return found;
+        if (!u.CanAct && u.Darts == 0) return found;
         var from = new List<(int X, int Y)> { (u.X, u.Y) };
         // The critically wounded can move or act, but not both. Stepping onto an exit leaves the fight.
         if (walking && u.CanMove && u.Wound != Wound.Critical) from.AddRange(Reach(u, u.StepsLeft).Keys.Where(p => this[p.X, p.Y] == Tile.Floor));
@@ -460,7 +462,7 @@ sealed class Battle
 
     // ---- Spells ----
 
-    public bool CanCast(Unit u, Spell s) => u.CanAct && u.Hero!.Magic >= s.Cost;
+    public bool CanCast(Unit u, Spell s) => (u.CanAct && u.Hero!.Magic >= s.Cost) || (s.Kind == "darts" && u.Darts > 0);
 
     public bool ValidTarget(Unit u, Spell s, int x, int y)
     {
@@ -481,7 +483,8 @@ sealed class Battle
 
     public Odds SpellOdds(Unit u, Spell s, Unit to)
     {
-        int power = s.Power + (u.Hero!.Attribute(s.Attribute) - 4) / 2;
+        int bonus = (u.Hero!.Attribute(s.Attribute) - 4) / 2, power = s.Power + bonus;
+        if (s.Kind == "darts") return new Odds(100, 0, s.Power, s.Power + Math.Max(0, bonus / 2));     // each
         return Chances(u, to, u.Hero.Attribute(s.Attribute), u.Hero.Skill(s.Skill), true, Math.Max(1, power - 1), power + 1);
     }
 
@@ -489,9 +492,10 @@ sealed class Battle
     {
         var u = Active;
         if (Outcome != Outcome.None || !u.IsHero || !CanCast(u, s) || !ValidTarget(u, s, x, y)) return false;
+        bool another = s.Kind == "darts" && u.Darts > 0;        // the rest of a spell already cast
         u.Acted = true;
-        u.Hero!.Magic -= s.Cost;
-        if (SpellFailure(u) is > 0 and var fail && random.Next(100) < fail)
+        if (!another) u.Hero!.Magic -= s.Cost;
+        if (!another && SpellFailure(u) is > 0 and var fail && random.Next(100) < fail)
         {
             Say($"{u.Name}'s {s.Name} fizzles, spoiled by unfamiliar armor.");
             Show(u.X, u.Y, "fizzle", Magic);
@@ -510,9 +514,17 @@ sealed class Battle
                 Say($"{u.Name}'s {s.Name} {(roll >= odds.Solid ? "singes" : "burns")} {to!.Name} for {amount}.");
                 Hurt(to, amount);
                 break;
+            case "darts":
+                u.Darts = (another ? u.Darts : s.Count) - 1;
+                var each = SpellOdds(u, s, to!);
+                int hurt = random.Next(each.Low, each.High + 1);
+                Show(x, y, "", Magic, u.X, u.Y);
+                Say($"{u.Name}'s star dart strikes {to!.Name} for {hurt}.");
+                Hurt(to, hurt);
+                break;
             case "heal":
                 to = HealTarget(x, y)!;
-                int healed = Math.Min(HealAmount(u.Hero, s), to.MaxHp - to.Hp);
+                int healed = Math.Min(HealAmount(u.Hero!, s), to.MaxHp - to.Hp);
                 bool wasDown = to.Down;
                 to.Hp += healed;
                 to.Stable = false;

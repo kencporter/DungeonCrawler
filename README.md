@@ -22,8 +22,9 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
 - **Move and act:** on their turn, a character can move and take an action. Attributes, armor, level and skills affect how far they move and what they can do.
-- **Full and quick actions:** everyone starts with one full action per turn. Quick actions are earned by leveling up.
-- **Reactions use a quick action:** save one to make a free attack when an enemy moves near you, so an experienced fighter controls the tiles around them. New characters can't do this yet. (Exact trigger to be tested, starting with enemies moving away from a tile next to you.)
+- **Full and quick actions:** everyone starts with one full action per turn. Quick actions are for melee fighters: rank 3 in Blades, Bludgeons or Shields earns one each round. (To be built with leveling up.) Mages grow through more magic and better spells instead.
+- **Each melee skill has its own quick action (to be built):** Blades strikes another enemy beside you after a kill, Bludgeons knocks an enemy back a tile after a solid hit, and Shields braces after attacking.
+- **Reactions use a quick action (to be built):** save it to strike an enemy that moves away from a tile next to you, so an experienced fighter controls the tiles around them. Using it on your own turn means not having it to stop someone slipping past.
 - **Stronger monsters react too (to be built):** weak ones like rats and goblins never do, so slipping past them is safe. Tougher ones can strike when you move away from them, but only with a melee weapon: archers can't.
 - **Shadow spoils your aim:** shooting, slinging or casting at a monster in the dark is 20% less likely to hit, and the odds say so. Striking up close isn't affected, and neither are monsters. The torch only lights what its bearer can see, so where they stand matters.
 - **Rolling to hit:** an attack hits solidly, lands a glancing blow for half damage, or misses. The odds are shown before you commit.
@@ -38,6 +39,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Leveling up happens in town and costs gold:** you earn the XP in the dungeon, but have to get home to use it.
 - **Separate points:** attributes and skills each have their own points, so they never compete.
 - **Rising costs:** each improvement costs more than the last. A character can reach at most 2-3 capstone abilities, and a generalist won't max out any tree.
+- **Health grows with level (to be built with leveling up):** each level adds half of Endurance, so the tough end up with far more health than the frail. Raising Endurance later counts for the levels already gained.
 - **Health and armor are separate:** Endurance gives more HP. Skill points unlock better armor, which reduces the damage taken (plate reduces physical damage, for example) by a fixed amount per hit.
 - **Weapon skills go by type:** Blades (daggers, swords, axes), Bludgeons (clubs, maces, mauls) and Ranged. Two-handed weapons come at higher ranks.
 - **Three damage types:** slashing, piercing and bludgeoning. Monsters can be weak or resistant to each, and bludgeoning ignores some armor.
@@ -51,7 +53,9 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Capstone weapons are only found in the dungeon:** like the magic staffs, they are never sold in the shop. (Finding treasure is still to be built.)
 - **Slings for everyone:** a weak ranged weapon that needs no training, with unlimited stones. It is used automatically when nobody is within reach of the weapon in hand.
 - **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage.
-- **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch and fire a weak free bolt; each school's staff also strengthens its own spells.
+- **Mages always have something to do:** Firebolt is free to cast, but modest, a little better than a shortbow. Magic is for the spells that matter.
+- **Star Darts never miss:** three weak darts of light, aimed one at a time at the same enemy or different ones. Shadow, bracing and enemies close by don't spoil them. It is the first attack spell of the Arcane school.
+- **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch, and each school's staff strengthens its own spells (a stronger Firebolt, for example).
 - **Known spells are limited:** every attribute point spent on Intellect or Spirit, whichever is higher, lets a character know one more spell. Points that cost double (beyond 6) therefore give two. At average (4) they know none, and training in magic does not help.
 - **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost gold.
 - **Saving only in town:** reloading can't undo a bad moment in the dungeon. (Saving anywhere stays in for now, to help with testing.)

@@ -81,7 +81,7 @@ static class SheetView
         foreach (var s in c.Spells)
         {
             if (y + line > area.Bottom) return;
-            Line(x, $"{s.Name} ({s.Cost} magic)", ui.Body, ui.Ink);
+            Line(x, $"{s.Name} ({s.Price})", ui.Body, ui.Ink);
             if (s.Kind != "heal") continue;
             ui.Button("Cast on the worst hurt", new RectangleF(x, y, column, line), () => game.Mend(member, s), game.Battle == null && c.Magic >= s.Cost && !c.Dead);
             y += line * 1.2f;

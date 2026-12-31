@@ -100,7 +100,7 @@ static class Checks
         dabbler.Attributes["Intellect"] = 6; Expect(dabbler.Spells.Count() == 2 && dabbler.SpellsMissed == 0, "and the higher of the two counts");
         var known = Enumerable.Range(2, 7).Select(v => new Character { Attributes = new() { ["Intellect"] = v } }.SpellsKnown);
         Expect(known.SequenceEqual([0, 0, 0, 1, 2, 4, 6]), "points that cost double give two spells");
-        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.SpellsKnown}")) == "0/0 3/4 1/6 0/0", "the ready-made party keeps its spells, and the Fighter and Thief have none");
+        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.SpellsKnown}")) == "0/0 3/4 3/6 0/0", "the ready-made party keeps its spells, and the Fighter and Thief have none");
         n.Skills["Bludgeons"] = 2; n.Outfit();
         Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");

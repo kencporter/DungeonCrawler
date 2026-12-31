@@ -51,6 +51,7 @@ static class TownChecks
         g.Gold = 400;
         g.Buy(0, rapier); g.Buy(0, rapier);
         expect(g.Gold == 400 - rapier.Price && g.Party[0].Weapon == "Rapier" && g.Party[0].Pack.Count(i => i == "Rapier") == 1, "better gear is bought once and readied");
+        g.Party[2].Pack.Remove("Staff"); g.Party[2].Weapon = "Cudgel";
         g.Buy(2, staff);
         expect(g.Party[2].Pack.Contains("Staff") && g.Party[2].Weapon == "Cudgel", "but the torch bearer doesn't take up a two-handed weapon");
         int gold = g.Gold;

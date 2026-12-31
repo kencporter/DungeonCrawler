@@ -72,7 +72,20 @@ sealed class BattleView
         return inReach;
     }
 
-    void After() { StopAiming(); hint = ""; }
+    void After()
+    {
+        hint = "";
+        // The rest of the darts: stay on the same enemy, or move on to the nearest.
+        var u = battle.Active;
+        if (spell?.Kind == "darts" && PlayersTurn && u.Darts > 0 && Targets() is { Count: > 0 } targets)
+        {
+            if (!targets.Contains(cursor)) cursor = targets.MinBy(t => Battle.Distance(u.X, u.Y, t.X, t.Y));
+            hint = DartsLeft(u);
+        }
+        else StopAiming();
+    }
+
+    static string DartsLeft(Unit u) => u.Darts == 1 ? "1 dart left" : $"{u.Darts} darts left";
 
     List<(int X, int Y)> Targets() =>
         spell == null ? battle.Foes.Where(f => battle.CanAttack(battle.Active, f)).Select(f => (f.X, f.Y)).ToList()
@@ -81,8 +94,9 @@ sealed class BattleView
     void Aim(Spell? with)
     {
         if (!PlayersTurn) return;
-        if (!battle.Active.CanAct) { hint = battle.Active.Acted ? "Already acted this turn." : "Too badly hurt to move and act."; return; }
-        if (with != null && battle.Active.Hero!.Magic < with.Cost) { hint = "Not enough magic left."; return; }
+        bool more = with?.Kind == "darts" && battle.Active.Darts > 0;
+        if (!more && !battle.Active.CanAct) { hint = battle.Active.Acted ? "Already acted this turn." : "Too badly hurt to move and act."; return; }
+        if (!more && with != null && battle.Active.Hero!.Magic < with.Cost) { hint = "Not enough magic left."; return; }
         spell = with;
         aiming = true;
         hint = "";
@@ -312,7 +326,7 @@ sealed class BattleView
         var sidearm = battle.Sidearm(active);
         Order($"F  Attack ({battle.Weapon(active).Name}{(sidearm == null ? "" : $" or {sidearm.Name}")})", () => Aim(null), can, aiming && spell == null);
         int n = 1;
-        foreach (var s in active.Hero!.Spells) { var each = s; Order($"{n++}  {s.Name} ({s.Cost})", () => Aim(each), battle.CanCast(active, s), aiming && spell == s); }
+        foreach (var s in active.Hero!.Spells) { var each = s; Order($"{n++}  {s.Name} ({(s.Kind == "darts" && active.Darts > 0 ? $"{active.Darts} left" : s.Price)})", () => Aim(each), battle.CanCast(active, s), aiming && spell == s); }
         if (battle.Fallen() is { } friend) Order($"H  Help {friend.Name}", () => Do(battle.Help, ""), can);
         Order("B  Brace", () => Do(battle.Brace, ""), !active.Moved && active.CanMove);
         Order("R  Run", () => Do(battle.Dash, ""), can && active.Wound != Wound.Critical);
@@ -326,7 +340,13 @@ sealed class BattleView
         if (battle.StandingAt(at.X, at.Y) is { } u)
         {
             Line($"{u.Title}  {u.Hp}/{u.MaxHp}{(u.Wound == Wound.Healthy ? "" : u.Wound == Wound.Wounded ? "  wounded" : "  critical")}", ui.Bold, u.IsHero ? ui.Ink : ui.Red);
-            if (!u.IsHero && (spell == null || spell.Kind == "damage"))
+            if (!u.IsHero && spell?.Kind == "darts")
+            {
+                var o = battle.SpellOdds(active, spell, u);
+                Line("Always hits", ui.Body, ui.Ink);
+                Line($"Damage {(o.Low == o.High ? o.Low : $"{o.Low}-{o.High}")} a dart", ui.Body, ui.Ink);
+            }
+            else if (!u.IsHero && (spell == null || spell.Kind == "damage"))
             {
                 var o = spell == null ? battle.AttackOdds(active, u) : battle.SpellOdds(active, spell, u);
                 Line($"Hit {o.Solid}%  Graze {o.Glance}%", ui.Body, ui.Ink);

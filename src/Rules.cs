@@ -14,7 +14,11 @@ sealed record Item(string Name, string Kind, int[]? Damage = null, int Blocks = 
     public string Detail => Kind == "weapon" ? $"{Low}-{High} {Type}{(TwoHanded ? ", two hands" : "")}" : $"blocks {Blocks}{(MaxDodge < 99 ? $", dodge up to {MaxDodge}" : "")}";
 }
 
-sealed record Spell(string Name, string Skill, string Attribute, int Rank, int Cost, string Kind, int Power, int Range, string About);
+sealed record Spell(string Name, string Skill, string Attribute, int Rank, int Cost, string Kind, int Power, int Range, string About, int Count = 1)
+{
+    public bool Harms => Kind is "damage" or "darts";
+    public string Price => Cost == 0 ? "free" : $"{Cost} magic";
+}
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
     int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0);
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
