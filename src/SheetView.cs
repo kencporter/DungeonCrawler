@@ -66,7 +66,7 @@ static class SheetView
             if (chosen) ui.G.FillRectangle(ui.Raised, spot);
             if (game.Battle == null) ui.Spot(spot, () => c.ToggleEquip(item));
             bool lacking = c.Shortfall(item) > 0;
-            Line(x, $"{item.Name} ({c.Describe(item)}){(chosen && idle ? " - stowed" : item == c.Sidearm(torch) ? " - at range" : "")}", ui.Body, lacking ? ui.Red : chosen && !idle ? ui.Ink : ui.Faded);
+            Line(x, $"{item.Name} ({c.Describe(item)}){(chosen && idle ? " - stowed" : item == c.Sidearm(torch) ? " - at range" : item == c.Backup(torch) ? " - up close" : "")}", ui.Body, lacking ? ui.Red : chosen && !idle ? ui.Ink : ui.Faded);
         }
         y += line / 2;
         if (y + b <= area.Bottom)

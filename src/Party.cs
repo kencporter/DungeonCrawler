@@ -99,6 +99,13 @@ sealed class Character
     public Item? Sidearm(bool torch) => (Hands(torch).Main?.Range ?? 1) > 1 ? null
         : Pack.Select(R.Item).OfType<Item>().Where(i => i is { Kind: "weapon", Range: > 1, TwoHanded: false }).MaxBy(i => i.Average - Shortfall(i));
 
+    /// <summary>A weapon in the pack for enemies too close to shoot. Skilled archers don't need one.</summary>
+    public Item? Backup(bool torch) => !TooClose(Hands(torch).Main) ? null
+        : Pack.Select(R.Item).OfType<Item>().Where(i => i is { Kind: "weapon", Range: <= 1 } && !(torch && i.TwoHanded)).MaxBy(i => i.Average - 2 * Shortfall(i));
+
+    /// <summary>Whether they can't use a weapon on someone right beside them.</summary>
+    public bool TooClose(Item? weapon) => weapon is { Range: > 1 } && Skill("Ranged") < R.Combat.PointBlankRank;
+
     Item? Best(string kind, Func<Item, double> worth) =>
         Pack.Select(R.Item).OfType<Item>().Where(i => i.Kind == kind && Trained(i)).MaxBy(i => worth(i) - 2 * Shortfall(i));
 

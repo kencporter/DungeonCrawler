@@ -105,7 +105,17 @@ static class BattleChecks
         expect(b.AttackOdds(thief, goblin) is { Solid: 60, Glance: 20, Miss: 20 }, "thief with a bow: 60 / 20 / 20");
         int near = b.AttackOdds(thief, goblin).Solid;
         Put(thief, 7, 6);
-        expect(b.AttackOdds(thief, goblin).Solid == near + Rules.Current.Combat.CrowdedHit, "bows are worse with an enemy beside you");
+        expect(b.Weapon(thief, goblin).Name == "Cudgel" && b.AttackOdds(thief, goblin) is { Solid: 40, Low: 1 or 2 }, "a bow is no use against someone right beside you, so archers draw a cudgel");
+        thief.Hero.Skills["Ranged"] = 2;
+        expect(b.Weapon(thief, goblin).Name == "Cudgel", "rank 2 in Ranged doesn't change that");
+        thief.Hero.Skills["Ranged"] = 3;
+        expect(b.Weapon(thief, goblin).Name == "Shortbow" && b.AttackOdds(thief, goblin).Solid == near + 10 - 30, "but from rank 3 they can shoot, at -30%");
+        thief.Hero.Skills["Ranged"] = 1;
+        var second = Find("goblin 2");
+        (second.Gone, second.X, second.Y) = (false, 6, 8);
+        expect(b.Weapon(thief, second).Name == "Shortbow" && b.AttackOdds(thief, second).Solid == near - 30, "shooting past an enemy beside you is 30% harder");
+        expect(b.SpellOdds(wizard, wizard.Hero.Spells.First(s => s.Name == "Firebolt"), goblin).Solid == 65, "Firebolt doesn't mind enemies close by");
+        second.Gone = true;
         Put(thief, 7, 3); int lit = b.AttackOdds(thief, goblin).Solid, close = b.AttackOdds(fighter, goblin).Solid;
         var wallLights = Enumerable.Range(0, g.Level.Width * g.Level.Height).SelectMany(i => g.Level[i % g.Level.Width, i / g.Level.Width].Torches).Where(t => t is { Lit: true }).ToList();
         foreach (var t in wallLights) t!.Lit = false;
@@ -127,11 +137,13 @@ static class BattleChecks
         fighter.Warded = 0;
         expect(!b.Sees(8, 7, 12, 6 + 8) , "walls block sight");
 
+        Put(thief, 6, 6);
         var bones = new Unit { Foe = new Monster { Kind = "skeleton", Hp = 2 }, X = 8, Y = 8 };
         expect(bones.Wound == Wound.Healthy, "skeletons ignore wounds");
         expect(b.AttackOdds(fighter, bones).Damage > b.AttackOdds(fighter, goblin).Damage && b.AttackOdds(thief, bones).Damage < b.AttackOdds(thief, goblin).Damage, "maces crush bones, arrows barely scratch them");
 
         WardsLast(levels, expect);
+        CloseQuarters(levels, expect);
         MageSpells(levels, expect);
         MarchingOrder(levels, expect);
 
@@ -560,6 +572,61 @@ static class BattleChecks
         finally { File.Delete(file); }
     }
 
+    /// <summary>Enemies beside someone make it hard to leave and to cast.</summary>
+    static void CloseQuarters(string levels, Action<bool, string> expect)
+    {
+        var g = NewGame(levels, Classic(), 0, 5, 4, 3);
+        var b = Start(g, Group(4, 4, "goblin", "goblin", "goblin archer"), Dir.West);
+        var (healer, thief) = (b.Heroes.First(h => h.Name == "Healer"), b.Heroes.First(h => h.Name == "Thief"));
+        var foes = b.Foes.OrderBy(f => f.Foe!.Rule.Range).ToList();
+        foreach (var u in b.Units) if (u != healer && u != thief) u.Gone = true;
+        void Put(Unit u, int x, int y) => (u.X, u.Y, u.Gone) = (x, y, false);
+        void TurnOf(Unit who) { do { b.EndTurn(); } while (b.Active != who); }
+
+        Put(healer, 7, 7); Put(foes[0], 6, 7); Put(thief, 9, 9);
+        TurnOf(healer);
+        expect(b.Crowd(healer) == 1 && b.Reach(healer, 4)[(8, 7)].Steps == 3 && !b.Reach(healer, 2).ContainsKey((8, 7)), "getting away from an enemy takes 2 extra steps");
+        expect(b.Reach(healer, 4)[(7, 6)].Steps == 1, "but moving around them doesn't");
+        healer.StepsLeft = 2;
+        expect(!b.Step(Dir.East) && healer.StepsLeft == 2, "with too few steps they are stuck");
+        healer.StepsLeft = 4;
+        expect(b.Step(Dir.East) && healer.StepsLeft == 1, "with enough they get clear");
+        Put(healer, 7, 7); Put(foes[1], 6, 6);
+        expect(b.Reach(healer, 8)[(8, 7)].Steps == 5, "two enemies take 5 steps, more than most have without running");
+        foes[1].Surprised = true;
+        expect(b.Reach(healer, 8)[(8, 7)].Steps == 3, "enemies caught by surprise don't hold anyone");
+        (foes[1].Surprised, foes[1].Gone) = (false, true);
+
+        var (mend, slow) = (healer.Hero!.Spells.First(s => s.Kind == "heal"), healer.Hero.Spells.First(s => s.Kind == "slow"));
+        expect(!b.ValidTarget(healer, slow, 6, 7) && !b.InReach(healer, slow.Range, false, slow.Least).Contains((6, 7)), "Slow can't be cast on someone right beside you");
+        Put(foes[1], 5, 7);
+        expect(b.ValidTarget(healer, slow, 5, 7), "only on those further away");
+        foes[1].Gone = true;
+        int Spoiled(int tries)
+        {
+            int count = 0;
+            for (int i = 0; i < tries; i++)
+            {
+                (healer.Hero.Magic, healer.Acted, thief.Hp) = (9, false, 5);
+                if (!b.Cast(mend, thief.X, thief.Y)) return -1;
+                if (thief.Hp == 5) { count++; if (healer.Hero.Magic != 9) return -2; }
+            }
+            return count;
+        }
+        int spoiled = Spoiled(400);
+        expect(spoiled is > 90 and < 150, $"an enemy beside the healer spoils {spoiled} of 400 healing spells, without using up the magic");
+        Put(foes[0], 1 + 5, 9);
+        expect(b.Crowd(healer) == 0 && Spoiled(100) == 0, "and with nobody there, none");
+
+        var archer = foes[2];
+        foes[0].Gone = true;
+        Put(archer, 6, 7);
+        expect(b.Weapon(archer, healer) is { Range: 1, High: 6 } && b.Weapon(archer, thief).Range == 8, "goblin archers draw a knife up close");
+        TurnOf(archer);
+        b.MonsterStep();
+        expect(b.Active == archer && b.Crowd(archer) == 0 && !archer.Acted, "but get clear first if they can");
+    }
+
     /// <summary>Firebolt is free, and Star Darts never miss.</summary>
     static void MageSpells(string levels, Action<bool, string> expect)
     {
@@ -630,6 +697,13 @@ static class BattleChecks
             }
         }
         if (b.Fallen() != null && b.Help()) return;
+        // Archers get clear before shooting.
+        if (b.Weapon(u).Range > 1 && u.CanAct && !u.Moved && u.CanMove && u.Wound != Wound.Critical && b.Crowd(u) > 0)
+        {
+            var clear = b.Reach(u, u.StepsLeft).Where(r => b[r.Key.X, r.Key.Y] == Tile.Floor && foes.All(f => Battle.Distance(r.Key.X, r.Key.Y, f.X, f.Y) > 1)
+                && foes.Any(f => b.Sees(r.Key.X, r.Key.Y, f.X, f.Y))).OrderBy(r => r.Value.Steps).ToList();
+            if (clear.Count > 0 && b.WalkTo(clear[0].Key.X, clear[0].Key.Y)) return;
+        }
         // Trained fighters close in first, and only use a sling when they can't get there.
         bool brawler = b.Weapon(u) is { Range: 1, Skill: not "" } && !c.Spells.Any(s => s.Harms);
         var target = foes.Where(f => b.CanAttack(u, f) && (!brawler || u.Moved || !u.CanMove || Battle.Distance(u.X, u.Y, f.X, f.Y) <= 1)).MinBy(f => f.Hp);
@@ -805,9 +879,25 @@ static class BattleChecks
         {
             view.Tick(now += 0.03);
             if (b.Active.IsHero) { Play(b); continue; }
-            if (b.Effects.Any(e => e.Melee) && b.Active.Acted && b.Round > 2 && ++seen == 1) { view.Tick(now += 0.12); Save("38-battle-strike", g, normal, view, now); }
+            if (b.Effects.Any(e => e.Melee) && b.Active.Acted && b.Round > 1 && ++seen == 1) { view.Tick(now += 0.12); Save("38-battle-strike", g, normal, view, now); }
         }
-        expect(seen > 0 && b.Outcome != Outcome.None, "a fight watched on screen plays to its end");
+        expect(seen > 0 && b.Outcome != Outcome.None, $"a fight watched on screen plays to its end ({b.Outcome}, round {b.Round})");
+
+        // An enemy right beside the Thief, then the Healer.
+        g = NewGame(levels, Classic(), 0, 5, 4, 7);
+        b = Start(g, Group(4, 4, "goblin", "goblin archer"), Dir.West);
+        var (pest, shooter) = (b.Foes.First(f => f.Foe!.Rule.Range == 1), b.Foes.First(f => f.Foe!.Rule.Range > 1));
+        foreach (var name in new[] { "Thief", "Healer" })
+        {
+            while (b.Active.Name != name) b.EndTurn();
+            foreach (var h in b.Heroes.Where(h => h != b.Active)) (h.X, h.Y) = (9, 6 + h.Index);
+            (b.Active.X, b.Active.Y, pest.X, pest.Y, shooter.X, shooter.Y) = (7, 7, 6, 7, 3, 7);
+            view = new BattleView(g);
+            view.Key(name == "Thief" ? Keys.F : Keys.D2);
+            Save($"36-close-{name.ToLower()}-near", g, normal, view);
+            view.Key(Keys.Tab);
+            Save($"36-close-{name.ToLower()}-small", g, new Size(884, 600), view);
+        }
 
         g = NewGame(levels, Classic(), 0, 3, 4, 8);
         b = Start(g, Group(2, 4, "ogre", "ooze", "spider", "spider"), Dir.West);

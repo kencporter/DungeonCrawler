@@ -46,7 +46,11 @@
     "extraStepAt": [6, 9],      // Agility needed for one more step, and another
     "woundedAt": 50,            // percent of health
     "criticalAt": 25,
-    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "darkHit": -20, "crowdedHit": -15, "bracedHit": -15,
+    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "darkHit": -20, "bracedHit": -15,
+    "crowdedHit": -30,          // shooting with an enemy beside you
+    "crowdedSpell": 30,         // chance, in percent, that an enemy beside you spoils a spell (steady ones are safe)
+    "leaveSteps": 2,            // extra steps to get away from each enemy beside you
+    "pointBlankRank": 3,        // the rank in Ranged needed to shoot someone right beside you
     "slowedSteps": 2,
     "wardBlocks": 3,
     "spellRounds": 3,           // how long wards and hexes last
