@@ -52,6 +52,10 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Anyone can equip anything, but badly:** each attribute point or skill rank they are short costs 10% to hit with a weapon or shield, or a step per turn in armor. Armor and shields they can't handle also give spells a 15% chance per point to fail in a fight, up to 95%. A mage strong enough and trained for plate casts normally in it.
 - **The shop sells anything to anyone:** what a character would be clumsy with is shown in red, and isn't readied when bought. It stocks better gear than new characters start with.
 - **Capstone weapons are only found in the dungeon:** like the magic staffs, they are never sold in the shop. (Finding treasure is still to be built.)
+- **Weapon ranks add damage (to be built with leveling up):** each rank in Blades, Bludgeons or Ranged gives +5% to hit, and each one after the first also adds 1 damage. A master at rank 5 has +25% to hit and +4 damage.
+- **Monsters have a Defense number (to be built with leveling up):** it sets how hard they are to hit, whether from speed, parrying or magic, so a slow knight can be as hard to hit as a quick spider. Today's monsters keep a Defense equal to their Agility. Armor is separate: it reduces the damage of blows that land.
+- **Mastery beats weak monsters, but not strong ones:** a level 10 fighter who specialized should land a solid hit on a goblin about 95% of the time, but only about 50-60% on end-game monsters (Defense 12-14). There is always at least a 5% chance to miss.
+- **Magic weapons (to be built with treasure):** each plus, up to +3, gives +5% to hit and +1 damage. A few special ones do something of their own, such as a flaming sword. They are found in the dungeon, never sold in the shop.
 - **Fighting at range takes training:** even a sling needs a rank in Ranged. Without any, the chance to hit drops by 25%, so an average person lands a solid hit on a goblin only 15% of the time. Only those with training start with a sling; others can buy one.
 - **Slings are the simplest ranged weapon:** weak, but they need only one hand and have unlimited stones. One in the pack is used automatically when nobody is within reach of the weapon in hand.
 - **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage.
@@ -117,7 +121,7 @@ Still simplified: resting and reviving are free, the fallen are carried along au
 
 ## Still to decide
 
-- What each skill rank and capstone gives (the draft attributes, skills and costs are in `src/data/rules.json`)
+- What each rank in the other skills gives, and each capstone (the draft attributes, skills and costs are in `src/data/rules.json`)
 - Setting
 - Final artwork, keeping the old-school look with modern lighting
 - Hand-designed levels, random levels, or a mix
