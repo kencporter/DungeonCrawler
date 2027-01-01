@@ -37,6 +37,7 @@ static class TownChecks
 
         // A new party starts here too.
         var fresh = Game.Begin(levels, Party.ReadyMade());
+        expect(fresh.Gold == 30, "a new party has 30 gold to spend");
         expect(fresh.InTown && fresh.Turns == 0 && fresh.Log.Count == 1 && fresh.Party.All(c => c.Hp == c.MaxHp), "a new party starts in town, rested");
         var kept = fresh.Save().Copy();
         expect(new Game(levels, kept.Party, kept).InTown, "and can save there right away");

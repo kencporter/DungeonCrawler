@@ -88,7 +88,7 @@ sealed class Screen
     static readonly string[] BattleHelp =
     [
         "Arrows  step      F  attack, F again to confirm      1-6  cast, 0  more spells      Space  end turn",
-        "B  brace: harder to hit      R  run: move again, no action      H  help the fallen      Esc  menu",
+        "B  brace behind a shield      R  run: move again, no action      H  help the fallen      Esc  menu",
         "Gold tiles  escape      Mouse  point for odds, click to act, wheel scrolls the log      P  pace"
     ];
 

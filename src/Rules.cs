@@ -53,7 +53,7 @@ sealed record NoticeRules(int Beside, int PerSquare, int Dark, int Unseen, int U
 sealed record Rules(
     int StartAttribute, int AttributePoints, int MinAttribute, int MaxStartAttribute, int ExpensiveFrom,
     int SkillPoints, int MaxStartRank, int MaxRank, LevelRules Leveling, int BaseHp, int HpPerEndurance, int BaseSpellsKnown,
-    int TorchSteps, int Torches, int TorchPrice, NoticeRules Notice, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
+    int TorchSteps, int Torches, int StartGold, int TorchPrice, NoticeRules Notice, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
     List<AttributeRule> Attributes, List<SkillRule> Skills, List<Item> Items, List<Preset> ReadyMade)
 {
     public static Rules Current { get; private set; } = null!;

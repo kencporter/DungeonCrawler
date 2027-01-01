@@ -182,7 +182,7 @@ sealed class BattleView
             case Keys.Tab: if (aiming) NextTarget(1); return true;
             case Keys.Escape: StopAiming(); return true;
             case Keys.R: Do(battle.Dash, "Can't run now."); return true;
-            case Keys.B: Do(battle.Brace, "Only before moving."); return true;
+            case Keys.B: Do(battle.Brace, battle.HasShield(battle.Active) ? "Only before moving." : "Bracing takes a shield."); return true;
             case Keys.H: Do(battle.Help, "Nobody fallen beside you."); return true;
             case Keys.Space: EndTurn(); return true;
             default: return true;
@@ -410,7 +410,7 @@ sealed class BattleView
         }
         if (Pages(active) > 1) Order($"0  More spells ({Page(active) + 1} of {Pages(active)})", () => page = Page(active) + 1, true);
         if (battle.Fallen() is { } friend) Order($"H  Help {friend.Name}", () => Do(battle.Help, ""), can);
-        Order("B  Brace", () => Do(battle.Brace, ""), !active.Moved && active.CanMove);
+        Order(battle.HasShield(active) ? "B  Brace" : "B  Brace (needs a shield)", () => Do(battle.Brace, ""), battle.HasShield(active) && !active.Moved && active.CanMove);
         Order("R  Run", () => Do(battle.Dash, ""), can && active.Wound != Wound.Critical);
         Order("Space  End turn", EndTurn, true);
         y += 4;

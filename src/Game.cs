@@ -57,7 +57,7 @@ sealed class Game
     /// <summary>A new party, which gathers in town before its first trip.</summary>
     public static Game Begin(string folder, List<Character> party)
     {
-        var g = new Game(folder, party) { InTown = true };
+        var g = new Game(folder, party) { InTown = true, Gold = Rules.Current.StartGold };
         g.Log.Clear();
         g.Say("Your party gathers in town. The way down to the dungeon is lit and waiting.");
         return g;

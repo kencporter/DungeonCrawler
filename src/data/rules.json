@@ -29,6 +29,7 @@
   "baseSpellsKnown": 0,         // for new characters, plus 1 for each point spent on Intellect or Spirit (whichever is higher). Each level adds 1.
   "torchSteps": 150,
   "torches": 3,
+  "startGold": 30,
   "torchPrice": 5,
 
   // The chance each turn, in percent, that monsters notice the party.

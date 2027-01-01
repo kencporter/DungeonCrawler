@@ -381,10 +381,13 @@ sealed class Battle
         return true;
     }
 
-    /// <summary>Gives up moving to be harder to hit until the next turn.</summary>
+    /// <summary>Whether someone has a shield ready. One put away to hold the torch doesn't count.</summary>
+    public bool HasShield(Unit u) => u.Hero?.Hands(game.HoldsTorch(u.Index)).Off is { Kind: "shield" };
+
+    /// <summary>Gives up moving to be harder to hit until the next turn, behind a shield.</summary>
     public bool Brace()
     {
-        if (Active.Moved || !Active.CanMove) return false;
+        if (!HasShield(Active) || Active.Moved || !Active.CanMove) return false;
         (Active.Braced, Active.Moved, Active.StepsLeft) = (true, true, 0);
         Show(Active.X, Active.Y, "braced", Plain);
         return true;

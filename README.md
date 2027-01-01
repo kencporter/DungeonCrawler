@@ -24,6 +24,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
 - **Marching order:** the first two in the party walk in front and meet monsters first; the other two walk behind. Change it at any time outside a fight, with the arrows on the party's cards, or Shift and the arrow keys on a character sheet. When someone in front dies, the next one steps up. An ambush scatters everyone.
+- **Brace behind a shield:** whoever has a shield in hand can give up moving to be 15% harder to hit until their next turn, and still act. A shield put away to hold the torch doesn't count.
 - **Move and act:** on their turn, a character can move and take an action. Attributes, armor, level and skills affect how far they move and what they can do.
 - **Full and quick actions:** everyone starts with one full action per turn. Quick actions are for melee fighters: rank 3 in Blades, Bludgeons or Shields earns one each round. (To be built with leveling up.) Mages grow through more magic and better spells instead.
 - **Each melee skill has its own quick action (to be built):** Blades strikes another enemy beside you after a kill, Bludgeons knocks an enemy back a tile after a solid hit, and Shields braces after attacking.
@@ -143,7 +144,7 @@ All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json`
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 
-A new party starts in town, and Enter takes it down into the dungeon. The stairs up from the first level lead back to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
+A new party starts in town with 30 gold, and Enter takes it down into the dungeon. The stairs up from the first level lead back to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
 Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, spells that need a free hand, then quick actions and reactions.
 

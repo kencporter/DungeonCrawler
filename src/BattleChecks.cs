@@ -147,6 +147,7 @@ static class BattleChecks
         WardsLast(levels, expect);
         CloseQuarters(levels, expect);
         MageSpells(levels, expect);
+        Bracing(levels, expect);
         MarchingOrder(levels, expect);
 
         NewMonsters(levels, expect);
@@ -628,6 +629,24 @@ static class BattleChecks
         TurnOf(archer);
         b.MonsterStep();
         expect(b.Active == archer && b.Crowd(archer) == 0 && !archer.Acted, "but get clear first if they can");
+    }
+
+    /// <summary>Only a shield in hand lets someone brace.</summary>
+    static void Bracing(string levels, Action<bool, string> expect)
+    {
+        bool Braces(string name, string? shield, bool torch)
+        {
+            var g = NewGame(levels, Classic(), 0, 5, 4, 3);
+            var who = g.Party.Find(c => c.Name == name)!;
+            (who.Shield, who.Weapon) = (shield, name == "Fighter" ? "Short Sword" : null);
+            g.PassTorch(torch ? g.Party.IndexOf(who) : g.Party.FindIndex(c => c.Name == "Healer"));
+            var b = Start(g, Group(4, 4, "goblin", "goblin"), Dir.West);
+            for (int i = 0; i < 20 && b.Active.Hero != who; i++) b.EndTurn();
+            return b.Brace() && b.Active is { Braced: true, CanMove: false, CanAct: true };
+        }
+        expect(Braces("Fighter", "Wooden Shield", false) && !Braces("Fighter", null, false), "a fighter can brace with a shield, and still attack, but not without one");
+        expect(Braces("Wizard", "Wooden Shield", false) && !Braces("Wizard", null, false), "so can a wizard");
+        expect(!Braces("Fighter", "Wooden Shield", true), "a shield put away to hold the torch is no help");
     }
 
     /// <summary>Firebolt is free, and Star Darts never miss.</summary>
