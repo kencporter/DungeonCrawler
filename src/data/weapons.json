@@ -5,7 +5,7 @@
 // light: uses Strength or Agility, whichever is higher.
 [
   { "name": "Cudgel",           "kind": "weapon", "damage": [2, 4],   "type": "bludgeoning", "price": 4, "shopOnly": true },
-  { "name": "Sling",            "kind": "weapon", "damage": [2, 4],   "type": "bludgeoning", "skill": "Ranged",    "rank": 1, "range": 6, "price": 6 },
+  { "name": "Sling",            "kind": "weapon", "damage": [2, 4],   "type": "bludgeoning", "skill": "Ranged",    "rank": 1, "range": 6, "price": 6, "shopOnly": true },
   { "name": "Dagger",           "kind": "weapon", "damage": [3, 5],   "type": "piercing",    "skill": "Blades",    "rank": 1, "light": true, "price": 10 },
   { "name": "Short Sword",      "kind": "weapon", "damage": [4, 8],   "type": "slashing",    "skill": "Blades",    "rank": 1, "needs": { "Strength": 5 }, "price": 20 },
   { "name": "Hand Axe",         "kind": "weapon", "damage": [4, 10],  "type": "slashing",    "skill": "Blades",    "rank": 2, "needs": { "Strength": 6 }, "price": 30 },
