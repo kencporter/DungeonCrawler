@@ -29,6 +29,8 @@ static class BattleChecks
     static Pack Group(int x, int y, params string[] kinds) =>
         new() { X = x, Y = y, HomeX = x, HomeY = y, Hunting = true, Heard = true, Members = kinds.Select(k => new Monster { Kind = k, Hp = Rules.Current.Monster(k)!.Hp }).ToList() };
 
+    static void Put(Unit u, int x, int y) => (u.X, u.Y) = (x, y);
+
     static Battle Start(Game g, Pack p, Dir toward, bool caught = false, bool unaware = false)
     {
         g.Level.Packs.Add(p);
@@ -148,6 +150,7 @@ static class BattleChecks
         CloseQuarters(levels, expect);
         MageSpells(levels, expect);
         Bracing(levels, expect);
+        Habits(levels, expect);
         MarchingOrder(levels, expect);
 
         NewMonsters(levels, expect);
@@ -637,6 +640,72 @@ static class BattleChecks
         TurnOf(archer);
         b.MonsterStep();
         expect(b.Active == archer && b.Crowd(archer) == 0 && !archer.Acted, "but get clear first if they can");
+    }
+
+    /// <summary>Each kind of monster picks its targets in its own way.</summary>
+    static void Habits(string levels, Action<bool, string> expect)
+    {
+        // A monster with the fighter and the healer beside it, the wizard a few steps away, and the thief out of reach.
+        (Battle, Unit Foe, Func<string, Unit> Who) Scene(string kind)
+        {
+            var b = Start(NewGame(levels, Classic(), 0, 5, 4, 3), Group(4, 4, kind), Dir.West);
+            Unit Who(string name) => b.Heroes.First(h => h.Name == name);
+            var foe = b.Foes.First();
+            Put(foe, 7, 7); Put(Who("Fighter"), 7, 8); Put(Who("Healer"), 7, 6); Put(Who("Wizard"), 8, 10); Put(Who("Thief"), 8, 15);
+            while (b.Active != foe) b.EndTurn();
+            return (b, foe, Who);
+        }
+        // Whom it attacks, over many turns from the same spot.
+        Dictionary<string, int> Victims(string kind, Action<Unit, Func<string, Unit>>? before = null)
+        {
+            var (b, foe, who) = Scene(kind);
+            before?.Invoke(foe, who);
+            var count = new Dictionary<string, int>();
+            for (int i = 0; i < 60; i++)
+            {
+                foreach (var h in b.Heroes) h.Hp = h.MaxHp;
+                (foe.X, foe.Y, foe.Acted, foe.Moved, foe.StepsLeft, foe.Hp) = (7, 7, false, false, foe.MaxSteps, foe.MaxHp);
+                b.Effects.Clear();
+                for (int n = 0; n < 12 && !foe.Acted; n++) b.MonsterStep();
+                var hit = b.Heroes.FirstOrDefault(h => b.Effects.Any(e => (e.X, e.Y) == (h.X, h.Y)));
+                if (hit != null) count[hit.Name] = count.GetValueOrDefault(hit.Name) + 1;
+            }
+            return count;
+        }
+        string Told(Dictionary<string, int> v) => string.Join(", ", v.Select(x => $"{x.Key} {x.Value}"));
+
+        foreach (string kind in new[] { "rat", "ooze" })
+        {
+            var v = Victims(kind);
+            expect(v.Count == 2 && v.GetValueOrDefault("Fighter") is > 15 and < 45 && v.GetValueOrDefault("Healer") > 15, $"a {kind} bites whoever is closest, at random ({Told(v)})".Replace("a ooze bites", "an ooze hits"));
+        }
+        var goblin = Victims("goblin");
+        expect(goblin.GetValueOrDefault("Healer") == 60, $"a goblin picks the one it would hurt most ({Told(goblin)})");
+        var skeleton = Victims("skeleton", (foe, who) => foe.LastHurtBy = who("Fighter"));
+        expect(skeleton.GetValueOrDefault("Fighter") == 60, $"a skeleton attacks whoever hit it last ({Told(skeleton)})");
+        var idle = Victims("skeleton");
+        expect(idle.Count == 2, $"and whoever is closest until somebody does ({Told(idle)})");
+        var ogre = Victims("ogre", (foe, who) => { foe.HurtBy[who("Fighter")] = 20; foe.HurtBy[who("Healer")] = 5; foe.LastHurtBy = who("Healer"); });
+        expect(ogre.GetValueOrDefault("Fighter") == 60, $"an ogre attacks whoever has hurt it the most, not the last ({Told(ogre)})");
+
+        // Real blows are remembered, and the fallen are forgotten.
+        var (fight, brute, one) = Scene("ogre");
+        var (fighter, healer) = (one("Fighter"), one("Healer"));
+        void Strike(Unit u) { while (fight.Active != u) fight.EndTurn(); int hp = brute.Hp; for (int i = 0; i < 40 && brute.Hp == hp; i++) { u.Acted = false; fight.Attack(brute); } }
+        Strike(fighter); Strike(healer);
+        expect(brute.LastHurtBy == healer && brute.HurtBy[fighter] > brute.HurtBy[healer] && brute.HurtBy.Values.Sum() == brute.MaxHp - brute.Hp, "monsters remember who hurt them, and how much");
+        fighter.Hp = 0;
+        while (fight.Active != brute) fight.EndTurn();
+        (healer.X, healer.Y) = (7, 6); fight.Effects.Clear();
+        fight.MonsterStep();
+        expect(fight.Effects.Any(e => (e.X, e.Y) == (healer.X, healer.Y)), "once that one falls, it turns on the next");
+
+        // It walks over to someone it is set on, when they are within reach.
+        (fight, brute, one) = Scene("ogre");
+        Put(one("Fighter"), 9, 9); Put(one("Healer"), 9, 6); Put(one("Wizard"), 7, 10);
+        brute.HurtBy[one("Wizard")] = 30;
+        for (int n = 0; n < 12 && !brute.Acted; n++) fight.MonsterStep();
+        expect(Battle.Distance(brute.X, brute.Y, one("Wizard").X, one("Wizard").Y) == 1 && one("Wizard") is var w && fight.Effects.Any(e => (e.X, e.Y) == (w.X, w.Y)), "an ogre goes after a wizard who has hurt it");
     }
 
     /// <summary>Only a shield in hand lets someone brace.</summary>

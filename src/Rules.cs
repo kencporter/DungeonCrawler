@@ -34,9 +34,10 @@ sealed record Spell(string Name, string Skill, string Attribute, int Level, stri
     public bool Fights => Kind != "reveal";
 }
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
-    int Blocks = 0, int Range = 1, bool Painless = false, bool Mindless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
-    int Level = 1, int? Defense = null, int Mind = 4, int Body = 4)
+    int Blocks = 0, int Range = 1, bool Painless = false, bool Mindless = false, bool Coward = false, bool OpensDoors = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
+    int Level = 1, int? Defense = null, int Mind = 4, int Body = 4, string Attacks = "weakest")
 {
+    public static readonly string[] Habits = ["weakest", "nearest", "last to hurt it", "hurt it most", "least armored"];
     public int Guard => Defense ?? Agility;
 }
 /// <summary>How characters grow. Xp is what each level after the first takes, and RankAt the level that opens each skill rank.</summary>
@@ -92,7 +93,10 @@ sealed record Rules(
             if (s.Level < 1 || s.Level > r.MaxRank) throw new InvalidDataException($"spells.json: {s.Name} needs a level from 1 to {r.MaxRank}");
         }
         foreach (var m in r.Monsters)
+        {
             if (!Range(m.Damage)) throw new InvalidDataException($"monsters.json: {m.Name} needs damage like [4, 8]");
+            if (!MonsterRule.Habits.Contains(m.Attacks)) throw new InvalidDataException($"monsters.json: {m.Name} attacks an unknown target, {m.Attacks}");
+        }
         foreach (var (file, items) in new[] { ("weapons.json", weapons), ("armor.json", armor) })
             foreach (var i in items)
             {
