@@ -70,7 +70,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Magic weapons (to be built with treasure):** each plus, up to +3, gives +5% to hit and +1 damage. A few special ones do something of their own, such as a flaming sword. They are found in the dungeon, never sold in the shop.
 - **Fighting at range takes training:** even a sling needs a rank in Ranged. Without any, the chance to hit drops by 25%, so an average person lands a solid hit on a goblin only 15% of the time. Only those with training start with a sling; others can buy one.
 - **Slings are the simplest ranged weapon:** weak, but they need only one hand and have unlimited stones. One in the pack is used automatically when nobody is within reach of the weapon in hand.
-- **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage.
+- **Staffs are Bludgeons rank 1:** both hands, and they block 1 damage. Like the cudgel, they come from the shop, so nobody starts with one. Characters without a weapon skill begin with empty hands.
 - **Mages always have something to do:** Firebolt is free to cast, but modest, a little better than a shortbow. Magic is for the spells that matter.
 - **Star Darts never miss:** three weak darts of light, aimed one at a time at the same enemy or different ones. Shadow, bracing and enemies close by don't spoil them. It is the first attack spell of the Arcane school.
 - **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch, and each school's staff strengthens its own spells (a stronger Firebolt, for example).

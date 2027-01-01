@@ -98,6 +98,10 @@ static class Checks
         Expect(n.TorchStows() == "Wooden Shield" && n.Hands(true) is ({ Name: "Mace" }, null), "a torch replaces a shield, not a one-handed weapon");
         var mage = new Character { Name = "Mage", Skills = new() { ["Bludgeons"] = 1 } };
         mage.Outfit();
+        Expect(mage.Weapon == null && made.All(c => !c.Pack.Contains("Cudgel") && !c.Pack.Contains("Staff")), "nobody starts with a cudgel or a staff");
+        var mender = new Character { Name = "Mender", Attributes = new() { ["Spirit"] = 7, ["Strength"] = 5 }, Skills = new() { ["Restoration"] = 1, ["Bludgeons"] = 1 } };
+        mender.Outfit(); Expect(mender.Pack.Order().SequenceEqual(["Mace", "Travel Clothes"]) && mender.Weapon == "Mace", "a healer trained in Bludgeons starts with just a mace");
+        mage.Pack.Add("Staff"); mage.Weapon = "Staff";
         Expect(mage.Weapon == "Staff" && mage.Blocks(false) == 1 && mage.Blocks(true) == 0, "a staff blocks 1, but not while holding a torch");
         Expect(mage.Sidearm(false) == null && mage.Lacks(Rules.Current.Item("Sling")!) is ["Ranged 1"] && mage.Lacks(Rules.Current.Item("Mace")!) is ["Strength 5"], "a sling takes training, and a mace takes some strength");
         Expect(made.All(c => c.Pack.Contains("Sling") == c.Skill("Ranged") > 0), "so only those trained in Ranged start with one");

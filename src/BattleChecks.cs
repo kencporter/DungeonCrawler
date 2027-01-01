@@ -105,6 +105,8 @@ static class BattleChecks
         expect(b.AttackOdds(thief, goblin) is { Solid: 60, Glance: 20, Miss: 20 }, "thief with a bow: 60 / 20 / 20");
         int near = b.AttackOdds(thief, goblin).Solid;
         Put(thief, 7, 6);
+        expect(b.Weapon(thief, goblin).Name == "Fists", "an archer with nothing else has only fists for someone right beside them");
+        thief.Hero!.Pack.Add("Cudgel");
         expect(b.Weapon(thief, goblin).Name == "Cudgel" && b.AttackOdds(thief, goblin) is { Solid: 40, Low: 1 or 2 }, "a bow is no use against someone right beside you, so archers draw a cudgel");
         thief.Hero.Skills["Ranged"] = 2;
         expect(b.Weapon(thief, goblin).Name == "Cudgel", "rank 2 in Ranged doesn't change that");
@@ -639,7 +641,7 @@ static class BattleChecks
         void WizardsTurn() { do b.EndTurn(); while (b.Active != wizard); foreach (var f in b.Foes) f.Hp = f.MaxHp; }
         WizardsTurn();
         var foes = b.Foes.Where(f => b.ValidTarget(wizard, darts, f.X, f.Y)).ToList();
-        expect(foes.Count >= 2 && mage.CastsLeft("Intellect", 1) == 3 && mage.Weapon == "Staff", "the ready-made Wizard has 3 casts and a staff");
+        expect(foes.Count >= 2 && mage.CastsLeft("Intellect", 1) == 3 && mage.Weapon == null, "the ready-made Wizard has 3 casts, and empty hands");
 
         mage.Exhaust();
         expect(b.SpellOdds(wizard, bolt, foes[0]) is { Low: 3, High: 5 } && b.Cast(bolt, foes[0].X, foes[0].Y) && mage.AllCastsLeft == 0, "Firebolt does 3-5, and can be cast with no casts left");

@@ -1,15 +1,15 @@
-// New characters get every weapon they are trained to use, except the shopOnly ones. The shop sells whatever has a price, and buys things back for half of it.
+// New characters get every weapon they can handle well, except the shopOnly ones. The shop sells whatever has a price, and buys things back for half of it.
 // type: slashing, piercing or bludgeoning. Monsters can be weak to or resist each one.
 // damage: the least and most a solid hit does, before Strength (or Perception, at range).
 // needs: attributes, on top of the skill rank. Anyone can use anything, but badly if they fall short.
 // light: uses Strength or Agility, whichever is higher.
 [
-  { "name": "Cudgel",           "kind": "weapon", "damage": [2, 4],   "type": "bludgeoning", "price": 4 },
+  { "name": "Cudgel",           "kind": "weapon", "damage": [2, 4],   "type": "bludgeoning", "price": 4, "shopOnly": true },
   { "name": "Sling",            "kind": "weapon", "damage": [2, 4],   "type": "bludgeoning", "skill": "Ranged",    "rank": 1, "range": 6, "price": 6 },
   { "name": "Dagger",           "kind": "weapon", "damage": [3, 5],   "type": "piercing",    "skill": "Blades",    "rank": 1, "light": true, "price": 10 },
   { "name": "Short Sword",      "kind": "weapon", "damage": [4, 8],   "type": "slashing",    "skill": "Blades",    "rank": 1, "needs": { "Strength": 5 }, "price": 20 },
   { "name": "Hand Axe",         "kind": "weapon", "damage": [4, 10],  "type": "slashing",    "skill": "Blades",    "rank": 2, "needs": { "Strength": 6 }, "price": 30 },
-  { "name": "Staff",            "kind": "weapon", "damage": [3, 6],   "type": "bludgeoning", "skill": "Bludgeons", "rank": 1, "twoHanded": true, "blocks": 1, "price": 20 },
+  { "name": "Staff",            "kind": "weapon", "damage": [3, 6],   "type": "bludgeoning", "skill": "Bludgeons", "rank": 1, "twoHanded": true, "blocks": 1, "price": 20, "shopOnly": true },
   { "name": "Mace",             "kind": "weapon", "damage": [3, 7],   "type": "bludgeoning", "skill": "Bludgeons", "rank": 1, "needs": { "Strength": 5 }, "price": 20 },
   { "name": "Maul",             "kind": "weapon", "damage": [5, 11],  "type": "bludgeoning", "skill": "Bludgeons", "rank": 2, "needs": { "Strength": 7 }, "twoHanded": true, "price": 40 },
   { "name": "Shortbow",         "kind": "weapon", "damage": [3, 7],   "type": "piercing",    "skill": "Ranged",    "rank": 1, "needs": { "Agility": 5 }, "twoHanded": true, "range": 9, "price": 30 },
