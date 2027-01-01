@@ -129,7 +129,7 @@ sealed class BattleView
             return;
         }
         var targets = Targets();
-        if (targets.Count == 0) { StopAiming(); hint = with == null ? "Nobody in reach." : "Nobody to cast that on."; return; }
+        if (targets.Count == 0) { StopAiming(); hint = with == null ? "Nobody in reach." : with.Kind == "sleep" ? "Nobody in reach can sleep." : "Nobody to cast that on."; return; }
         cursor = with?.Kind == "heal"
             ? targets.MinBy(t => battle.Heroes.Where(h => (h.X, h.Y) == t).Min(h => (double)h.Hp / h.MaxHp))
             : targets.MinBy(t => Battle.Distance(u.X, u.Y, t.X, t.Y));
@@ -147,7 +147,7 @@ sealed class BattleView
         }
         bool done = spell != null ? battle.Cast(spell, x, y, first) : battle.StandingAt(x, y) is { IsHero: false } foe && battle.Attack(foe);
         if (done) After();
-        else hint = spell == null ? "That's out of reach." : Battle.Distance(battle.Active.X, battle.Active.Y, x, y) < spell.Least ? "Too close for that spell." : "Can't cast there.";
+        else hint = spell == null ? "That's out of reach." : battle.StandingAt(x, y) is { } mindless && Battle.Immune(spell, mindless) ? "It has no mind to trouble." : Battle.Distance(battle.Active.X, battle.Active.Y, x, y) < spell.Least ? "Too close for that spell." : "Can't cast there.";
     }
 
     void Do(Func<bool> order, string otherwise) { if (!PlayersTurn) return; if (order()) After(); else hint = otherwise; }

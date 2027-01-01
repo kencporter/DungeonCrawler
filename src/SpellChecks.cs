@@ -253,6 +253,8 @@ static class SpellChecks
         expect(Of("goblin").Has(Charm.Dread) > 0 && Of("skeleton").Charms.Count == 0 && Of("ooze").Charms.Count == 0, "Dread frightens a goblin, but not the skeleton and ooze beside it");
         Of("goblin").Gone = true; healer.Acted = false;
         expect(!b.Cast(Named("Dread"), 3, 7) && !healer.Acted, "and can't be wasted on those who feel no fear");
+        expect(!b.Cast(Named("Sleep"), 3, 6) && !b.Cast(Named("Sleep"), 3, 7) && !healer.Acted, "nor can Sleep, since they never sleep");
+        expect(b.ValidTarget(healer, Named("Blind"), 3, 6) && b.ValidTarget(healer, Named("Weaken"), 3, 7) && b.ValidTarget(healer, Named("Slow"), 3, 6), "but Blind, Weaken and Slow work on them");
     }
 
     static void Protection(string levels, Action<bool, string> expect)

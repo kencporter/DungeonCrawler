@@ -3,7 +3,7 @@
 // closeDamage is what those who shoot do to someone right beside them, whom they can't shoot.
 // level is when they stop being a challenge: they are worth less XP to a party above it. Level 1 if not given.
 // defense is how hard they are to hit. The same as agility if not given.
-// mindless monsters feel no fear. painless monsters ignore wounds. cowards run when critical. stalkers go for whoever has the least armor, if they can reach them.
+// mindless monsters feel no fear and never sleep. painless monsters ignore wounds. cowards run when critical. stalkers go for whoever has the least armor, if they can reach them.
 [
   { "name": "rat",           "hp": 9,  "aim": 4, "agility": 7, "damage": [3, 7], "type": "piercing", "steps": 5, "xp": 5,  "sound": "scratching" },
   { "name": "goblin",        "hp": 18, "aim": 5, "agility": 5, "damage": [6, 10], "type": "slashing", "steps": 4, "xp": 12, "gold": 8, "sound": "muttering", "blocks": 1, "coward": true, "opensDoors": true },

@@ -547,14 +547,16 @@ sealed class Battle
             "wind" => there is { IsHero: true } && there != u,
             "ward" or "thorns" or "hold" => there is { IsHero: true },
             _ when s.Area > 0 => this[x, y] is Tile.Floor or Tile.Exit && Caught(s, x, y).Any(c => !c.IsHero),
-            _ => there is { IsHero: false }
+            _ => there is { IsHero: false } && !Immune(s, there)
         };
     }
 
     /// <summary>Everyone an area spell reaches from a spot. Dread only troubles enemies with a mind to be afraid, and protection only helps friends.</summary>
     public List<Unit> Caught(Spell s, int x, int y) =>
         Units.Where(c => c.Standing && Distance(c.X, c.Y, x, y) <= s.Area && Sees(x, y, c.X, c.Y) && (s.Harms || c.IsHero != s.Hexes)
-            && !(s.Kind == "dread" && c.Foe is { Rule.Mindless: true })).ToList();
+            && !Immune(s, c)).ToList();
+
+    public static bool Immune(Spell s, Unit u) => s.Mental && u.Foe is { Rule.Mindless: true };
 
     bool CanFreeze(int x, int y) => this[x, y] == Tile.Floor && !Units.Any(u => (u.Standing || u.Down) && (u.X, u.Y) == (x, y));
 

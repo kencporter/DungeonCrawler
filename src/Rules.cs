@@ -24,6 +24,8 @@ sealed record Spell(string Name, string Skill, string Attribute, int Level, stri
     public bool Harms => Kind is "damage" or "darts";
     public Charm? Charm => Enum.TryParse<Charm>(Kind, true, out var charm) ? charm : null;
     public bool Hexes => Charm >= DungeonCrawler.Charm.Slow;
+    /// <summary>Works on the mind, so it does nothing to the mindless.</summary>
+    public bool Mental => Kind is "dread" or "sleep";
     /// <summary>How close an enemy can be and still be aimed at.</summary>
     public int Least => (Harms || Hexes) && !Steady ? 2 : 1;
     /// <summary>Aimed at a spot rather than at someone.</summary>
