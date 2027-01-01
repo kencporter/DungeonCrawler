@@ -93,18 +93,20 @@ static class BattleChecks
         for (int i = 0; i < 40; i++)
         {
             while (b.Active != wizard) b.EndTurn();
-            (goblin.Hp, wizard.Hero.Magic, wizard.Acted) = (18, 7, false);
+            (goblin.Hp, wizard.Acted) = (18, false);
             if (b.Cast(wizard.Hero.Spells.First(), goblin.X, goblin.Y) && goblin.Hp == 18 && g.Log[^1].Text.Contains("fizzles")) fizzled++;
         }
         expect(fizzled is >= 33 and < 41, "almost every spell fizzles");
         wizard.Hero.Attributes["Strength"] = 8; wizard.Hero.Skills["Armor"] = 3;
-        expect(b.SpellFailure(wizard) == 0 && wizard.MaxSteps == 3, "a strong, trained one casts freely, and only feels the weight");
+        expect(b.SpellFailure(wizard) == 0 && wizard.MaxSteps == 4, "a strong, trained one casts freely, and only feels the weight");
         wizard.Hero.Attributes["Strength"] = 4; wizard.Hero.Skills["Armor"] = 0;
         (fighter.Hero.Weapon, wizard.Hero.Armor) = before;
-        (goblin.Hp, wizard.Hero.Magic) = (18, 7);
+        goblin.Hp = 18;
         expect(b.AttackOdds(thief, goblin) is { Solid: 60, Glance: 20, Miss: 20 }, "thief with a bow: 60 / 20 / 20");
         int near = b.AttackOdds(thief, goblin).Solid;
         Put(thief, 7, 6);
+        expect(b.Weapon(thief, goblin).Name == "Fists", "an archer with nothing else has only fists for someone right beside them");
+        thief.Hero!.Pack.Add("Cudgel");
         expect(b.Weapon(thief, goblin).Name == "Cudgel" && b.AttackOdds(thief, goblin) is { Solid: 40, Low: 1 or 2 }, "a bow is no use against someone right beside you, so archers draw a cudgel");
         thief.Hero.Skills["Ranged"] = 2;
         expect(b.Weapon(thief, goblin).Name == "Cudgel", "rank 2 in Ranged doesn't change that");
@@ -114,7 +116,7 @@ static class BattleChecks
         var second = Find("goblin 2");
         (second.Gone, second.X, second.Y) = (false, 6, 8);
         expect(b.Weapon(thief, second).Name == "Shortbow" && b.AttackOdds(thief, second).Solid == near - 30, "shooting past an enemy beside you is 30% harder");
-        expect(b.SpellOdds(wizard, wizard.Hero.Spells.First(s => s.Name == "Firebolt"), goblin).Solid == 65, "Firebolt doesn't mind enemies close by");
+        expect(b.SpellOdds(wizard, wizard.Hero.Spells.First(s => s.Name == "Firebolt"), goblin).Solid == 60, "Firebolt doesn't mind enemies close by");
         second.Gone = true;
         Put(thief, 7, 3); int lit = b.AttackOdds(thief, goblin).Solid, close = b.AttackOdds(fighter, goblin).Solid;
         var wallLights = Enumerable.Range(0, g.Level.Width * g.Level.Height).SelectMany(i => g.Level[i % g.Level.Width, i / g.Level.Width].Torches).Where(t => t is { Lit: true }).ToList();
@@ -145,6 +147,7 @@ static class BattleChecks
         WardsLast(levels, expect);
         CloseQuarters(levels, expect);
         MageSpells(levels, expect);
+        Bracing(levels, expect);
         MarchingOrder(levels, expect);
 
         NewMonsters(levels, expect);
@@ -508,7 +511,7 @@ static class BattleChecks
         (fighter.Hero!.Skills["Bludgeons"], fighter.Hero.Weapon) = (1, "Mace");
         double mace = b.AttackOdds(fighter, ooze).Damage;
         (fighter.Hero.Skills["Blades"], fighter.Hero.Weapon) = (1, "Short Sword");
-        expect(b.AttackOdds(fighter, ooze).Damage * 2 <= mace + 1, "a sword does half as much to an ooze as a mace");
+        expect(b.AttackOdds(fighter, ooze).Damage <= mace * 0.7, "a sword does far less to an ooze than a mace");
         expect(Group(0, 0, "ooze").Describe() == "an ooze" && Group(0, 0, "spider", "spider", "ogre").Describe() == "2 spiders and an ogre", "monsters are named properly");
     }
 
@@ -564,7 +567,7 @@ static class BattleChecks
             g.Save().Write(file);
             var save = SaveGame.Read(file);
             expect(!save.Unordered && Order(new Game(levels, save.Party, save)) == "Fighter Thief Wizard Healer", "the order is saved");
-            File.WriteAllText(file, File.ReadAllText(file).Replace("\"Version\": 4", "\"Version\": 3"));
+            File.WriteAllText(file, File.ReadAllText(file).Replace("\"Version\": 6", "\"Version\": 3"));
             save = SaveGame.Read(file);
             var older = new Game(levels, save.Party, save);
             expect(older.Log.Any(l => l.Text.Contains("now walk in front")) && Order(older) == "Fighter Thief Wizard Healer", "older saves are told who walks in front");
@@ -607,14 +610,15 @@ static class BattleChecks
             int count = 0;
             for (int i = 0; i < tries; i++)
             {
-                (healer.Hero.Magic, healer.Acted, thief.Hp) = (9, false, 5);
+                healer.Hero.CastsUsed.Clear();
+                (healer.Acted, thief.Hp) = (false, 5);
                 if (!b.Cast(mend, thief.X, thief.Y)) return -1;
-                if (thief.Hp == 5) { count++; if (healer.Hero.Magic != 9) return -2; }
+                if (thief.Hp == 5) { count++; if (healer.Hero.AllCastsLeft != 3) return -2; }
             }
             return count;
         }
         int spoiled = Spoiled(400);
-        expect(spoiled is > 90 and < 150, $"an enemy beside the healer spoils {spoiled} of 400 healing spells, without using up the magic");
+        expect(spoiled is > 90 and < 150, $"an enemy beside the healer spoils {spoiled} of 400 healing spells, without using up the cast");
         Put(foes[0], 1 + 5, 9);
         expect(b.Crowd(healer) == 0 && Spoiled(100) == 0, "and with nobody there, none");
 
@@ -625,6 +629,24 @@ static class BattleChecks
         TurnOf(archer);
         b.MonsterStep();
         expect(b.Active == archer && b.Crowd(archer) == 0 && !archer.Acted, "but get clear first if they can");
+    }
+
+    /// <summary>Only a shield in hand lets someone brace.</summary>
+    static void Bracing(string levels, Action<bool, string> expect)
+    {
+        bool Braces(string name, string? shield, bool torch)
+        {
+            var g = NewGame(levels, Classic(), 0, 5, 4, 3);
+            var who = g.Party.Find(c => c.Name == name)!;
+            (who.Shield, who.Weapon) = (shield, name == "Fighter" ? "Short Sword" : null);
+            g.PassTorch(torch ? g.Party.IndexOf(who) : g.Party.FindIndex(c => c.Name == "Healer"));
+            var b = Start(g, Group(4, 4, "goblin", "goblin"), Dir.West);
+            for (int i = 0; i < 20 && b.Active.Hero != who; i++) b.EndTurn();
+            return b.Brace() && b.Active is { Braced: true, CanMove: false, CanAct: true };
+        }
+        expect(Braces("Fighter", "Wooden Shield", false) && !Braces("Fighter", null, false), "a fighter can brace with a shield, and still attack, but not without one");
+        expect(Braces("Wizard", "Wooden Shield", false) && !Braces("Wizard", null, false), "so can a wizard");
+        expect(!Braces("Fighter", "Wooden Shield", true), "a shield put away to hold the torch is no help");
     }
 
     /// <summary>Firebolt is free, and Star Darts never miss.</summary>
@@ -638,10 +660,10 @@ static class BattleChecks
         void WizardsTurn() { do b.EndTurn(); while (b.Active != wizard); foreach (var f in b.Foes) f.Hp = f.MaxHp; }
         WizardsTurn();
         var foes = b.Foes.Where(f => b.ValidTarget(wizard, darts, f.X, f.Y)).ToList();
-        expect(foes.Count >= 2 && mage.Magic == 7 && mage.Weapon == "Staff", "the ready-made Wizard has 7 magic and a staff");
+        expect(foes.Count >= 2 && mage.CastsLeft("Intellect", 1) == 3 && mage.Weapon == null, "the ready-made Wizard has 3 casts, and empty hands");
 
-        mage.Magic = 0;
-        expect(b.SpellOdds(wizard, bolt, foes[0]) is { Low: 4, High: 6 } && b.Cast(bolt, foes[0].X, foes[0].Y) && mage.Magic == 0, "Firebolt does 4-6, and can be cast with no magic left");
+        mage.Exhaust();
+        expect(b.SpellOdds(wizard, bolt, foes[0]) is { Low: 3, High: 5 } && b.Cast(bolt, foes[0].X, foes[0].Y) && mage.AllCastsLeft == 0, "Firebolt does 3-5, and can be cast with no casts left");
         WizardsTurn();
         expect(!b.Cast(darts, foes[0].X, foes[0].Y) && !wizard.Acted, "Star Darts can't");
 
@@ -649,32 +671,34 @@ static class BattleChecks
         for (int i = 0; i < 200; i++)
         {
             WizardsTurn();
-            (mage.Magic, foes[0].Braced) = (7, true);       // and with enemies close by, which spoils other shots
+            mage.CastsUsed.Clear();
+            foes[0].Braced = true;       // and with enemies close by, which spoils other shots
             for (int n = 0; n < 3; n++) { int hp = foes[0].Hp; if (!b.Cast(darts, foes[0].X, foes[0].Y) || foes[0].Hp == hp) missed++; }
             least = Math.Min(least, foes[0].MaxHp - foes[0].Hp); most = Math.Max(most, foes[0].MaxHp - foes[0].Hp);
         }
-        expect(missed == 0 && (least, most) == (6, 9) && mage.Magic == 5, $"600 star darts never missed, did {least}-{most} for three, and cost 2 magic each time");
+        expect(missed == 0 && (least, most) == (6, 6) && mage.AllCastsLeft == 2, $"600 star darts never missed, did {least}-{most} for three, and used one cast each time");
         expect(!b.Cast(darts, foes[0].X, foes[0].Y) && !b.Cast(bolt, foes[0].X, foes[0].Y), "three darts are all there is in a turn");
 
         WizardsTurn();
-        mage.Magic = 2; foes[0].Hp = 1;
+        foes[0].Hp = 1;
         b.Cast(darts, foes[0].X, foes[0].Y);
         expect(!foes[0].Standing && wizard.Darts == 2 && b.Cast(darts, foes[1].X, foes[1].Y) && foes[1].Hp < foes[1].MaxHp, "when one enemy falls, the other darts can go elsewhere");
         expect(!b.Cast(bolt, foes[1].X, foes[1].Y) && !b.Attack(foes[1]), "but the wizard can't do anything else in between");
         wizard.StepsLeft = 0;
         expect(!b.Finished, "the turn waits for the last dart");
+        mage.Exhaust();
         WizardsTurn();
         expect(wizard.Darts == 0 && !b.CanCast(wizard, darts), "darts not thrown are lost");
 
         // The same thing with keys, as a player would.
-        mage.Magic = 7;
+        mage.CastsUsed.Clear();
         var view = new BattleView(g);
         int key = mage.Spells.ToList().IndexOf(darts);
         view.Key(Keys.D1 + key);
         view.Key(Keys.F); view.Key(Keys.F);
         bool one = wizard.Darts == 1;
         view.Key(Keys.Escape); view.Key(Keys.D1 + key); view.Key(Keys.F);
-        expect(one && wizard.Darts == 0 && mage.Magic == 5 && b.Foes.Sum(f => f.MaxHp - f.Hp) is >= 6 and <= 9 + 18, "F throws each dart, even after stopping to think");
+        expect(one && wizard.Darts == 0 && mage.AllCastsLeft == 2 && b.Foes.Sum(f => f.MaxHp - f.Hp) is >= 6 and <= 9 + 18, "F throws each dart, even after stopping to think");
     }
 
     /// <summary>Plays one hero's turn sensibly, if not brilliantly.</summary>
@@ -683,9 +707,30 @@ static class BattleChecks
         var u = b.Active;
         var c = u.Hero!;
         var foes = b.Foes.Where(f => f.Standing).ToList();
-        foreach (var s in c.Spells.Where(s => b.CanCast(u, s)).OrderByDescending(s => s.Harms ? s.Cost : 99))
+        foreach (var s in c.Spells.Where(s => b.CanCast(u, s)).OrderByDescending(s => s.Harms ? s.Free ? 0 : s.Level * 10 + s.Area : 99))
         {
-            if (s.Kind == "heal")
+            if (s is { Kind: "heal", Area: > 0 })
+            {
+                if (b.Heroes.Count(h => !h.Gone && !h.Hero!.Dead && h.Hp * 5 <= h.MaxHp * 3) >= 2 && b.Cast(s, u.X, u.Y)) return;
+            }
+            else if (s is { Kind: "ward", Area: > 0 })
+            {
+                if (b.Caught(s, u.X, u.Y) is { Count: >= 3 } near && near.All(h => h.Warded == 0) && foes.Any(f => b.Crowd(f) > 0) && b.Cast(s, u.X, u.Y)) return;
+            }
+            else if (s is { Area: > 0, Range: > 0 })
+            {
+                // A blast or dread, where it catches at least two enemies and no friends.
+                var spot = foes.SelectMany(f => Enumerable.Range(0, 25).Select(i => (X: f.X + i % 5 - 2, Y: f.Y + i / 5 - 2))).Distinct().Where(t => b.ValidTarget(u, s, t.X, t.Y))
+                    .Select(t => (t.X, t.Y, Worth: b.Caught(s, t.X, t.Y).Sum(x => x.IsHero ? -9 : 1))).OrderByDescending(t => t.Worth).FirstOrDefault();
+                if (spot.Worth >= 2 && (s.Harms || u.Hp * 2 > u.MaxHp) && b.Cast(s, spot.X, spot.Y)) return;
+            }
+            else if (s.Hexes && s.Level > 1)
+            {
+                // Only worth it on something big.
+                var brute = foes.Where(f => f.MaxHp >= 40 && f.Charms.Count == 0 && b.ValidTarget(u, s, f.X, f.Y)).MaxBy(f => f.Hp);
+                if (brute != null && b.Cast(s, brute.X, brute.Y)) return;
+            }
+            else if (s.Kind == "heal")
             {
                 var hurt = b.Heroes.Where(h => !h.Gone && !h.Hero!.Dead && h.Hp * 2 <= h.MaxHp && b.ValidTarget(u, s, h.X, h.Y)).MinBy(h => h.Hp);
                 if (hurt != null && b.Cast(s, hurt.X, hurt.Y)) return;

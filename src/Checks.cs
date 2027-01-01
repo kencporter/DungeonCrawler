@@ -62,11 +62,15 @@ static class Checks
         EditorChecks.Run(levels, Expect, shots);
         TownChecks.Run(levels, Expect, shots);
         LevelChecks.Run(levels, Expect, shots);
+        SpellChecks.Run(levels, Expect, shots);
         Screens(levels, shots);
         g = new Game(levels, Party.ReadyMade());
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var r = new Renderer();
         for (int i = 0; i < 60; i++) r.Render(g, MainForm.CameraFor(g) with { Angle = i * 0.1 }, 1000, 660, 0);
+        Size large = MainForm.StartSize(new Size(5120, 2088)), laptop = MainForm.StartSize(new Size(1366, 728));
+        Expect(large == new Size(2560, 1600) && laptop.Width < 1366 && laptop.Height < 700, $"the window starts at {large.Width}x{large.Height}, or smaller to fit the screen ({laptop.Width}x{laptop.Height} on a small laptop)");
+        using (var icon = MainForm.GameIcon()) Expect(icon.Width > 0, "the window has the torch icon");
         Console.WriteLine($"average frame: {sw.Elapsed.TotalMilliseconds / 60:0.0} ms");
         Console.WriteLine(failures == 0 ? "All checks passed." : $"{failures} FAILED");
         return failures;
@@ -81,9 +85,12 @@ static class Checks
 
         var n = new Character { Name = "Test" };
         for (int i = 0; i < 20; i++) n.AdjustAttribute("Strength", 1);
-        Expect(n.Attribute("Strength") == 8 && n.AttributePointsLeft == 2, "attributes stop at the limit and cost more past 6");
+        Expect(n.Attribute("Strength") == 7 && n.AttributePointsLeft == 2, "a new character's attributes stop at 7, and cost more past 6");
         for (int i = 0; i < 20; i++) n.AdjustAttribute("Agility", 1);
         Expect(n.AttributePointsLeft == 0 && n.Attribute("Agility") == 6, "points cannot be overspent");
+        var veteran = new Character { Name = "Old", Attributes = new() { ["Strength"] = 8, ["Endurance"] = 6 }, ExtraAttributePoints = 2 };
+        Expect(veteran.AttributePointsLeft == 0 && !veteran.CanRaise(0) && veteran.Attribute("Strength") == 8, "a character made before that limit keeps an 8");
+        veteran.Level = 2; Expect(!n.CanRaise(0) && n.AttributeLimit == 7 && veteran.AttributeLimit == 10, "and the limit is gone from level 2");
         n.AdjustSkill("Shields", 1); n.AdjustSkill("Bludgeons", 1); n.AdjustSkill("Bludgeons", 1);
         Expect(n.Skill("Bludgeons") == 1 && n.SkillPointsLeft == 1, "a second rank costs 2 points");
         n.Outfit();
@@ -91,21 +98,34 @@ static class Checks
         Expect(n.TorchStows() == "Wooden Shield" && n.Hands(true) is ({ Name: "Mace" }, null), "a torch replaces a shield, not a one-handed weapon");
         var mage = new Character { Name = "Mage", Skills = new() { ["Bludgeons"] = 1 } };
         mage.Outfit();
+        Expect(mage.Weapon == null && made.All(c => !c.Pack.Contains("Cudgel") && !c.Pack.Contains("Staff")), "nobody starts with a cudgel or a staff");
+        var mender = new Character { Name = "Mender", Attributes = new() { ["Spirit"] = 7, ["Strength"] = 5 }, Skills = new() { ["Restoration"] = 1, ["Bludgeons"] = 1 } };
+        mender.Outfit(); Expect(mender.Pack.Order().SequenceEqual(["Mace", "Travel Clothes"]) && mender.Weapon == "Mace", "a healer trained in Bludgeons starts with just a mace");
+        mage.Pack.Add("Staff"); mage.Weapon = "Staff";
         Expect(mage.Weapon == "Staff" && mage.Blocks(false) == 1 && mage.Blocks(true) == 0, "a staff blocks 1, but not while holding a torch");
         Expect(mage.Sidearm(false) == null && mage.Lacks(Rules.Current.Item("Sling")!) is ["Ranged 1"] && mage.Lacks(Rules.Current.Item("Mace")!) is ["Strength 5"], "a sling takes training, and a mace takes some strength");
-        Expect(made.All(c => c.Pack.Contains("Sling") == c.Skill("Ranged") > 0), "so only those trained in Ranged start with one");
+        Expect(made.All(c => !c.Pack.Contains("Sling") && c.Pack.Contains("Shortbow") == c.Skill("Ranged") > 0), "nobody starts with a sling, and those trained in Ranged have a bow");
         mage.Pack.Add("Plate Armor"); mage.ToggleEquip(Rules.Current.Item("Plate Armor")!);
         Expect(mage.Armor == "Plate Armor", "anyone can put on anything");
         var dabbler = new Character { Name = "Dabbler", Skills = new() { ["Elemental"] = 1, ["Hexes"] = 1 } };
-        Expect(dabbler.SpellsKnown == 0 && !dabbler.Spells.Any() && dabbler.MaxMagic == 0 && dabbler.SpellsMissed == 2, "average Intellect and Spirit allow no spells, whatever the skills");
-        dabbler.Attributes["Spirit"] = 5; Expect(dabbler.Spells.Count() == 1 && dabbler.MaxMagic > 0, "one point more allows one");
-        dabbler.Attributes["Intellect"] = 6; Expect(dabbler.Spells.Count() == 2 && dabbler.SpellsMissed == 0, "and the higher of the two counts");
-        var known = Enumerable.Range(2, 7).Select(v => new Character { Attributes = new() { ["Intellect"] = v } }.SpellsKnown);
+        dabbler.PickFirst(); Expect(dabbler.FirstSpells == 0 && !dabbler.Spells.Any() && dabbler.AllCasts == 0, "average Intellect and Spirit allow no spells, whatever the skills");
+        dabbler.Attributes["Spirit"] = 5; dabbler.PickFirst(); Expect(dabbler.Spells.Count() == 1, "one point more allows one");
+        dabbler.Attributes["Intellect"] = 6; dabbler.PickFirst(); Expect(dabbler.Spells.Count() == 2, "and the higher of the two counts");
+        var known = Enumerable.Range(2, 7).Select(v => new Character { Attributes = new() { ["Intellect"] = v } }.FirstSpells);
         Expect(known.SequenceEqual([0, 0, 0, 1, 2, 4, 6]), "points that cost double give two spells");
-        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.SpellsKnown}")) == "0/0 0/0 3/4 3/6", "the ready-made party keeps its spells, and the Fighter and Thief have none");
+        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.FirstSpells}")) == "0/0 0/0 3/4 3/4", "the ready-made party keeps its spells, and the Fighter and Thief have none");
         n.Skills["Bludgeons"] = 2; n.Outfit();
         Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
+
+        // Armor takes some strength, which not everyone can spare.
+        Character Wearer(int strength) { var c = new Character { Name = "Wearer", Attributes = new() { ["Strength"] = strength }, Skills = new() { ["Armor"] = 1 } }; c.Outfit(); if (!c.Pack.Contains("Leather Armor")) c.Pack.Add("Leather Armor"); c.Armor = "Leather Armor"; return c; }
+        Character weak = Wearer(4), able = Wearer(5);
+        Expect((able.SpellFailure(false), able.ArmorSteps) == (0, 0) && (weak.SpellFailure(false), weak.ArmorSteps) == (15, 1) && weak.Armor == "Leather Armor", "leather needs Strength 5; without it, it can be worn but costs a step and spoils some spells");
+        weak.Outfit(); able.Outfit();
+        Expect(weak.Armor != "Leather Armor" && !weak.Pack.Contains("Leather Armor") && able.Armor == "Leather Armor", "so new characters too weak for it don't start with it");
+        Expect(weak.OutOfReach is ["Leather Armor (Strength 5)"] && able.OutOfReach.Count == 0, "and the creation screen says what it would take");
+        Expect(able.Lacks(Rules.Current.Item("Studded Leather")!) is ["Strength 6"], "and studded leather needs Strength 6");
 
         var old = Party.ReadyMade();
         old[0].Skills = new() { ["Heavy Weapons"] = 1, ["Shields"] = 1 }; old[0].Pack = ["Cudgel", "Maul", "Wooden Shield"]; old[0].Weapon = "Maul";
@@ -164,6 +184,9 @@ static class Checks
         }
         var normal = new Size(1280, 800);
         Shot("20-title", normal, ui => MainForm.DrawTitle(ui, new Screen(), g, 1, true, "", () => { }, () => { }, () => { }));
+        var explorer = new Game(levels, Party.ReadyMade());
+        explorer.Turn(0);
+        Shot("20-explore-large", new Size(2560, 1600), ui => new Screen().Draw(ui, explorer, MainForm.CameraFor(explorer), 1, Overlay.None, 0, _ => { }));
         Shot("29-start", normal, ui => StartScreen.Draw(ui, true, () => { }, () => { }, () => { }));
         Shot("29-start-small", new Size(884, 600), ui => StartScreen.Draw(ui, true, () => { }, () => { }, () => { }));
         var magic = new CreateScreen(_ => { }, () => { });
@@ -171,6 +194,16 @@ static class Checks
         for (int i = 0; i < Rules.Current.Attributes.Count + Rules.Current.Skills.FindIndex(s => s.Name == "Elemental"); i++) magic.Key(Keys.Down);
         magic.Key(Keys.Right);
         Shot("21-create-no-spells-small", new Size(884, 600), magic.Draw);
+        var frail = new CreateScreen(_ => { }, () => { });
+        foreach (char ch in "Frail") frail.Type(ch);
+        foreach (string skill in new[] { "Bludgeons", "Armor", "Restoration" })
+        {
+            int row = Rules.Current.Attributes.Count + Rules.Current.Skills.FindIndex(s => s.Name == skill);
+            while (frail.Focus != row) frail.Key(Keys.Down);
+            frail.Key(Keys.Right);
+        }
+        Shot("21-create-weak", new Size(2560, 1600), frail.Draw);
+        Shot("21-create-weak-small", new Size(884, 600), frail.Draw);
         Shot("21-create", normal, blank.Draw);
         Shot("22-create-ready-small", new Size(884, 600), full.Draw);
         Shot("23-party", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { }));

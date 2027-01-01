@@ -7,9 +7,13 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
     List<Character> party = Party.Blank();
     int current, focus;     // focus: attributes first, then skills
 
+    public int Focus => focus;
+
     static Rules R => Rules.Current;
-    static int Rows => PointsView.Rows;
     Character Who => party[current];
+    // Spells follow the skills, once a school has opened some.
+    List<Spell> Open => R.Spells.Where(Who.Opened).ToList();
+    int Rows => PointsView.Rows + Open.Count;
     bool Ready => party.All(c => Party.Problem(c) == null);
 
     static bool Untouched(Character c) => c.Name.Trim() == "" && c.AttributePointsLeft == R.AttributePoints && c.SkillPointsLeft == R.SkillPoints
@@ -25,8 +29,12 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
     void Adjust(int row, int by)
     {
         focus = row;
-        Who.Adjust(row, by);
+        if (row < PointsView.Rows) { Who.Adjust(row, by); Who.PickFirst(); }
+        else if (Open[row - PointsView.Rows] is var s && Who.Learned.Contains(s.Name) == by < 0) Switch(s);
     }
+
+    bool CanSwitch(Spell s) => Who.Learned.Contains(s.Name) || Who.Learned.Count < Who.FirstSpells;
+    void Switch(Spell s) { if (!Who.Learned.Remove(s.Name) && CanSwitch(s)) Who.Learned.Add(s.Name); }
 
     void Begin()
     {
@@ -59,6 +67,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
 
     public void Draw(Ui ui)
     {
+        focus = Math.Min(focus, Rows - 1);
         ui.G.Clear(Ui.BackColor);
         float pad = ui.Pad, w = ui.Size.Width, h = ui.Size.Height, line = ui.Body.Height * 1.32f, y = pad;
         ui.Text("Create your party", ui.Title, ui.Gold, new RectangleF(pad, y, w - 2 * pad, ui.Title.Height));
@@ -73,11 +82,11 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         }
         y += line * 1.2f + pad;
 
-        ui.Text("Name", ui.Bold, ui.Gold, new RectangleF(pad, y, 80, line));
+        ui.Text("Name", ui.Bold, ui.Gold, new RectangleF(pad, y, ui.Body.Size * 5, line));
         var box = new RectangleF(pad + ui.Body.Size * 5, y, ui.Body.Size * 18, line);
         ui.G.FillRectangle(ui.Raised, box);
         ui.Text(Who.Name + "|", ui.Body, ui.Ink, box);
-        ui.Text("just start typing", ui.Small, ui.Faded, new RectangleF(box.Right + pad, y, 300, line));
+        ui.Text("just start typing", ui.Small, ui.Faded, new RectangleF(box.Right + pad, y, ui.Body.Size * 18, line));
         ui.Text("The first two walk in front. You can change that later.", ui.Small, ui.Faded, new RectangleF(pad * 3 + (w - 3 * pad) / 2, y, (w - 5 * pad) / 2, line));
         y += line + pad;
 
@@ -88,14 +97,21 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         PointsView.Draw(ui, left, right, Who, focus, i => focus = i, Adjust);
 
         // What these choices add up to.
-        var preview = new Character { Name = Who.Name, Attributes = Who.Attributes, Skills = Who.Skills };
+        var preview = new Character { Name = Who.Name, Attributes = Who.Attributes, Skills = Who.Skills, Learned = Who.Learned };
         preview.Outfit();
-        float fy = left.Top + (R.Attributes.Count + 2) * row + pad;
+        float fy = left.Top + (R.Attributes.Count + 1) * row + pad;
+        var open = Open;
+        if (open.Count > 0)
+        {
+            string known = Who.FirstSpells == 0 ? "none without more Intellect or Spirit" : Who.FirstSpellsLeft > 0 ? $"{Who.FirstSpellsLeft} to choose" : Who.FirstSpells < open.Count ? $"{Who.FirstSpells} at most" : "";
+            PointsView.DrawSpells(ui, RectangleF.FromLTRB(left.Left, fy, left.Right, left.Bottom), row, known, Who, open, focus - PointsView.Rows, i => focus = PointsView.Rows + i, Switch, CanSwitch);
+            fy += (open.Count + 1) * row + pad / 2;
+        }
         foreach (var text in new[]
                  {
-                     $"Health: {preview.MaxHp}", preview.SpellsMissed > 0 ? $"Spells: {(preview.Spells.Any() ? string.Join(", ", preview.Spells.Select(s => s.Name)) + ", but more" : "none, magic")} needs Intellect or Spirit"
-                         : preview.Spells.Any() ? $"Spells: {string.Join(", ", preview.Spells.Select(s => s.Name))} (can know {preview.SpellsKnown})" : $"Spells they can know: {preview.SpellsKnown}", $"Damage blocked: {preview.Blocks(false)}",
-                     $"Starts with: {string.Join(", ", preview.Pack)}"
+                     $"Health: {preview.MaxHp}     Damage blocked: {preview.Blocks(false)}{(preview.AllCasts > 0 ? $"     Casts: {preview.AllCasts}" : "")}",
+                     $"Starts with: {string.Join(", ", preview.Pack)}",
+                     preview.OutOfReach.Count > 0 ? $"Would need more for: {string.Join(", ", preview.OutOfReach)}" : ""
                  })
         {
             if (fy + row > left.Bottom) break;
@@ -105,13 +121,13 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
 
         // The highlighted row in full, then the buttons.
         y = bottom + pad;
-        ui.Text(PointsView.About(Who, focus), ui.Body, ui.Ink, new RectangleF(pad, y, w - 2 * pad, line));
+        ui.Text(focus < PointsView.Rows ? PointsView.About(Who, focus) : PointsView.About(open[focus - PointsView.Rows]), ui.Body, ui.Ink, new RectangleF(pad, y, w - 2 * pad, line));
         y += line * 1.25f;
 
         float bw = Math.Min(ui.Body.Size * 13, (w - 5 * pad) / 5);
         ui.Button("Back", new RectangleF(pad, y, bw, line * 1.25f), cancel);
         ui.Button(party.All(Untouched) ? "Ready-made party" : "Fill empty places", new RectangleF(pad * 2 + bw, y, bw, line * 1.25f), UseReadyMade, party.Any(Untouched));
-        ui.Button("Enter the dungeon", new RectangleF(w - pad - bw, y, bw, line * 1.25f), Begin, Ready);
+        ui.Button("Gather in town", new RectangleF(w - pad - bw, y, bw, line * 1.25f), Begin, Ready);
         int next = party.FindIndex(c => Party.Problem(c) != null);
         string status = next < 0 ? "Everyone is ready." : $"{(party[next].Name.Trim() == "" ? $"Character {next + 1}" : party[next].Name)} {Party.Problem(party[next])}.";
         ui.Centre(status, ui.Body, next < 0 ? ui.Gold : ui.Faded, new RectangleF(pad * 3 + bw * 2, y, w - 5 * pad - bw * 3, line * 1.25f));

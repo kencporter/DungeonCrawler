@@ -19,7 +19,7 @@ static class SheetView
         ui.Button("Close", new RectangleF(area.Right - pad - b * 3, y, b * 3, b), () => show(-1));
         y += ui.Title.Height + pad;
         var (main, off) = c.Hands(torch);
-        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {(main == null ? "1" : c.DamageRange(main))} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     {(c.MaxMagic > 0 ? $"Magic {c.Magic}/{c.MaxMagic}     " : "")}{(c.SpellsKnown > 0 ? $"Knows {c.Spells.Count()} of {c.SpellsKnown} spells" : "")}",
+        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {(main == null ? "1" : c.DamageRange(main))} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     {(c.AllCasts > 0 ? $"Casts left: {c.CastList}" : "")}",
             ui.Body, ui.Ink, new RectangleF(x, y, area.Width - pad * 3, ui.Body.Height));
         y += ui.Body.Height + pad;
 
@@ -77,14 +77,14 @@ static class SheetView
         // Spells go under the attributes, where there is room.
         x = area.Left + pad * 1.5f; y = top + line * (r.Attributes.Count + 1.5f);
         if (!c.Spells.Any()) return;
+        line = Math.Min(line, (area.Bottom - y - pad / 2) / (c.Spells.Count() + 1));
         Line(x, "Spells", ui.Bold, ui.Gold);
         foreach (var s in c.Spells)
         {
-            if (y + line > area.Bottom) return;
-            Line(x, $"{s.Name} ({s.Price})", ui.Body, ui.Ink);
-            if (s.Kind != "heal") continue;
-            ui.Button("Cast on the worst hurt", new RectangleF(x, y, column, line), () => game.Mend(member, s), game.Battle == null && c.Magic >= s.Cost && !c.Dead);
-            y += line * 1.2f;
+            float cast = ui.Body.Size * 4;
+            if (s.Explores) ui.Button("Cast", new RectangleF(x + column - cast, y + 1, cast, line - 2), () => game.Cast(member, s), game.CanCast(member, s));
+            ui.Text($"{s.Name} ({(s.Free ? "free" : $"level {s.Level}")})", ui.Body, ui.Ink, new RectangleF(x, y, column - (s.Explores ? cast : 0), line));
+            y += line;
         }
     }
 }

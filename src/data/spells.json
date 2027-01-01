@@ -1,11 +1,39 @@
-// kind: damage, darts, heal, ward, slow or blink. Known once the skill reaches the rank. A spell that costs 0 can be cast all day.
-// steady spells work just as well with an enemy beside the caster. The others may be spoiled, and can't be aimed at that enemy.
-// darts always hit, are aimed one by one, and count says how many there are.
+// level is the rank in the skill that opens a spell. Each one uses a cast of its own level, except free ones, which can be cast all day.
+// kind is what it does:
+//   damage, darts        hurt enemies. Darts always hit, are aimed one by one, and count says how many there are. also: "slow" slows whoever is hit, "jump" strikes a second enemy.
+//   heal                 power is how much, plus a little for Spirit
+//   ward, thorns, hold   protect an ally for a few rounds. power is how much thorns hurt.
+//   slow, blind, weaken, dread, sleep   hinder an enemy
+//   blink, swap, ice, wind   move the caster, swap two people, block count tiles, give an ally another turn
+//   reveal, light        for exploring. power is how far in squares, or how long in turns.
+// range 0 works around the caster, without aiming. area reaches everyone that many tiles around; harmful ones catch friends too, except dread.
+// steady spells work just as well with an enemy beside the caster. The others may be spoiled, and harmful ones can't be aimed at that enemy.
+// verb is how the log describes a hit.
 [
-  { "name": "Firebolt",  "skill": "Elemental",   "attribute": "Intellect", "rank": 1, "cost": 0, "kind": "damage", "power": 3, "range": 9, "steady": true, "about": "Burns one enemy. Armor doesn't help them." },
-  { "name": "Star Darts", "skill": "Arcane",     "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "darts",  "power": 2, "range": 9, "count": 3, "steady": true, "about": "Three darts of light that never miss, even in the dark. Armor doesn't help. Aim each where you like." },
-  { "name": "Blink",     "skill": "Arcane",      "attribute": "Intellect", "rank": 1, "cost": 2, "kind": "blink",  "power": 0, "range": 6, "steady": true, "about": "Step instantly to any empty tile you can see." },
-  { "name": "Mend",      "skill": "Restoration", "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "heal",   "power": 8, "range": 5, "about": "Heals an ally, and gets the fallen back on their feet." },
-  { "name": "Ward",      "skill": "Warding",     "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "ward",   "power": 0, "range": 6, "about": "An ally blocks 3 more damage from each hit, for 3 rounds." },
-  { "name": "Slow",      "skill": "Hexes",       "attribute": "Spirit",    "rank": 1, "cost": 2, "kind": "slow",   "power": 0, "range": 7, "about": "An enemy moves 2 fewer steps and hits less often, for 3 rounds." }
+  { "name": "Firebolt",   "skill": "Elemental",   "attribute": "Intellect", "level": 1, "free": true, "kind": "damage", "power": 3, "range": 9, "steady": true, "verb": "burns", "about": "Burns one enemy. Armor doesn't help them." },
+  { "name": "Star Darts", "skill": "Arcane",      "attribute": "Intellect", "level": 1, "kind": "darts",  "power": 2, "range": 9, "count": 3, "steady": true, "about": "Three darts of light that never miss, even in the dark. Armor doesn't help. Aim each where you like." },
+  { "name": "Blink",      "skill": "Arcane",      "attribute": "Intellect", "level": 1, "kind": "blink",  "range": 6, "steady": true, "about": "Step instantly to any empty tile you can see." },
+  { "name": "Mend",       "skill": "Restoration", "attribute": "Spirit",    "level": 1, "kind": "heal",   "power": 8, "range": 5, "about": "Heals an ally, and gets the fallen back on their feet." },
+  { "name": "Ward",       "skill": "Warding",     "attribute": "Spirit",    "level": 1, "kind": "ward",   "range": 6, "about": "An ally blocks 3 more damage from each hit, for 3 rounds." },
+  { "name": "Slow",       "skill": "Hexes",       "attribute": "Spirit",    "level": 1, "kind": "slow",   "range": 7, "about": "An enemy moves 2 fewer steps and hits less often, for 3 rounds." },
+
+  { "name": "Frost Grip",     "skill": "Elemental",   "attribute": "Intellect", "level": 2, "kind": "damage", "power": 7, "range": 8, "also": "slow", "verb": "freezes", "about": "Hurts one enemy and slows them for 3 rounds." },
+  { "name": "Arc",            "skill": "Elemental",   "attribute": "Intellect", "level": 2, "kind": "damage", "power": 7, "range": 8, "also": "jump", "verb": "shocks", "about": "Lightning that strikes one enemy, then jumps to another within 3 tiles." },
+  { "name": "Wayfinding",     "skill": "Arcane",      "attribute": "Intellect", "level": 2, "kind": "reveal", "power": 4, "about": "Draws the map for 4 squares around you, walls and all. For exploring, not for fights." },
+  { "name": "Mending Touch",  "skill": "Restoration", "attribute": "Spirit",    "level": 2, "kind": "heal",   "power": 18, "range": 1, "steady": true, "about": "Heals someone right beside you, and by a lot. Enemies close by don't spoil it." },
+  { "name": "Lantern",        "skill": "Warding",     "attribute": "Spirit",    "level": 2, "kind": "light",  "power": 150, "about": "A light as bright as a torch that follows you for 150 turns, and leaves everyone's hands free." },
+  { "name": "Thorns",         "skill": "Warding",     "attribute": "Spirit",    "level": 2, "kind": "thorns", "power": 4, "range": 6, "about": "Whoever strikes at an ally up close gets hurt, hit or miss, for 3 rounds." },
+  { "name": "Blind",          "skill": "Hexes",       "attribute": "Spirit",    "level": 2, "kind": "blind",  "range": 7, "about": "An enemy misses most of the time, for 3 rounds." },
+  { "name": "Weaken",         "skill": "Hexes",       "attribute": "Spirit",    "level": 2, "kind": "weaken", "range": 7, "about": "An enemy's hits do half damage, for 3 rounds." },
+
+  { "name": "Fire Burst",       "skill": "Elemental",   "attribute": "Intellect", "level": 3, "kind": "damage", "power": 8, "range": 9, "area": 1, "verb": "burns", "about": "Burns everyone in a 3 by 3 area, friends too. Those who duck still take half." },
+  { "name": "Ice Wall",         "skill": "Elemental",   "attribute": "Intellect", "level": 3, "kind": "ice",    "range": 8, "count": 5, "about": "Raises a wall of ice, 5 tiles wide, for 3 rounds. Nothing gets past it or shoots through." },
+  { "name": "Trade Places",     "skill": "Arcane",      "attribute": "Intellect", "level": 3, "kind": "swap",   "range": 9, "steady": true, "about": "Any two people you can see change places, friend or enemy." },
+  { "name": "Star Storm",       "skill": "Arcane",      "attribute": "Intellect", "level": 3, "kind": "darts",  "power": 2, "range": 9, "count": 6, "steady": true, "about": "Six star darts instead of three. They never miss." },
+  { "name": "Circle of Mending", "skill": "Restoration", "attribute": "Spirit",   "level": 3, "kind": "heal",   "power": 8, "area": 99, "about": "Heals the whole party, the fallen too, wherever they are." },
+  { "name": "Second Wind",      "skill": "Restoration", "attribute": "Spirit",    "level": 3, "kind": "wind",   "range": 6, "about": "An ally takes another turn, right after yours." },
+  { "name": "Shield Circle",    "skill": "Warding",     "attribute": "Spirit",    "level": 3, "kind": "ward",   "area": 3, "about": "You and every ally within 3 tiles block 3 more damage from each hit, for 3 rounds." },
+  { "name": "Hold the Line",    "skill": "Warding",     "attribute": "Spirit",    "level": 3, "kind": "hold",   "range": 6, "about": "Enemies who come beside an ally can't move on, for 3 rounds. One person can hold a doorway." },
+  { "name": "Dread",            "skill": "Hexes",       "attribute": "Spirit",    "level": 3, "kind": "dread",  "range": 8, "area": 2, "about": "Enemies within 2 tiles of a spot run away for 2 rounds. Those who leave the fight take their gold. Skeletons and oozes feel no fear." },
+  { "name": "Sleep",            "skill": "Hexes",       "attribute": "Spirit",    "level": 3, "kind": "sleep",  "range": 7, "about": "An enemy sleeps for 3 rounds, or until somebody hurts it, once in a fight. Skeletons and oozes never sleep." }
 ]

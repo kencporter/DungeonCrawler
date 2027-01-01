@@ -3,9 +3,9 @@
   // Weapons, armor, spells and monsters each have their own file beside this one.
 
   "startAttribute": 4,          // what each attribute begins at
-  "attributePoints": 8,         // points to spend on a new character
+  "attributePoints": 6,         // points to spend on a new character
   "minAttribute": 2,            // lowering an attribute gives its points back
-  "maxStartAttribute": 8,
+  "maxStartAttribute": 7,       // a new character can go no higher, which leaves something to grow into
   "expensiveFrom": 6,           // raising an attribute beyond this costs 2 points instead of 1
 
   "skillPoints": 3,             // rank 1 costs 1 point, rank 2 costs 2 more, and so on
@@ -20,14 +20,16 @@
     "skillPoints": 3,
     "maxAttribute": 10,
     "rankAt": [1, 1, 3, 5, 7],  // the level that opens each skill rank
-    "lessXp": 25                // percent less for each level above a monster's own
+    "lessXp": 25,               // percent less for each level above a monster's own
+    "spellChangeGold": 20       // to swap a known spell, after the free change each level gives
   },
 
   "baseHp": 10,
   "hpPerEndurance": 3,
-  "baseSpellsKnown": 0,         // plus 1 for each point spent on Intellect or Spirit (whichever is higher), so costly points give more
+  "baseSpellsKnown": 0,         // for new characters, plus 1 for each point spent on Intellect or Spirit (whichever is higher). Each level adds 1.
   "torchSteps": 150,
   "torches": 3,
+  "startGold": 30,
   "torchPrice": 5,
 
   // The chance each turn, in percent, that monsters notice the party.
@@ -43,9 +45,6 @@
     "least": 5
   },
 
-  // Magic: only characters with a rank in some school of magic have any.
-  "baseMagic": 3,
-  "magicPerRank": 2,
 
   "combat": {
     "hitBase": 45,              // chance of a solid hit, in percent, when attacker and target are evenly matched
@@ -58,14 +57,21 @@
     "extraStepAt": [6, 9],      // Agility needed for one more step, and another
     "woundedAt": 50,            // percent of health
     "criticalAt": 25,
-    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "darkHit": -20, "bracedHit": -15,
+    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "blindHit": -40, "darkHit": -20, "bracedHit": -15,
     "crowdedHit": -30,          // shooting with an enemy beside you
     "crowdedSpell": 30,         // chance, in percent, that an enemy beside you spoils a spell (steady ones are safe)
     "leaveSteps": 2,            // extra steps to get away from each enemy beside you
     "pointBlankRank": 3,        // the rank in Ranged needed to shoot someone right beside you
     "slowedSteps": 2,
     "wardBlocks": 3,
-    "spellRounds": 3,           // how long wards and hexes last
+    "spellRounds": 3,           // how long wards, hexes and ice last
+    "dreadRounds": 2,
+    "sleepRounds": 3,           // at most; being hurt wakes them sooner
+    "resistedRounds": 1,        // how long a hex lasts on someone who resists it
+    "hexBase": 50,              // chance, in percent, that a hex works when the caster's Spirit matches what the target resists with
+    "hexPerPoint": 5,           // for each point of difference between them
+    "hexPerRank": 5,            // for each rank in Hexes above the spell's level
+    "jumpRange": 3,             // how far lightning jumps to a second enemy, in tiles
     "downRounds": 3,            // how long a fallen character can wait for help
 
     // For each skill rank or attribute point someone is short of what an item needs:
@@ -80,8 +86,8 @@
     { "name": "Agility",    "about": "Dodging, extra steps, acting early in a fight, and bows." },
     { "name": "Endurance",  "about": "More health. Resists poison and other hazards." },
     { "name": "Perception", "about": "Ranged accuracy. Senses monsters, traps and secret doors." },
-    { "name": "Intellect",  "about": "Power of offensive magic. Each point you spend lets you know one more spell." },
-    { "name": "Spirit",     "about": "Power of healing and protection. Each point you spend lets you know one more spell." }
+    { "name": "Intellect",  "about": "Power of offensive magic, and more casts of it. New characters know a spell for each point spent." },
+    { "name": "Spirit",     "about": "Power of healing, protection and hexes, and more casts. New characters know a spell for each point spent." }
   ],
 
   "skills": [
@@ -93,24 +99,24 @@
     { "name": "Stealth",       "attribute": "Agility",    "about": "Slip past monsters, or reach them before they notice you." },
     { "name": "Thievery",      "attribute": "Agility",    "about": "Pick locks and disarm traps." },
     { "name": "Elemental",     "attribute": "Intellect",  "about": "Fire, frost and lightning. Mind where your friends are standing." },
-    { "name": "Arcane",        "attribute": "Intellect",  "about": "Teleport, reveal the map and unravel enemy magic." },
-    { "name": "Restoration",   "attribute": "Spirit",     "about": "Heal wounds, cure poison and bring back the fallen." },
+    { "name": "Arcane",        "attribute": "Intellect",  "about": "Darts that never miss, teleporting and revealing the map." },
+    { "name": "Restoration",   "attribute": "Spirit",     "about": "Heal wounds and bring back the fallen." },
     { "name": "Warding",       "attribute": "Spirit",     "about": "Shields of light, protection and strength for your allies." },
     { "name": "Hexes",         "attribute": "Spirit",     "about": "Slow, blind, weaken and frighten your enemies." }
   ],
 
   // Anything not listed stays at startAttribute, or rank 0. The first two walk in front. look is the color they wear.
   "readyMade": [
-    { "name": "Fighter", "look": 0, "attributes": { "Strength": 8, "Endurance": 6 },
+    { "name": "Fighter", "look": 0, "attributes": { "Strength": 7, "Endurance": 6 },
                          "skills": { "Blades": 1, "Shields": 1, "Armor": 1 },
                          "about": "Tough and strong. Stands in front and protects the others." },
-    { "name": "Thief",   "look": 3, "attributes": { "Perception": 7, "Agility": 6, "Endurance": 6 },
+    { "name": "Thief",   "look": 3, "attributes": { "Perception": 7, "Agility": 6 },
                          "skills": { "Ranged": 1, "Thievery": 1, "Stealth": 1 },
                          "about": "Quick on their feet, and shoots a bow from a distance." },
-    { "name": "Healer",  "look": 1, "attributes": { "Spirit": 7, "Perception": 6, "Intellect": 5, "Strength": 5 },
+    { "name": "Healer",  "look": 1, "attributes": { "Spirit": 7, "Endurance": 5, "Perception": 5 },
                          "skills": { "Restoration": 1, "Warding": 1, "Hexes": 1 },
                          "about": "Heals the wounded, shields allies and slows enemies." },
-    { "name": "Wizard",  "look": 2, "attributes": { "Intellect": 8, "Endurance": 6 },
+    { "name": "Wizard",  "look": 2, "attributes": { "Intellect": 7, "Agility": 6 },
                          "skills": { "Elemental": 1, "Arcane": 1, "Bludgeons": 1 },
                          "about": "Burns enemies from afar, with darts that never miss. Best kept at the back." }
   ]

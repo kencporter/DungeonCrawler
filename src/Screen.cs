@@ -26,7 +26,7 @@ sealed class Screen
     {
         var g = ui.G;
         g.Clear(Ui.BackColor);
-        int pad = ui.Pad, w = ui.Size.Width, h = ui.Size.Height, side = Math.Clamp(w / 4, 200, 460);
+        int pad = ui.Pad, w = ui.Size.Width, h = ui.Size.Height, side = Math.Max(200, Math.Min(w / 4, h * 2 / 5));
         int cards = (int)(ui.Bold.Height + ui.Small.Height * 2.3f + pad * 3), log = (int)(ui.Body.Height * 3.3f + pad);
         var view = Rectangle.FromLTRB(pad, pad, w - side - 2 * pad, h - cards - log - 3 * pad);
         if (view.Width < 50 || view.Height < 50) return;
@@ -87,8 +87,8 @@ sealed class Screen
 
     static readonly string[] BattleHelp =
     [
-        "Arrows  step      F  attack, F again to confirm      1-9  cast      Space  end turn",
-        "B  brace: harder to hit      R  run: move again, no action      H  help the fallen      Esc  menu",
+        "Arrows  step      F  attack, F again to confirm      1-6  cast, 0  more spells      Space  end turn",
+        "B  brace behind a shield      R  run: move again, no action      H  help the fallen      Esc  menu",
         "Gold tiles  escape      Mouse  point for odds, click to act, wheel scrolls the log      P  pace"
     ];
 
@@ -133,7 +133,7 @@ sealed class Screen
         {
             Row($"Level {game.Depth + 1}: {game.Level.Name}", ui.Bold, ui.Gold);
             Row(game.Here.MagicDark ? $"Facing: ???     Turn: {game.Turns}" : $"Facing: {game.Facing}     Turn: {game.Turns}", ui.Body, ui.Ink);
-            Row($"Light: {game.LightName}{(game.Hidden ? "     Hiding" : "")}", ui.Body, ui.Ink);
+            Row($"Light: {game.LightName}{(game.LanternBearer is { } glowing ? $"     Lantern: {glowing.Lantern} turns" : "")}{(game.Hidden ? "     Hiding" : "")}", ui.Body, ui.Ink);
         }
         Row($"Torches: {game.Torches}     Gold: {game.Gold}", ui.Body, ui.Ink);
         var steps = Rules.Current.Leveling.Xp;
@@ -141,7 +141,7 @@ sealed class Screen
         Row(train ? $"XP: {game.Xp}     Ready for level {game.LevelEarned}" : game.LevelEarned > steps.Length ? $"XP: {game.Xp}" : $"XP: {game.Xp} of {steps[game.LevelEarned - 1]} for level {game.LevelEarned + 1}", ui.Body, train ? ui.Gold : ui.Ink);
         y += pad / 2f;
         foreach (var help in overlay == Overlay.Shop ? ["Mouse   click to buy or sell", "1-4   choose who is shopping", "C   character sheet", "B   leave the shop"]
-                 : overlay == Overlay.Train ? ["Up/Down   choose what to learn", "Left/Right   take back or spend a point", "Enter   train for the next level", "1-4   choose who is training", "T   leave the trainers"]
+                 : overlay == Overlay.Train ? ["Up/Down   choose what to learn", "Left/Right   take back or spend a point", "S   spells or skills", "Enter   train for the next level", "1-4   choose who is training", "T   leave the trainers"]
                  : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "B   shop     T   train", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map     L   all messages", "Esc   menu, save and load"]
                  : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",
                      "T   light or put out torch", "1-4   pass the torch", "X   wait a turn     H   hide", "C   character sheet", "M   full map     L   all messages", "Esc   menu, save and load" })
@@ -159,10 +159,10 @@ sealed class Screen
         ui.Text(c.Dead ? "Dead" : c.Hp <= 0 ? "Down" : $"{c.Hp}/{c.MaxHp}", ui.Body, c.Hp * 4 <= c.MaxHp ? ui.Red : ui.Ink, new RectangleF(x + w * 0.72f, y, w * 0.28f, ui.Bold.Height));
         y += ui.Bold.Height + pad / 4;
         ui.Bar(new RectangleF(x, y, w, pad * 0.6f), (double)c.Hp / c.MaxHp, ui.Red);
-        if (c.MaxMagic > 0)
+        if (c.AllCasts > 0)
         {
             using var blue = new SolidBrush(Color.FromArgb(86, 128, 214));
-            ui.Bar(new RectangleF(x, y + pad * 0.65f, w, pad * 0.3f), (double)c.Magic / c.MaxMagic, blue);
+            ui.Bar(new RectangleF(x, y + pad * 0.65f, w, pad * 0.3f), (double)c.AllCastsLeft / c.AllCasts, blue);
         }
         y += pad;
         var (main, off) = c.Hands(torch);

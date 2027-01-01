@@ -35,12 +35,22 @@ sealed class MainForm : Form
         (this.levels, this.savePath) = (levels, savePath);
         backdrop = new Game(levels, Party.ReadyMade());
         Text = "Dungeon Crawler";
-        ClientSize = new Size(1280, 800);
+        Icon = GameIcon();
+        ClientSize = StartSize(System.Windows.Forms.Screen.FromPoint(Cursor.Position).WorkingArea.Size);
         MinimumSize = new Size(900, 640);
         StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = ResizeRedraw = true;
         timer.Tick += (_, _) => Step();
         timer.Start();
+    }
+
+    public static Icon GameIcon() => new(typeof(MainForm).Assembly.GetManifestResourceStream("icon.ico")!);
+
+    /// <summary>Big enough to read on a large screen, but never more than nine tenths of a small one.</summary>
+    public static Size StartSize(Size screen)
+    {
+        double scale = Math.Min(1, Math.Min(screen.Width * 0.9 / 2560, screen.Height * 0.9 / 1600));
+        return new Size((int)(2560 * scale), (int)(1600 * scale));
     }
 
     public static Camera CameraFor(Game g) => new(g.X + 0.5, g.Y + 0.5, (int)g.Facing * Math.PI / 2);
@@ -58,7 +68,7 @@ sealed class MainForm : Form
     {
         try { SaveGame.KeepBackup(savePath); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        Play(new Game(levels, party));
+        Play(Game.Begin(levels, party));
         draft = null;
     }
 

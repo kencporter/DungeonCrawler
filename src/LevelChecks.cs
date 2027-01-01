@@ -64,7 +64,7 @@ static class LevelChecks
         expect(new[] { 1, 2, 3, 4, 5, 6, 7, 12 }.Select(l => Highest(l, "Blades")).SequenceEqual([2, 2, 3, 3, 4, 4, 5, 5]), "ranks 3, 4 and 5 open at levels 3, 5 and 7");
         var master = new Character { Name = "Master", Level = 12 };
         while (master.Adjust(Row("Strength"), 1)) { }
-        expect(master.Attribute("Strength") == 10 && master.AttributePointsLeft == 9 && !master.CanRaise(Row("Strength")), "attributes stop at 10, which takes 10 of the 19 points there will ever be");
+        expect(master.Attribute("Strength") == 10 && master.AttributePointsLeft == 7 && !master.CanRaise(Row("Strength")), "attributes stop at 10, which takes 10 of the 17 points there will ever be");
         while (master.Adjust(Row("Blades"), 1) || master.Adjust(Row("Shields"), 1)) { }
         expect((master.Skill("Blades"), master.Skill("Shields"), master.SkillPointsLeft) == (5, 5, 6), "two masteries leave 6 skill points");
         var save = new Game(levels, Party.ReadyMade()).Save().Copy();
@@ -114,6 +114,8 @@ static class LevelChecks
                     int Now() => kind.Key ? c.Attribute(R.Attributes[row].Name) : c.Skill(R.Skills[row - R.Attributes.Count].Name);
                     while (Now() < to && c.Adjust(row, 1)) { }
                 }
+            var wanted = new[] { "Fire Burst", "Star Storm", "Frost Grip", "Arc", "Circle of Mending", "Shield Circle", "Mending Touch", "Weaken", "Sleep", "Dread" };
+            for (int i = 1; i < level && c.Choices.OrderBy(s => Array.IndexOf(wanted, s.Name) is >= 0 and var at ? at : 99).FirstOrDefault() is { } next; i++) c.Learned.Add(next.Name);
             c.Outfit();
         }
         return party;

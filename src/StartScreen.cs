@@ -27,7 +27,7 @@ static class StartScreen
             ty += ui.Bold.Height * 1.1f;
             ui.Text(Rules.Current.ReadyMade[i].About, ui.Small, ui.Ink, new RectangleF(x, ty, room, small));
             var spells = c.Spells.Select(s => s.Name).ToList();
-            ui.Text($"{c.MaxHp} health, {c.Weapon}{(c.Shield == null ? "" : $", {c.Shield}")}{(spells.Count == 0 ? "" : $". Spells: {string.Join(", ", spells)}")}",
+            ui.Text($"{string.Join(", ", new[] { $"{c.MaxHp} health", c.Weapon, c.Shield }.OfType<string>())}{(spells.Count == 0 ? "" : $". Spells: {string.Join(", ", spells)}")}",
                 ui.Small, ui.Faded, new RectangleF(x, ty + small, room, small));
         }
         ui.Button("Play with this party (Enter)", new RectangleF((w - bw) / 2, panel.Bottom - bh - pad, bw, bh), ready);

@@ -32,8 +32,17 @@ static class TownChecks
         g.Revive();
         expect(g.Party[1] is { Dead: false, Hp: 1 }, "reviving does, though they need rest");
         g.Rest();
-        expect(g.Party.All(c => c.Hp == c.MaxHp && c.Magic == c.MaxMagic), "and then everyone is well");
+        expect(g.Party.All(c => c.Hp == c.MaxHp && c.AllCastsLeft == c.AllCasts), "and then everyone is well");
         Shot("51-town-small", new Size(884, 600));
+
+        // A new party starts here too.
+        var fresh = Game.Begin(levels, Party.ReadyMade());
+        expect(fresh.Gold == 30, "a new party has 30 gold to spend");
+        expect(fresh.InTown && fresh.Turns == 0 && fresh.Log.Count == 1 && fresh.Party.All(c => c.Hp == c.MaxHp), "a new party starts in town, rested");
+        var kept = fresh.Save().Copy();
+        expect(new Game(levels, kept.Party, kept).InTown, "and can save there right away");
+        fresh.LeaveTown();
+        expect(!fresh.InTown && fresh.Depth == 0 && fresh.Here.Stairs < 0 && fresh.TorchLit && fresh.Log.Any(l => l.Text.StartsWith("You descend into")) && !fresh.Log.Any(l => l.Text.Contains("stirred again")), "then goes down into the first level, torch in hand");
 
         // Shopping.
         var r = Rules.Current;
