@@ -18,6 +18,8 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Attacking from a distance:** monsters in sight two squares straight ahead can be attacked from there (G), so bows, slings and spells reach them before they reach you. If they hadn't noticed you, they lose their first round. Monsters that have already fought you stay on guard until you next return from town, so shooting and running away works only once.
 - **Hiding:** H puts out the torch, and the party keeps still until they do something else. Light, distance, noisy armor (chain, breastplate and plate) and the best Stealth in the party decide whether monsters find them. Nobody can hide while being watched, but hunters who lose sight of the party search where they last saw them, then give up. Letting monsters that could have found you pass earns half their XP, once per group, and beating them later earns the other half. If they find you, it's a normal fight, not an ambush.
 - **Patrols:** some groups walk a fixed route through the level, opening and closing doors, so you can learn it and avoid or ambush them. Others stay near home, and go back there after a chase. Routes keep away from where the party comes in.
+- **Weak monsters run from a strong party (to be built):** groups the party has outgrown by 2 levels scatter when they notice it, so old halls don't mean the same easy fights again. Rats, spiders and goblins run; skeletons and oozes are mindless and never do, and ogres stand their ground. Running gives the party no XP or gold. The party can still catch them by surprise or chase them, and cornered monsters fight back.
+- **Cleared places stay quiet for a while (to be built after that):** each time the party leaves town, a place they cleared has about a 50% chance of being filled again. Half the time the old group is back, and otherwise something else from that level has moved in. Groups left alone stay where they were. The 50% is a first guess, to be checked against how much XP the party needs.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
@@ -131,7 +133,7 @@ To test everything: `dotnet run --project src -- --check`. It also plays hundred
 
 The stairs up from the first level lead to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
-Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come quick actions and reactions.
+Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, then quick actions and reactions.
 
 ## Milestones
 
