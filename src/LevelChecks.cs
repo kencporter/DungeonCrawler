@@ -114,6 +114,8 @@ static class LevelChecks
                     int Now() => kind.Key ? c.Attribute(R.Attributes[row].Name) : c.Skill(R.Skills[row - R.Attributes.Count].Name);
                     while (Now() < to && c.Adjust(row, 1)) { }
                 }
+            var wanted = new[] { "Fire Burst", "Star Storm", "Frost Grip", "Arc", "Circle of Mending", "Shield Circle", "Mending Touch", "Weaken", "Sleep", "Dread" };
+            for (int i = 1; i < level && c.Choices.OrderBy(s => Array.IndexOf(wanted, s.Name) is >= 0 and var at ? at : 99).FirstOrDefault() is { } next; i++) c.Learned.Add(next.Name);
             c.Outfit();
         }
         return party;

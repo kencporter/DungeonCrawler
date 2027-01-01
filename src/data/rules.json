@@ -20,12 +20,13 @@
     "skillPoints": 3,
     "maxAttribute": 10,
     "rankAt": [1, 1, 3, 5, 7],  // the level that opens each skill rank
-    "lessXp": 25                // percent less for each level above a monster's own
+    "lessXp": 25,               // percent less for each level above a monster's own
+    "spellChangeGold": 20       // to swap a known spell, after the free change each level gives
   },
 
   "baseHp": 10,
   "hpPerEndurance": 3,
-  "baseSpellsKnown": 0,         // plus 1 for each point spent on Intellect or Spirit (whichever is higher), so costly points give more
+  "baseSpellsKnown": 0,         // for new characters, plus 1 for each point spent on Intellect or Spirit (whichever is higher). Each level adds 1.
   "torchSteps": 150,
   "torches": 3,
   "torchPrice": 5,
@@ -43,9 +44,6 @@
     "least": 5
   },
 
-  // Magic: only characters with a rank in some school of magic have any.
-  "baseMagic": 3,
-  "magicPerRank": 2,
 
   "combat": {
     "hitBase": 45,              // chance of a solid hit, in percent, when attacker and target are evenly matched
@@ -58,14 +56,16 @@
     "extraStepAt": [6, 9],      // Agility needed for one more step, and another
     "woundedAt": 50,            // percent of health
     "criticalAt": 25,
-    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "darkHit": -20, "bracedHit": -15,
+    "woundedHit": -10, "criticalHit": -20, "slowedHit": -10, "blindHit": -40, "darkHit": -20, "bracedHit": -15,
     "crowdedHit": -30,          // shooting with an enemy beside you
     "crowdedSpell": 30,         // chance, in percent, that an enemy beside you spoils a spell (steady ones are safe)
     "leaveSteps": 2,            // extra steps to get away from each enemy beside you
     "pointBlankRank": 3,        // the rank in Ranged needed to shoot someone right beside you
     "slowedSteps": 2,
     "wardBlocks": 3,
-    "spellRounds": 3,           // how long wards and hexes last
+    "spellRounds": 3,           // how long wards, hexes and ice last
+    "dreadRounds": 2,
+    "jumpRange": 3,             // how far lightning jumps to a second enemy, in tiles
     "downRounds": 3,            // how long a fallen character can wait for help
 
     // For each skill rank or attribute point someone is short of what an item needs:
@@ -80,8 +80,8 @@
     { "name": "Agility",    "about": "Dodging, extra steps, acting early in a fight, and bows." },
     { "name": "Endurance",  "about": "More health. Resists poison and other hazards." },
     { "name": "Perception", "about": "Ranged accuracy. Senses monsters, traps and secret doors." },
-    { "name": "Intellect",  "about": "Power of offensive magic. Each point you spend lets you know one more spell." },
-    { "name": "Spirit",     "about": "Power of healing and protection. Each point you spend lets you know one more spell." }
+    { "name": "Intellect",  "about": "Power of offensive magic, and more casts of it. New characters know a spell for each point spent." },
+    { "name": "Spirit",     "about": "Power of healing, protection and hexes, and more casts. New characters know a spell for each point spent." }
   ],
 
   "skills": [
@@ -93,8 +93,8 @@
     { "name": "Stealth",       "attribute": "Agility",    "about": "Slip past monsters, or reach them before they notice you." },
     { "name": "Thievery",      "attribute": "Agility",    "about": "Pick locks and disarm traps." },
     { "name": "Elemental",     "attribute": "Intellect",  "about": "Fire, frost and lightning. Mind where your friends are standing." },
-    { "name": "Arcane",        "attribute": "Intellect",  "about": "Teleport, reveal the map and unravel enemy magic." },
-    { "name": "Restoration",   "attribute": "Spirit",     "about": "Heal wounds, cure poison and bring back the fallen." },
+    { "name": "Arcane",        "attribute": "Intellect",  "about": "Darts that never miss, teleporting and revealing the map." },
+    { "name": "Restoration",   "attribute": "Spirit",     "about": "Heal wounds and bring back the fallen." },
     { "name": "Warding",       "attribute": "Spirit",     "about": "Shields of light, protection and strength for your allies." },
     { "name": "Hexes",         "attribute": "Spirit",     "about": "Slow, blind, weaken and frighten your enemies." }
   ],

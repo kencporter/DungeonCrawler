@@ -32,7 +32,7 @@ static class TownChecks
         g.Revive();
         expect(g.Party[1] is { Dead: false, Hp: 1 }, "reviving does, though they need rest");
         g.Rest();
-        expect(g.Party.All(c => c.Hp == c.MaxHp && c.Magic == c.MaxMagic), "and then everyone is well");
+        expect(g.Party.All(c => c.Hp == c.MaxHp && c.AllCastsLeft == c.AllCasts), "and then everyone is well");
         Shot("51-town-small", new Size(884, 600));
 
         // Shopping.

@@ -247,6 +247,8 @@ sealed class Game
             Say(Torches > 0 ? "Your torch gutters out. Press T to light another." : "Your last torch gutters out.");
         }
         else if (TorchLit && TorchLeft == 20) Say("Your torch is burning low.");
+        foreach (var c in Party.Where(c => c.Lantern > 0))
+            if (--c.Lantern == 20) Say($"{c.Name}'s lantern is fading."); else if (c.Lantern == 0) Say($"{c.Name}'s lantern goes out.");
         MovePacks();
         Look();
     }
@@ -263,24 +265,54 @@ sealed class Game
             Say("You are being watched. Get out of their sight first.");
             return;
         }
-        Say($"{(TorchLit ? $"{TorchBearer.Name} puts out the torch, and you" : "You")} hide{(LightInCell(X, Y) - CarriedLight(0) > 0.27 ? ", but it is bright here" : " in the dark")}.");
+        Say($"{(TorchLit ? $"{TorchBearer.Name} puts out the torch, and you" : LanternBearer != null ? "The lantern dims, and you" : "You")} hide{(LightInCell(X, Y) - CarriedLight(0) > 0.27 ? ", but it is bright here" : " in the dark")}.");
         (Hidden, TorchLit) = (true, false);
         EndTurn(true);
     }
 
-    /// <summary>Casts a healing spell outside battle, on whoever needs it most.</summary>
-    public void Mend(int caster, Spell spell)
+    /// <summary>Whether someone can cast a spell outside battle. Only healing is any use in town.</summary>
+    public bool CanCast(int caster, Spell spell) => Battle == null && spell.Explores && !Party[caster].Dead && Party[caster].HasCast(spell) && (!InTown || spell.Kind == "heal");
+
+    /// <summary>Casts a spell outside battle. Healing goes to whoever needs it most.</summary>
+    public void Cast(int caster, Spell spell)
     {
+        if (!CanCast(caster, spell)) return;
         var c = Party[caster];
-        var hurt = Party.Where(p => !p.Dead && p.Hp < p.MaxHp).MinBy(p => (double)p.Hp / p.MaxHp);
-        if (Battle != null || c.Dead || c.Magic < spell.Cost) return;
-        if (hurt == null) { Say("Nobody needs healing."); return; }
-        int healed = Math.Min(DungeonCrawler.Battle.HealAmount(c, spell), hurt.MaxHp - hurt.Hp);
-        c.Magic -= spell.Cost;
-        hurt.Hp += healed;
-        Say($"{c.Name} mends {hurt.Name} for {healed}.");
+        switch (spell.Kind)
+        {
+            case "heal":
+                var hurt = Party.Where(p => !p.Dead && p.Hp < p.MaxHp).OrderBy(p => (double)p.Hp / p.MaxHp).Take(spell.Area > 0 ? Party.Count : 1).ToList();
+                if (hurt.Count == 0) { Say("Nobody needs healing."); return; }
+                foreach (var who in hurt)
+                {
+                    int healed = Math.Min(DungeonCrawler.Battle.HealAmount(c, spell), who.MaxHp - who.Hp);
+                    who.Hp += healed;
+                    Say($"{c.Name} mends {who.Name} for {healed}.");
+                }
+                break;
+            case "reveal":
+                if (Here.MagicDark) { Say("The darkness swallows the spell before it can show you anything."); return; }
+                for (int y = Y - spell.Power; y <= Y + spell.Power; y++)
+                    for (int x = X - spell.Power; x <= X + spell.Power; x++)
+                        if (Level.Contains(x, y) && !Level[x, y].MagicDark)
+                        {
+                            Level[x, y].Seen = true;
+                            foreach (var side in Level[x, y].Sides) side.Known = true;
+                        }
+                Say($"{c.Name} closes their eyes, and the halls around you draw themselves on the map.");
+                break;
+            case "light":
+                c.Lantern = spell.Power;
+                Say($"A lantern of pale light rises beside {c.Name}.{(TorchLit ? " You could save the torch now (T)." : "")}");
+                break;
+        }
+        c.UseCast(spell);
         EndTurn();
     }
+
+    public Character? LanternBearer => Party.Where(c => c.Lantern > 0 && !c.Dead).MaxBy(c => c.Lantern);
+    /// <summary>Whether the party brings its own light. A conjured lantern dims while they hide.</summary>
+    public bool CarriesLight => TorchLit || (!Hidden && LanternBearer != null);
 
     // ---- Town ----
 
@@ -304,7 +336,7 @@ sealed class Game
     {
         var dead = Party.Where(c => c.Dead).ToList();
         if (dead.Count == 0) { Say("Nobody needs reviving."); return; }
-        foreach (var c in dead) (c.Dead, c.Hp, c.Magic) = (false, 1, 0);
+        foreach (var c in dead) { (c.Dead, c.Hp) = (false, 1); c.Exhaust(); }
         Say($"The temple bell rings. {string.Join(" and ", dead.Select(c => c.Name))} {(dead.Count == 1 ? "draws" : "draw")} breath again, but {(dead.Count == 1 ? "needs" : "need")} rest.");
     }
 
@@ -559,7 +591,7 @@ sealed class Game
             else
             {
                 (Depth, X, Y, Facing) = (0, Levels[0].StartX, Levels[0].StartY, Levels[0].StartFacing);
-                foreach (var c in Party) { c.Recover(); c.Hp = (c.MaxHp + 1) / 2; c.Magic = 0; }
+                foreach (var c in Party) { c.Recover(); c.Hp = (c.MaxHp + 1) / 2; c.Exhaust(); }
                 InTown = true;
                 int lost = Gold / 2;
                 Gold -= lost;
@@ -611,14 +643,14 @@ sealed class Game
     public double CarriedLight(double dist)
     {
         double glow = dist < 1.2 ? 0.2 * (1 - dist / 1.2) : 0;      // enough to feel your way
-        return TorchLit && dist < CarriedRadius ? glow + 1.05 * Math.Pow(1 - dist / CarriedRadius, 1.6) : glow;
+        return CarriesLight && dist < CarriedRadius ? glow + 1.05 * Math.Pow(1 - dist / CarriedRadius, 1.6) : glow;
     }
 
     double LightInCell(int x, int y) =>
         Level.LightAt(x, y, x + 0.5, y + 0.5) + CarriedLight(Math.Sqrt((x - X) * (x - X) + (y - Y) * (y - Y)));
 
     public string LightName => Here.MagicDark ? "Magical darkness"
-        : TorchLit || LightInCell(X, Y) > 0.65 ? "Bright" : LightInCell(X, Y) > 0.27 ? "Dim" : "Dark";
+        : CarriesLight || LightInCell(X, Y) > 0.65 ? "Bright" : LightInCell(X, Y) > 0.27 ? "Dim" : "Dark";
 
     /// <summary>Adds whatever the party can currently see to the auto-map.</summary>
     void Look()

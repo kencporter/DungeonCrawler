@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace DungeonCrawler;
 
 sealed class Character
@@ -7,7 +9,11 @@ sealed class Character
     public Dictionary<string, int> Skills { get; set; } = [];
     public int Level { get; set; } = 1;
     public int Hp { get; set; }
-    public int Magic { get; set; }
+    public List<string> Learned { get; set; } = [];     // the names of the spells they know
+    public int SpellPicks { get; set; }     // spells still to choose, from training
+    public int SpellChanges { get; set; }   // free swaps, also from training
+    public Dictionary<string, int> CastsUsed { get; set; } = [];        // since the last rest, as "Intellect 2"
+    public int Lantern { get; set; }        // turns left of a light that follows them
     public bool Dead { get; set; }
     public int Look { get; set; } = -1;     // the color they wear, wherever they walk
     public List<string> Pack { get; set; } = [];
@@ -21,14 +27,45 @@ sealed class Character
     public int Attribute(string name) => Attributes.GetValueOrDefault(name, R.StartAttribute);
     public int Skill(string name) => Skills.GetValueOrDefault(name);
     public int MaxHp => R.BaseHp + R.HpPerEndurance * Attribute("Endurance") + (Level - 1) * Attribute("Endurance") / 2;
-    public int MaxMagic => Spells.Any() ? R.BaseMagic + R.MagicPerRank * R.Spells.Select(s => s.Skill).Distinct().Sum(Skill) : 0;
-    IEnumerable<Spell> Studied => R.Spells.Where(s => Skill(s.Skill) >= s.Rank);
-    /// <summary>The spells they know: those their skills allow, best schools first, as many as they can keep in mind.</summary>
-    public IEnumerable<Spell> Spells => Studied.OrderByDescending(s => Skill(s.Skill)).Take(SpellsKnown);
-    /// <summary>How many spells they can know: one for each point spent on Intellect or Spirit, whichever is higher. Nobody of average mind and spirit can learn any.</summary>
-    public int SpellsKnown => Math.Max(0, R.BaseSpellsKnown + R.AttributeCost(Math.Max(Attribute("Intellect"), Attribute("Spirit"))));
-    /// <summary>Spells their skills allow but their Intellect or Spirit doesn't.</summary>
-    public int SpellsMissed => Studied.Count() - Spells.Count();
+
+    // ---- Spells ----
+
+    [JsonIgnore] public IEnumerable<Spell> Spells => R.Spells.Where(s => Learned.Contains(s.Name));
+    /// <summary>Each rank in a school of magic opens the spells of that level.</summary>
+    public bool Opened(Spell s) => Skill(s.Skill) >= s.Level;
+    /// <summary>Spells they could learn next.</summary>
+    [JsonIgnore] public IEnumerable<Spell> Choices => R.Spells.Where(s => Opened(s) && !Learned.Contains(s.Name));
+    public bool CanLearn => SpellPicks > 0 && Choices.Any();
+    /// <summary>How many spells a new character knows: one for each point spent on Intellect or Spirit, whichever is higher. Nobody of average mind and spirit knows any.</summary>
+    public int FirstSpells => Math.Max(0, R.BaseSpellsKnown + R.AttributeCost(Math.Max(Attribute("Intellect"), Attribute("Spirit"))));
+    /// <summary>How many first spells a new character still has to choose, as far as their skills allow.</summary>
+    public int FirstSpellsLeft => Math.Min(FirstSpells - Learned.Count, Choices.Count());
+
+    /// <summary>Gives a new character as many first spells as they can know, keeping those already chosen.</summary>
+    public void PickFirst()
+    {
+        Learned = R.Spells.Where(s => Opened(s) && Learned.Contains(s.Name)).Select(s => s.Name).Take(FirstSpells).ToList();
+        Learned.AddRange(Choices.OrderByDescending(s => Skill(s.Skill)).Select(s => s.Name).Take(Math.Max(0, FirstSpellsLeft)).ToList());
+    }
+
+    /// <summary>The casts of a spell level they get from each rest: half the attribute, one fewer for each level above the first, but at least one. The best school of that attribute decides which levels they have.</summary>
+    public int MaxCasts(string attribute, int level) =>
+        R.Spells.Where(s => s.Attribute == attribute).Select(s => Skill(s.Skill)).DefaultIfEmpty(0).Max() < level ? 0 : Math.Max(1, Attribute(attribute) / 2 - (level - 1));
+    public int CastsLeft(string attribute, int level) => Math.Max(0, MaxCasts(attribute, level) - CastsUsed.GetValueOrDefault($"{attribute} {level}"));
+    public bool HasCast(Spell s) => s.Free || CastsLeft(s.Attribute, s.Level) > 0;
+    public void UseCast(Spell s, int by = 1) { if (!s.Free) CastsUsed[$"{s.Attribute} {s.Level}"] = Math.Max(0, CastsUsed.GetValueOrDefault($"{s.Attribute} {s.Level}") + by); }
+
+    // The kinds of cast they have any use for.
+    IEnumerable<(string Attribute, int Level)> Casts => Spells.Where(s => !s.Free).Select(s => s.Attribute).Distinct()
+        .SelectMany(a => R.Spells.Select(s => s.Level).Distinct().Where(l => MaxCasts(a, l) > 0).Select(l => (a, l)));
+    public int AllCasts => Casts.Sum(c => MaxCasts(c.Attribute, c.Level));
+    public int AllCastsLeft => Casts.Sum(c => CastsLeft(c.Attribute, c.Level));
+    /// <summary>Such as "Intellect 4/4 2/3": the casts left for each spell level.</summary>
+    public string CastList => string.Join("   ", Casts.GroupBy(c => c.Attribute).Select(g => $"{g.Key} {string.Join(" ", g.Select(c => $"{CastsLeft(c.Attribute, c.Level)}/{MaxCasts(c.Attribute, c.Level)}"))}"));
+    /// <summary>Uses up every cast.</summary>
+    public void Exhaust() { foreach (var (a, l) in Casts.ToList()) CastsUsed[$"{a} {l}"] = MaxCasts(a, l); }
+
+    // ---- Points ----
 
     public int AttributePointsLeft => R.AttributePoints + (Level - 1) * R.Leveling.AttributePoints - R.Attributes.Sum(a => R.AttributeCost(Attribute(a.Name)));
     public int SkillPointsLeft => R.SkillPoints + (Level - 1) * R.Leveling.SkillPoints - R.Skills.Sum(s => Rules.SkillCost(Skill(s.Name)));
@@ -137,11 +174,12 @@ sealed class Character
         return Best("weapon", i => i.Average - (i is { Range: > 1, TwoHanded: false } ? 10 : 0) + (shield && !i.TwoHanded ? 1 : 0))?.Name;
     }
 
-    public void Recover() { Hp = MaxHp; Magic = MaxMagic; Dead = false; }
+    public void Recover() { Hp = MaxHp; CastsUsed.Clear(); Dead = false; }
 
-    /// <summary>Gives a new character full health and everything they are trained to use, apart from what the shop keeps for itself.</summary>
+    /// <summary>Gives a new character full health, their first spells and everything they are trained to use, apart from what the shop keeps for itself.</summary>
     public void Outfit()
     {
+        if (Level == 1) PickFirst();
         Recover();
         Pack = R.Items.Where(i => Trained(i) && !i.ShopOnly).Select(i => i.Name).ToList();
         Weapon = BestWeapon();
@@ -201,7 +239,8 @@ static class Party
         string.IsNullOrWhiteSpace(c.Name) ? "needs a name"
         : c.AttributePointsLeft > 0 ? $"has {Count(c.AttributePointsLeft, "attribute point")} left to spend"
         : c.SkillPointsLeft > 0 ? $"has {Count(c.SkillPointsLeft, "skill point")} left to spend"
-        : c.AttributePointsLeft < 0 || c.SkillPointsLeft < 0 ? "has spent too many points" : null;
+        : c.AttributePointsLeft < 0 || c.SkillPointsLeft < 0 ? "has spent too many points"
+        : c.FirstSpellsLeft > 0 ? $"has {Count(c.FirstSpellsLeft, "spell")} left to choose" : null;
 
     static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
 

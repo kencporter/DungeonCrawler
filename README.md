@@ -29,7 +29,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Stronger monsters react too (to be built):** weak ones like rats and goblins never do, so slipping past them is safe. Tougher ones can strike when you move away from them, but only with a melee weapon: archers can't.
 - **Shadow spoils your aim:** shooting, slinging or casting at a monster in the dark is 20% less likely to hit, and the odds say so. Striking up close isn't affected, and neither are monsters. The torch only lights what its bearer can see, so where they stand matters.
 - **Bows need room:** nobody can shoot an enemy right beside them, so archers draw a hand weapon instead (goblin archers have a knife). Shooting past an enemy beside you at someone else is 30% less likely to hit. From rank 3 in Ranged an archer can shoot anyone, close or not, at the same -30%.
-- **Spells need room too:** an enemy beside the caster has a 30% chance to spoil a spell, which costs the action but not the magic. Harmful spells can't be aimed at that enemy. Firebolt, Star Darts and Blink work as well as ever, and so will Trade Places and Mending Touch.
+- **Spells need room too:** an enemy beside the caster has a 30% chance to spoil a spell, which costs the action but not the cast. Harmful spells can't be aimed at that enemy. Firebolt, Star Darts, Star Storm, Blink, Trade Places and Mending Touch work as well as ever.
 - **Getting away takes steps:** leaving an enemy beside you costs 2 extra steps, and more for each one. Most can slip away from one, but from two only by running or with high Agility. It holds monsters back just as much, so fighters protect the people behind them. Enemies caught by surprise don't hold anyone.
 - **Rolling to hit:** an attack hits solidly, lands a glancing blow for half damage, or misses. The odds are shown before you commit.
 - **Defenses stack:** a glancing blow is halved first, then armor and shields reduce what's left. A blow that lands always does at least 1 damage.
@@ -69,20 +69,22 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Mages always have something to do:** Firebolt is free to cast, but modest, a little better than a shortbow. Magic is for the spells that matter.
 - **Star Darts never miss:** three weak darts of light, aimed one at a time at the same enemy or different ones. Shadow, bracing and enemies close by don't spoil them. It is the first attack spell of the Arcane school.
 - **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch, and each school's staff strengthens its own spells (a stronger Firebolt, for example).
-- **Casts for each spell level (to be built with leveling up, replacing magic points):** every spell uses one cast of its own level, and resting in town restores them all. Each rank in a school opens that level of its spells. The attribute sets how many casts come with it: half of it (rounded down) at level 1, and one fewer for each level above, but at least 1. With Intellect 8 and rank 3 that is 4, 3 and 2. Raising the attribute later counts for every rank already gained. Free spells such as Firebolt don't use a cast.
-- **Two kinds of magic, two sets of casts (to be built):** Elemental and Arcane use Intellect; Restoration, Warding and Hexes use Spirit. Schools that share an attribute share its casts, and the best rank among them decides which levels have any. A character can train in both kinds, but has to split their points.
-- **A new spell each level (to be built):** at every level-up a caster learns one spell, from any school and level they have opened. New characters pick their first spells by the points spent on Intellect or Spirit, whichever is higher, so points that cost double (beyond 6) give two. At average (4) they know none. Raising the attribute later gives more casts and stronger spells, not more spells known.
-- **Spells for levels 2 and 3 (to be built, after leveling up):** two for each school at each level. Levels 4 and 5 come later.
+- **Casts for each spell level:** every spell uses one cast of its own level, and resting in town restores them all. Each rank in a school opens that level of its spells. The attribute sets how many casts come with it: half of it (rounded down) at level 1, and one fewer for each level above, but at least 1. With Intellect 8 and rank 3 that is 4, 3 and 2. Raising the attribute later counts for every rank already gained. Free spells such as Firebolt don't use a cast.
+- **Two kinds of magic, two sets of casts:** Elemental and Arcane use Intellect; Restoration, Warding and Hexes use Spirit. Schools that share an attribute share its casts, and the best rank among them decides which levels have any. A character can train in both kinds, but has to split their points.
+- **A new spell each level:** at every level-up a caster learns one spell, from any school and level they have opened. It can be saved for later. Someone who takes up magic late starts with one spell, however many levels they have. New characters pick their first spells by the points spent on Intellect or Spirit, whichever is higher, so points that cost double (beyond 6) give two. At average (4) they know none. Raising the attribute later gives more casts and stronger spells, not more spells known.
+- **Spells for levels 2 and 3:** two for each school at each level. Levels 4 and 5 come later. Cleanse and Unravel wait until monsters can poison or enchant the party, since until then they would do nothing.
 
   | School | Level 2 | Level 3 |
   |---|---|---|
   | Elemental | *Frost Grip:* damages and slows one enemy<br>*Arc:* lightning that jumps to a second enemy | *Fire Burst:* burns everyone in an area, friends too<br>*Ice Wall:* blocks tiles for a few rounds |
-  | Arcane | *Wayfinding:* shows the map around you<br>*Unravel:* ends the magic on someone | *Trade Places:* swaps any two people in a fight<br>*Star Storm:* six darts instead of three |
-  | Restoration | *Cleanse:* cures poison and slowing<br>*Mending Touch:* a big heal for someone beside you | *Circle of Mending:* heals the whole party<br>*Second Wind:* an ally acts again this round |
+  | Arcane | *Wayfinding:* shows the map around you<br>*Unravel (to be built):* ends the magic on someone | *Trade Places:* swaps any two people in a fight<br>*Star Storm:* six darts instead of three |
+  | Restoration | *Cleanse (to be built):* cures poison and slowing<br>*Mending Touch:* a big heal for someone beside you | *Circle of Mending:* heals the whole party<br>*Second Wind:* an ally acts again this round |
   | Warding | *Lantern:* light with no torch in hand<br>*Thorns:* hurts whoever attacks an ally | *Shield Circle:* wards everyone nearby<br>*Hold the Line:* enemies can't get past an ally |
   | Hexes | *Blind:* the target mostly misses<br>*Weaken:* its hits do less damage | *Dread:* a group of enemies runs away<br>*Sleep:* the target is out until it is hit |
 
-- **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost gold.
+- **Magic shows on the battlefield:** rings mark who has it on them, blue for wards, green for thorns, gold for holding the line and purple for hexes. Aiming a blast shows the tiles it fills, and warns when a friend is among them.
+- **A conjured lantern doesn't help you hide:** it dims while the party hides, and comes back afterward.
+- **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost 20 gold.
 - **Saving only in town:** reloading can't undo a bad moment in the dungeon. (Saving anywhere stays in for now, to help with testing.)
 - **Death comes in stages:**
   - *Down:* at 0 HP a character falls and has 3 rounds to be healed or stabilized by an ally next to them.
@@ -129,7 +131,7 @@ To test everything: `dotnet run --project src -- --check`. It also plays hundred
 
 The stairs up from the first level lead to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
-Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come spell casts for each spell level, then quick actions and reactions.
+Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come quick actions and reactions.
 
 ## Milestones
 

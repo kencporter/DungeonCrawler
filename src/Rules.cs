@@ -14,12 +14,22 @@ sealed record Item(string Name, string Kind, int[]? Damage = null, int Blocks = 
     public string Detail => Kind == "weapon" ? $"{Low}-{High} {Type}{(TwoHanded ? ", two hands" : "")}" : $"blocks {Blocks}{(MaxDodge < 99 ? $", dodge up to {MaxDodge}" : "")}";
 }
 
-sealed record Spell(string Name, string Skill, string Attribute, int Rank, int Cost, string Kind, int Power, int Range, string About, int Count = 1, bool Steady = false)
+/// <summary>Magic that stays on someone for a while.</summary>
+enum Charm { Ward, Thorns, Hold, Slow, Blind, Weaken, Dread, Sleep }
+
+sealed record Spell(string Name, string Skill, string Attribute, int Level, string Kind, string About, int Power = 0, int Range = 0, int Count = 1, int Area = 0,
+    bool Free = false, bool Steady = false, string Also = "", string Verb = "strikes")
 {
+    public static readonly string[] Kinds = ["damage", "darts", "heal", "ward", "thorns", "hold", "slow", "blind", "weaken", "dread", "sleep", "blink", "swap", "ice", "wind", "reveal", "light"];
     public bool Harms => Kind is "damage" or "darts";
+    public Charm? Charm => Enum.TryParse<Charm>(Kind, true, out var charm) ? charm : null;
+    public bool Hexes => Charm >= DungeonCrawler.Charm.Slow;
     /// <summary>How close an enemy can be and still be aimed at.</summary>
-    public int Least => (Harms || Kind == "slow") && !Steady ? 2 : 1;
-    public string Price => Cost == 0 ? "free" : $"{Cost} magic";
+    public int Least => (Harms || Hexes) && !Steady ? 2 : 1;
+    /// <summary>Aimed at a spot rather than at someone.</summary>
+    public bool AtTile => Kind is "blink" or "ice" || (Area > 0 && Range > 0);
+    public bool Explores => Kind is "heal" or "reveal" or "light";
+    public bool Fights => Kind != "reveal";
 }
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
     int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
@@ -28,9 +38,9 @@ sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damag
     public int Guard => Defense ?? Agility;
 }
 /// <summary>How characters grow. Xp is what each level after the first takes, and RankAt the level that opens each skill rank.</summary>
-sealed record LevelRules(int[] Xp, int GoldPerLevel, int AttributePoints, int SkillPoints, int MaxAttribute, int[] RankAt, int LessXp);
+sealed record LevelRules(int[] Xp, int GoldPerLevel, int AttributePoints, int SkillPoints, int MaxAttribute, int[] RankAt, int LessXp, int SpellChangeGold);
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int DamagePerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
-    int WoundedHit, int CriticalHit, int SlowedHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DownRounds,
+    int WoundedHit, int CriticalHit, int SlowedHit, int BlindHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DreadRounds, int JumpRange, int DownRounds,
     int CrowdedSpell, int LeaveSteps, int PointBlankRank, int UntrainedHit, int UntrainedAim, int UntrainedSteps, int UntrainedSpell);
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "", int Look = -1);
 
@@ -41,7 +51,7 @@ sealed record NoticeRules(int Beside, int PerSquare, int Dark, int Unseen, int U
 sealed record Rules(
     int StartAttribute, int AttributePoints, int MinAttribute, int MaxStartAttribute, int ExpensiveFrom,
     int SkillPoints, int MaxStartRank, int MaxRank, LevelRules Leveling, int BaseHp, int HpPerEndurance, int BaseSpellsKnown,
-    int TorchSteps, int Torches, int TorchPrice, int BaseMagic, int MagicPerRank, NoticeRules Notice, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
+    int TorchSteps, int Torches, int TorchPrice, NoticeRules Notice, CombatRules Combat, List<Spell> Spells, List<MonsterRule> Monsters,
     List<AttributeRule> Attributes, List<SkillRule> Skills, List<Item> Items, List<Preset> ReadyMade)
 {
     public static Rules Current { get; private set; } = null!;
@@ -63,7 +73,7 @@ sealed record Rules(
         List<Item> weapons = Read<List<Item>>("weapons.json"), armor = Read<List<Item>>("armor.json");
         var r = Current = Read<Rules>("rules.json") with
         {
-            Items = [.. weapons, .. armor], Spells = Read<List<Spell>>("spells.json"), Monsters = Read<List<MonsterRule>>("monsters.json")
+            Items = [.. weapons, .. armor], Spells = [.. Read<List<Spell>>("spells.json").OrderBy(s => s.Level)], Monsters = Read<List<MonsterRule>>("monsters.json")
         };
         if (r.Attributes is null || r.Skills is null || r.Combat is null || r.Notice is null || r.Leveling?.Xp is null || r.Leveling.RankAt?.Length != r.MaxRank || r.ReadyMade is not { Count: Party.Size })
             throw new InvalidDataException($"rules.json needs attributes, skills, notice, combat, leveling with a level for each rank, and a readyMade party of {Party.Size}");
@@ -72,6 +82,12 @@ sealed record Rules(
         {
             if (i.Type is not ("slashing" or "piercing" or "bludgeoning")) throw new InvalidDataException($"weapons.json: {i.Name} needs a type: slashing, piercing or bludgeoning");
             if (!Range(i.Damage)) throw new InvalidDataException($"weapons.json: {i.Name} needs damage like [4, 8]");
+        }
+        foreach (var s in r.Spells)
+        {
+            if (!Spell.Kinds.Contains(s.Kind)) throw new InvalidDataException($"spells.json: {s.Name} has an unknown kind, {s.Kind}");
+            if (r.Skills.All(k => k.Name != s.Skill || k.Attribute != s.Attribute)) throw new InvalidDataException($"spells.json: {s.Name} needs a skill and the attribute that goes with it");
+            if (s.Level < 1 || s.Level > r.MaxRank) throw new InvalidDataException($"spells.json: {s.Name} needs a level from 1 to {r.MaxRank}");
         }
         foreach (var m in r.Monsters)
             if (!Range(m.Damage)) throw new InvalidDataException($"monsters.json: {m.Name} needs damage like [4, 8]");

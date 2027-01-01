@@ -10,13 +10,25 @@ sealed class Unit
     public Character? Hero;
     public Monster? Foe;
     public int Number;          // tells apart monsters of the same kind; 0 when there is only one
-    public int Index, X, Y, StepsLeft, Warded, WardedOn, Slowed, DownRounds;
+    public int Index, X, Y, StepsLeft, DownRounds;
     public int Darts;           // already paid for, and still to be thrown this turn
+    public Spell? Throwing;     // the spell they belong to
+    // The magic on them: how many rounds are left, and whose place in the turn order it wears down on (-1 for the end of their own turn).
+    public readonly Dictionary<Charm, (int Rounds, int On)> Charms = [];
+    public int ThornDamage;
     public double Initiative;
     public bool Moved, Acted, Braced, Stable, Gone, Surprised;
 
     static CombatRules C => Rules.Current.Combat;
     public bool IsHero => Hero != null;
+    public int Has(Charm charm) => Charms.GetValueOrDefault(charm).Rounds;
+    public void Enchant(Charm charm, int rounds, int on = -1) { if (rounds > 0) Charms[charm] = (rounds, on); else Charms.Remove(charm); }
+    public void WearDown(int on) { foreach (var (charm, left) in Charms.ToList()) if (left.On == on && charm != Charm.Sleep) Enchant(charm, left.Rounds - 1, on); }
+    public int Warded { get => Has(Charm.Ward); set => Enchant(Charm.Ward, value, Charms.TryGetValue(Charm.Ward, out var now) ? now.On : -1); }
+    public int Slowed { get => Has(Charm.Slow); set => Enchant(Charm.Slow, value); }
+    public bool Asleep => Has(Charm.Sleep) > 0;
+    /// <summary>Up, awake and aware, so a danger to enemies beside them.</summary>
+    public bool Alert => Standing && !Surprised && !Asleep;
     public string Name => Hero?.Name ?? (Number > 0 ? $"{Foe!.Kind} {Number}" : "the " + Foe!.Kind);
     public string Title => char.ToUpper(Name[0]) + Name[1..];
     public int Hp { get => Hero?.Hp ?? Foe!.Hp; set { if (Hero != null) Hero.Hp = value; else Foe!.Hp = value; } }
@@ -68,6 +80,8 @@ sealed class Battle
     readonly int left, top;         // the map square in the top left corner
     readonly Tile[,] tiles = new Tile[Size, Size];
     int turn = -1;
+    Unit? again, extra;             // who will get another turn, and who is having one now
+    readonly Dictionary<(int X, int Y), (int Rounds, int On)> ice = [];
 
     public readonly Pack Pack;
     public readonly List<Unit> Units = [];      // in turn order
@@ -77,8 +91,10 @@ sealed class Battle
     public (int X, int Y) FledTo = (-1, -1);
 
     static CombatRules C => Rules.Current.Combat;
-    public Tile this[int x, int y] => x < 0 || y < 0 || x >= Size || y >= Size ? Tile.Void : tiles[x, y];
-    public Unit Active => Units[turn];
+    public Tile this[int x, int y] => x < 0 || y < 0 || x >= Size || y >= Size ? Tile.Void : Iced(x, y) ? Tile.Wall : tiles[x, y];
+    /// <summary>Whether a conjured wall of ice stands there. It blocks like any other wall, but lets light through.</summary>
+    public bool Iced(int x, int y) => ice.ContainsKey((x, y));
+    public Unit Active => extra ?? Units[turn];
     public IEnumerable<Unit> Heroes => Units.Where(u => u.IsHero);
     public IEnumerable<Unit> Foes => Units.Where(u => !u.IsHero);
     public Unit? StandingAt(int x, int y) => Units.Find(u => u.Standing && u.X == x && u.Y == y);
@@ -181,20 +197,24 @@ sealed class Battle
         if (!game.Level.Contains(cx, cy)) return 0;
         if (game.Level[cx, cy].MagicDark) return 0;
         double light = game.Level.LightAt(cx, cy, cx + fx, cy + fy);
-        var bearer = Units.Find(u => u.IsHero && u.Index == game.Bearer && !u.Gone);
-        if (game.TorchLit && bearer != null && Sees(bearer.X, bearer.Y, x, y))
-            light += game.CarriedLight(Math.Sqrt((x - bearer.X) * (x - bearer.X) + (y - bearer.Y) * (y - bearer.Y)) / 4.5);
-        return light;
+        // The torch, and a conjured lantern. Two lights together are no brighter than the nearer one.
+        double carried = 0;
+        foreach (var u in Units)
+            if (u.IsHero && !u.Gone && (game.HoldsTorch(u.Index) || u.Hero == game.LanternBearer) && Clear(u.X, u.Y, x, y, true))
+                carried = Math.Max(carried, game.CarriedLight(Math.Sqrt((x - u.X) * (x - u.X) + (y - u.Y) * (y - u.Y)) / 4.5));
+        return light + carried;
     }
 
     /// <summary>Whether nothing solid lies between two tiles.</summary>
-    public bool Sees(int x, int y, int tx, int ty)
+    public bool Sees(int x, int y, int tx, int ty) => Clear(x, y, tx, ty, false);
+
+    bool Clear(int x, int y, int tx, int ty, bool throughIce)
     {
         int n = Distance(x, y, tx, ty) * 2;
         for (int i = 1; i < n; i++)
         {
             int px = (int)Math.Floor(x + (tx - x) * (double)i / n + 0.5), py = (int)Math.Floor(y + (ty - y) * (double)i / n + 0.5);
-            if ((px, py) != (tx, ty) && (px, py) != (x, y) && this[px, py] is Tile.Wall or Tile.Void) return false;
+            if ((px, py) != (tx, ty) && (px, py) != (x, y) && this[px, py] is Tile.Wall or Tile.Void && !(throughIce && Iced(px, py))) return false;
         }
         return true;
     }
@@ -228,11 +248,14 @@ sealed class Battle
     bool Beside(Unit enemy, int x, int y) => Distance(enemy.X, enemy.Y, x, y) <= 1 && Sees(enemy.X, enemy.Y, x, y);
 
     /// <summary>The enemies right beside someone, who get in the way of shooting, casting and leaving.</summary>
-    public int Crowd(Unit u) => Units.Count(o => o.Standing && !o.Surprised && o.IsHero != u.IsHero && Beside(o, u.X, u.Y));
+    public int Crowd(Unit u) => Units.Count(o => o.Alert && o.IsHero != u.IsHero && Beside(o, u.X, u.Y));
 
-    /// <summary>The steps it takes to move to the next tile: more for each enemy left behind.</summary>
-    public int StepCost(Unit u, int x, int y, int tx, int ty) =>
-        1 + C.LeaveSteps * Units.Count(o => o.Standing && !o.Surprised && o.IsHero != u.IsHero && Beside(o, x, y) && !Beside(o, tx, ty));
+    /// <summary>Whether someone holding the line beside a tile stops a monster from leaving it.</summary>
+    public bool Held(Unit u, int x, int y) => !u.IsHero && Units.Any(h => h.Has(Charm.Hold) > 0 && h.Standing && Beside(h, x, y));
+
+    /// <summary>The steps it takes to move to the next tile: more for each enemy left behind, and more than anyone has where the line is held.</summary>
+    public int StepCost(Unit u, int x, int y, int tx, int ty) => Held(u, x, y) ? 1000 :
+        1 + C.LeaveSteps * Units.Count(o => o.Alert && o.IsHero != u.IsHero && Beside(o, x, y) && !Beside(o, tx, ty));
 
     // ---- Turns ----
 
@@ -244,14 +267,17 @@ sealed class Battle
     {
         while (!CheckOver())
         {
+            (extra, again) = (again is { Standing: true } ? again : null, null);
+            if (extra != null) { Begin(extra); return; }
             if (++turn >= Units.Count)
             {
                 turn = 0;
                 game.Say($"Round {++Round}", Tone.Heading);
                 foreach (var each in Units) each.Surprised = false;
             }
-            // Wards wear down as the turn order comes back to whoever cast them, so everyone gets the same protection.
-            foreach (var each in Units) if (each.Warded > 0 && each.WardedOn == turn) each.Warded--;
+            // Protection wears down as the turn order comes back to whoever cast it, so everyone gets as much. So does ice.
+            foreach (var each in Units) each.WearDown(turn);
+            foreach (var (at, left) in ice.Where(i => i.Value.On == turn).ToList()) if (left.Rounds > 1) ice[at] = (left.Rounds - 1, turn); else ice.Remove(at);
             var u = Active;
             if (u.Down && !u.Stable && --u.DownRounds <= 0)
             {
@@ -260,18 +286,24 @@ sealed class Battle
                 Show(u.X, u.Y, "dead", Bad);
             }
             if (!u.Standing || u.Surprised) continue;
-            u.Braced = u.Moved = u.Acted = false;
-            u.Darts = 0;
-            u.StepsLeft = u.MaxSteps;
+            if (u.Asleep) { Say($"{u.Title} sleeps on."); Show(u.X, u.Y, "zzz", Magic); continue; }
+            Begin(u);
             return;
         }
+    }
+
+    static void Begin(Unit u)
+    {
+        u.Braced = u.Moved = u.Acted = false;
+        u.Darts = 0;
+        u.StepsLeft = u.MaxSteps;
     }
 
     /// <summary>Ends the active unit's turn. Hexes on them wear down.</summary>
     public void EndTurn()
     {
         if (Outcome != Outcome.None) return;
-        if (Active.Slowed > 0) Active.Slowed--;
+        if (extra == null) Active.WearDown(-1);
         NextTurn();
     }
 
@@ -378,9 +410,9 @@ sealed class Battle
     public bool InRange(Unit from, Unit to, int range) => Distance(from, to) <= range && Sees(from.X, from.Y, to.X, to.Y);
     public bool CanAttack(Unit from, Unit to) => from.IsHero != to.IsHero && to.Standing && InRange(from, to, Weapon(from, to).Range);
 
-    /// <summary>The furthest a hero can attack: with the weapon in hand, a sling, or a spell they have the magic for.</summary>
+    /// <summary>The furthest a hero can attack: with the weapon in hand, a sling, or a spell they have a cast for.</summary>
     public int AttackRange(Unit u) => Math.Max(Math.Max(Weapon(u).Range, Sidearm(u)?.Range ?? 1),
-        u.Hero!.Spells.Where(s => s.Harms && u.Hero.Magic >= s.Cost).Select(s => s.Range).DefaultIfEmpty(1).Max());
+        u.Hero!.Spells.Where(s => s.Harms && u.Hero.HasCast(s)).Select(s => s.Range).DefaultIfEmpty(1).Max());
 
     /// <summary>Every tile a unit could attack this turn, after walking first if that helps.</summary>
     public HashSet<(int X, int Y)> InReach(Unit u, int range, bool walking = true, int least = 1)
@@ -392,14 +424,15 @@ sealed class Battle
         if (walking && u.CanMove && u.Wound != Wound.Critical) from.AddRange(Reach(u, u.StepsLeft).Keys.Where(p => this[p.X, p.Y] == Tile.Floor));
         for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
-                if (tiles[x, y] is Tile.Floor or Tile.Exit && from.Any(p => Distance(p.X, p.Y, x, y) is var far && far >= least && far <= range && Sees(p.X, p.Y, x, y))) found.Add((x, y));
+                if (this[x, y] is Tile.Floor or Tile.Exit && from.Any(p => Distance(p.X, p.Y, x, y) is var far && far >= least && far <= range && Sees(p.X, p.Y, x, y))) found.Add((x, y));
         return found;
     }
 
-    /// <summary>What an attack is worth before dice: half damage for glancing blows, then resistances, then armor.</summary>
-    int Damage(Unit to, Item weapon, int raw, bool glancing)
+    /// <summary>What an attack is worth before dice: resistances, half damage for glancing blows and the weakened, then armor.</summary>
+    int Damage(Unit from, Unit to, Item weapon, int raw, bool glancing)
     {
         double amount = raw;
+        if (from.Has(Charm.Weaken) > 0) amount /= 2;
         if (to.Foe != null) amount *= to.Foe.Rule.WeakTo == weapon.Type ? 1.5 : to.Foe.Rule.Resists == weapon.Type ? 0.5 : 1;
         if (glancing) amount /= 2;
         int armor = Blocks(to);
@@ -417,6 +450,7 @@ sealed class Battle
         int solid = C.HitBase + handling + C.HitPerPoint * (attribute - to.Dodge) + C.HitPerRank * rank;
         solid += from.Wound switch { Wound.Critical => C.CriticalHit, Wound.Wounded => C.WoundedHit, _ => 0 };
         if (from.Slowed > 0) solid += C.SlowedHit;
+        if (from.Has(Charm.Blind) > 0) solid += C.BlindHit;
         if (to.Braced) solid += C.BracedHit;
         if (ranged)
         {
@@ -433,7 +467,7 @@ sealed class Battle
         int bonus = Bonus(from, w);
         string skill = w.Skill;
         return Chances(from, to, from.IsHero ? from.Hero!.Attribute(from.Hero.AttackAttribute(w)) : from.Foe!.Rule.Aim, from.IsHero && skill != "" ? from.Hero!.Skill(skill) : 0,
-            w.Range > 1, Damage(to, w, Math.Max(1, w.Low + bonus), false), Damage(to, w, Math.Max(1, w.High + bonus), false),
+            w.Range > 1, Damage(from, to, w, Math.Max(1, w.Low + bonus), false), Damage(from, to, w, Math.Max(1, w.High + bonus), false),
             from.IsHero ? from.Hero!.HandlingHit(w, game.HoldsTorch(from.Index)) : 0);
     }
 
@@ -445,12 +479,21 @@ sealed class Battle
         var odds = AttackOdds(u, to);
         u.Acted = true;
         Effects.Add(new Effect(to.X, to.Y, "", Plain, u.X, u.Y, w.Range <= 1));
+        bool thorny = to.Has(Charm.Thorns) > 0 && Distance(u, to) <= 1;
         int roll = random.Next(100);
-        if (roll >= odds.Solid + odds.Glance) { Missed(u, to); return true; }
-        bool glancing = roll >= odds.Solid;
-        int amount = Damage(to, w, Math.Max(1, random.Next(w.Low, w.High + 1) + Bonus(u, w)), glancing);
-        Say($"{u.Title} {(glancing ? "grazes" : "hits")} {to.Name} for {amount}.");
-        Hurt(to, amount);
+        if (roll >= odds.Solid + odds.Glance) Missed(u, to);
+        else
+        {
+            bool glancing = roll >= odds.Solid;
+            int amount = Damage(u, to, w, Math.Max(1, random.Next(w.Low, w.High + 1) + Bonus(u, w)), glancing);
+            Say($"{u.Title} {(glancing ? "grazes" : "hits")} {to.Name} for {amount}.");
+            Hurt(to, amount);
+        }
+        if (thorny)
+        {
+            Say($"The thorns around {to.Name} tear at {u.Name} for {to.ThornDamage}.");
+            Hurt(u, to.ThornDamage);
+        }
         CheckOver();
         return true;
     }
@@ -460,8 +503,9 @@ sealed class Battle
     void Hurt(Unit u, int amount)
     {
         var before = u.Wound;
-        Active.Dealt += Math.Min(u.Hp, amount);
+        if (u.IsHero != Active.IsHero) Active.Dealt += Math.Min(u.Hp, amount);
         u.Hp = Math.Max(0, u.Hp - amount);
+        if (u.Asleep && u.Hp > 0) { u.Enchant(Charm.Sleep, 0); Say($"{u.Title} wakes up."); }
         Show(u.X, u.Y, $"-{amount}", Bad);
         if (u.Hp > 0)
         {
@@ -472,7 +516,8 @@ sealed class Battle
         }
         else if (u.IsHero)
         {
-            (u.DownRounds, u.Stable, u.Braced, u.Warded, u.Slowed) = (C.DownRounds, false, false, 0, 0);
+            (u.DownRounds, u.Stable, u.Braced) = (C.DownRounds, false, false);
+            u.Charms.Clear();
             Say($"{u.Name} falls!{(game.HoldsTorch(u.Index) ? " The torch rolls across the floor." : "")}");
         }
         else
@@ -485,20 +530,43 @@ sealed class Battle
 
     // ---- Spells ----
 
-    public bool CanCast(Unit u, Spell s) => (u.CanAct && u.Hero!.Magic >= s.Cost) || (s.Kind == "darts" && u.Darts > 0);
+    public bool CanCast(Unit u, Spell s) => s.Fights && ((u.CanAct && u.Hero!.HasCast(s)) || (u.Darts > 0 && u.Throwing == s));
 
     public bool ValidTarget(Unit u, Spell s, int x, int y)
     {
+        if (s.Range == 0) return (x, y) == (u.X, u.Y) && (s.Kind != "heal" || Heroes.Any(h => HealTarget(h.X, h.Y) == h));
         int far = Distance(u.X, u.Y, x, y);
         if (far > s.Range || far < s.Least && s.Least > 1 || !Sees(u.X, u.Y, x, y)) return false;
         var there = StandingAt(x, y);
         return s.Kind switch
         {
             "blink" => there == null && this[x, y] == Tile.Floor,
+            "ice" => CanFreeze(x, y),
+            "swap" => there != null,
             "heal" => HealTarget(x, y) != null,
-            "ward" => there is { IsHero: true },
+            "wind" => there is { IsHero: true } && there != u,
+            "ward" or "thorns" or "hold" => there is { IsHero: true },
+            _ when s.Area > 0 => this[x, y] is Tile.Floor or Tile.Exit && Caught(s, x, y).Any(c => !c.IsHero),
             _ => there is { IsHero: false }
         };
+    }
+
+    /// <summary>Everyone an area spell reaches from a spot. Dread only troubles enemies, and protection only helps friends.</summary>
+    public List<Unit> Caught(Spell s, int x, int y) =>
+        Units.Where(c => c.Standing && Distance(c.X, c.Y, x, y) <= s.Area && Sees(x, y, c.X, c.Y) && (s.Harms || c.IsHero != s.Hexes)).ToList();
+
+    bool CanFreeze(int x, int y) => this[x, y] == Tile.Floor && !Units.Any(u => (u.Standing || u.Down) && (u.X, u.Y) == (x, y));
+
+    /// <summary>The tiles an ice wall fills: a line across the caster's view, as far as it is free.</summary>
+    public List<(int X, int Y)> IceTiles(Unit u, Spell s, int x, int y)
+    {
+        var line = new List<(int X, int Y)>();
+        if (!CanFreeze(x, y)) return line;
+        line.Add((x, y));
+        bool across = Math.Abs(y - u.Y) >= Math.Abs(x - u.X);
+        foreach (int way in new[] { -1, 1 })
+            for (int i = 1; i <= s.Count / 2 && (across ? (x + i * way, y) : (x, y + i * way)) is var (tx, ty) && CanFreeze(tx, ty); i++) line.Add((tx, ty));
+        return line;
     }
 
     Unit? HealTarget(int x, int y) => Units.Find(h => h.IsHero && h.X == x && h.Y == y && (h.Standing ? h.Hp < h.MaxHp : h.Down && StandingAt(x, y) == null));
@@ -512,58 +580,121 @@ sealed class Battle
         return Chances(u, to, u.Hero.Attribute(s.Attribute), u.Hero.Skill(s.Skill), true, Math.Max(1, power - 1), power + 1, steady: s.Steady);
     }
 
-    public bool Cast(Spell s, int x, int y)
+    /// <param name="with">Who changes places with the target, for the spell that does that.</param>
+    public bool Cast(Spell s, int x, int y, Unit? with = null)
     {
         var u = Active;
         if (Outcome != Outcome.None || !u.IsHero || !CanCast(u, s) || !ValidTarget(u, s, x, y)) return false;
-        bool another = s.Kind == "darts" && u.Darts > 0;        // the rest of a spell already cast
+        if (s.Kind == "swap" && (with == null || with == StandingAt(x, y) || !ValidTarget(u, s, with.X, with.Y))) return false;
+        bool another = u.Darts > 0;        // the rest of a spell already cast
         u.Acted = true;
-        if (!another) u.Hero!.Magic -= s.Cost;
+        if (!another) u.Hero!.UseCast(s);
         int fail = another ? 0 : SpellFailure(u), spoiled = another ? 0 : SpellSpoiled(u, s);
         if (fail + spoiled > 0 && random.Next(100) is var luck && luck < fail + spoiled)
         {
             bool armor = luck < fail;
-            if (!armor) u.Hero!.Magic += s.Cost;
-            Say(armor ? $"{u.Name}'s {s.Name} fizzles, spoiled by unfamiliar armor." : $"With an enemy so close, {u.Name} can't finish {s.Name}. The magic isn't spent.");
+            if (!armor) u.Hero!.UseCast(s, -1);
+            Say(armor ? $"{u.Name}'s {s.Name} fizzles, spoiled by unfamiliar armor." : $"With an enemy so close, {u.Name} can't finish {s.Name}.{(s.Free ? "" : " The cast isn't used up.")}");
             Show(u.X, u.Y, armor ? "fizzle" : "interrupted", Magic);
             return true;
         }
         var to = StandingAt(x, y);
         switch (s.Kind)
         {
+            case "damage" when s.Area > 0:
+                Say($"{u.Name}'s {s.Name} fills the air with flame!");
+                foreach (var each in Caught(s, x, y)) Strike(u, s, each, u, true);
+                break;
             case "damage":
-                var odds = SpellOdds(u, s, to!);
-                Show(x, y, "", Color.Orange, u.X, u.Y);
-                int roll = random.Next(100);
-                if (roll >= odds.Solid + odds.Glance) { Missed(u, to!); break; }
-                int amount = random.Next(odds.Low, odds.High + 1);
-                if (roll >= odds.Solid) amount = (amount + 1) / 2;
-                Say($"{u.Name}'s {s.Name} {(roll >= odds.Solid ? "singes" : "burns")} {to!.Name} for {amount}.");
-                Hurt(to, amount);
+                Strike(u, s, to!, u);
+                if (s.Also != "jump") break;
+                var next = Foes.Where(f => f != to && f.Standing && Distance(f, to!) <= C.JumpRange && Sees(to!.X, to.Y, f.X, f.Y)).MinBy(f => Distance(f, to!));
+                if (next != null) Strike(u, s, next, to!);
                 break;
             case "darts":
                 u.Darts = (another ? u.Darts : s.Count) - 1;
-                var each = SpellOdds(u, s, to!);
-                int hurt = random.Next(each.Low, each.High + 1);
+                u.Throwing = s;
+                var dart = SpellOdds(u, s, to!);
+                int hurt = random.Next(dart.Low, dart.High + 1);
                 Show(x, y, "", Magic, u.X, u.Y);
                 Say($"{u.Name}'s star dart strikes {to!.Name} for {hurt}.");
                 Hurt(to, hurt);
                 break;
             case "heal":
-                to = HealTarget(x, y)!;
-                int healed = Math.Min(HealAmount(u.Hero!, s), to.MaxHp - to.Hp);
-                bool wasDown = to.Down;
-                to.Hp += healed;
-                to.Stable = false;
-                Say(wasDown ? $"{u.Name} gets {to.Name} back up with {to.Hp} health." : $"{u.Name} mends {to.Name} for {healed}.");
-                Show(x, y, $"+{healed}", Good);
+                foreach (var h in s.Area > 0 ? Heroes.Where(h => HealTarget(h.X, h.Y) == h).ToList() : [HealTarget(x, y)!]) Heal(u, s, h);
                 break;
-            case "ward": (to!.Warded, to.WardedOn) = (C.SpellRounds, turn); Say($"A ward shimmers around {to.Name}."); Show(x, y, "warded", Magic); break;
-            case "slow": to!.Slowed = C.SpellRounds; Say($"{to.Title} slows to a crawl."); Show(x, y, "slowed", Magic); break;
             case "blink": (u.X, u.Y) = (x, y); Say($"{u.Name} vanishes and reappears."); Show(x, y, "blink", Magic); break;
+            case "swap":
+                (to!.X, to.Y, with!.X, with.Y) = (with.X, with.Y, to.X, to.Y);
+                Say($"{to.Title} and {with.Name} change places.");
+                Show(to.X, to.Y, "swapped", Magic); Show(with.X, with.Y, "swapped", Magic);
+                break;
+            case "ice":
+                foreach (var at in IceTiles(u, s, x, y)) ice[at] = (C.SpellRounds, Units.IndexOf(u));
+                Say($"{u.Name} raises a wall of ice.");
+                break;
+            case "wind": again = to; Say($"{to!.Name} gets a second wind, and will act right after {u.Name}."); Show(x, y, "again!", Magic); break;
+            case "light":
+                u.Hero!.Lantern = s.Power;
+                Say($"A lantern of pale light rises beside {u.Name}.");
+                Show(x, y, "light", Magic);
+                break;
+            default:
+                foreach (var who in s.Area > 0 ? Caught(s, x, y) : [to!]) Enchant(u, s, who);
+                break;
         }
         CheckOver();
         return true;
+    }
+
+    /// <summary>One strike of a damaging spell. Someone caught in a blast takes at least half.</summary>
+    void Strike(Unit u, Spell s, Unit to, Unit from, bool blast = false)
+    {
+        var odds = SpellOdds(u, s, to);
+        Show(to.X, to.Y, "", s.Also == "" ? Color.Orange : Magic, from.X, from.Y);
+        int roll = random.Next(100);
+        if (roll >= odds.Solid + odds.Glance && !blast) { Missed(u, to); return; }
+        bool barely = roll >= odds.Solid;
+        int amount = random.Next(odds.Low, odds.High + 1);
+        if (barely) amount = (amount + 1) / 2;
+        Say($"{u.Name}'s {s.Name} {(barely ? "barely " : "")}{s.Verb} {to.Name} for {amount}.");
+        Hurt(to, amount);
+        if (s.Also == "slow" && to.Standing) Put(u, to, Charm.Slow, "slowed");
+    }
+
+    void Heal(Unit u, Spell s, Unit to)
+    {
+        int healed = Math.Min(HealAmount(u.Hero!, s), to.MaxHp - to.Hp);
+        bool wasDown = to.Down;
+        to.Hp += healed;
+        to.Stable = false;
+        Say(wasDown ? $"{u.Name} gets {to.Name} back up with {to.Hp} health." : $"{u.Name} mends {to.Name} for {healed}.");
+        Show(to.X, to.Y, $"+{healed}", Good);
+    }
+
+    void Put(Unit u, Unit to, Charm charm, string shown)
+    {
+        to.Enchant(charm, charm == Charm.Dread ? C.DreadRounds : C.SpellRounds, charm < Charm.Slow ? Units.IndexOf(u) : -1);
+        Show(to.X, to.Y, shown, Magic);
+    }
+
+    void Enchant(Unit u, Spell s, Unit to)
+    {
+        var (shown, said) = s.Charm switch
+        {
+            Charm.Ward => ("warded", $"A ward shimmers around {to.Name}."),
+            Charm.Thorns => ("thorns", $"Thorns of light bristle around {to.Name}."),
+            Charm.Hold => ("holds", $"{to.Name} holds the line. Nothing beside them gets past."),
+            Charm.Slow => ("slowed", $"{to.Title} slows to a crawl."),
+            Charm.Blind => ("blinded", $"{to.Title} can't see a thing."),
+            Charm.Weaken => ("weakened", $"{to.Title} goes weak at the knees."),
+            Charm.Dread => ("afraid", $"{to.Title} is seized with dread."),
+            _ => ("asleep", $"{to.Title} falls fast asleep.")
+        };
+        if (s.Kind == "thorns") to.ThornDamage = s.Power + (u.Hero!.Attribute(s.Attribute) - 4) / 2;
+        if (s.Kind == "sleep") to.Braced = false;
+        Put(u, to, s.Charm!.Value, shown);
+        Say(said);
     }
 
     // ---- Monsters ----
@@ -575,13 +706,28 @@ sealed class Battle
         var rule = u.Foe!.Rule;
         var heroes = Heroes.Where(h => h.Standing).ToList();
         if (Outcome != Outcome.None || heroes.Count == 0) { CheckOver(); return; }
+        if (!u.Standing) { EndTurn(); return; }        // killed by striking at thorns
+
+        bool RunAway()
+        {
+            int Safety(int x, int y) => (this[x, y] == Tile.Exit ? 100 : 0) + heroes.Min(h => Distance(x, y, h.X, h.Y));
+            var refuge = Reach(u, u.StepsLeft, false).MaxBy(r => Safety(r.Key.X, r.Key.Y) * 100 - r.Value.Steps);
+            return u.CanMove && Safety(refuge.Key.X, refuge.Key.Y) > Safety(u.X, u.Y) && WalkToward(u, refuge.Key, "turns and runs");
+        }
+
+        // Dread drives anyone away, and the cornered can only cower.
+        if (u.Has(Charm.Dread) > 0)
+        {
+            if (RunAway()) return;
+            if (!u.Moved) Say($"{u.Title} cowers in fear.");
+            EndTurn();
+            return;
+        }
 
         // Cowards run when badly hurt, for as long as there is somewhere to run.
         if (rule.Coward && u.Wound == Wound.Critical && u.CanMove)
         {
-            int Safety(int x, int y) => (this[x, y] == Tile.Exit ? 100 : 0) + heroes.Min(h => Distance(x, y, h.X, h.Y));
-            var refuge = Reach(u, u.StepsLeft, false).MaxBy(r => Safety(r.Key.X, r.Key.Y) * 100 - r.Value.Steps);
-            if (Safety(refuge.Key.X, refuge.Key.Y) > Safety(u.X, u.Y)) { WalkToward(u, refuge.Key, "turns and runs"); return; }
+            if (RunAway()) return;
             if (u.Moved) { EndTurn(); return; }
         }
 

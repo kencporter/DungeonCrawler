@@ -8,8 +8,10 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
     int current, focus;     // focus: attributes first, then skills
 
     static Rules R => Rules.Current;
-    static int Rows => PointsView.Rows;
     Character Who => party[current];
+    // Spells follow the skills, once a school has opened some.
+    List<Spell> Open => R.Spells.Where(Who.Opened).ToList();
+    int Rows => PointsView.Rows + Open.Count;
     bool Ready => party.All(c => Party.Problem(c) == null);
 
     static bool Untouched(Character c) => c.Name.Trim() == "" && c.AttributePointsLeft == R.AttributePoints && c.SkillPointsLeft == R.SkillPoints
@@ -25,8 +27,12 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
     void Adjust(int row, int by)
     {
         focus = row;
-        Who.Adjust(row, by);
+        if (row < PointsView.Rows) { Who.Adjust(row, by); Who.PickFirst(); }
+        else if (Open[row - PointsView.Rows] is var s && Who.Learned.Contains(s.Name) == by < 0) Switch(s);
     }
+
+    bool CanSwitch(Spell s) => Who.Learned.Contains(s.Name) || Who.Learned.Count < Who.FirstSpells;
+    void Switch(Spell s) { if (!Who.Learned.Remove(s.Name) && CanSwitch(s)) Who.Learned.Add(s.Name); }
 
     void Begin()
     {
@@ -59,6 +65,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
 
     public void Draw(Ui ui)
     {
+        focus = Math.Min(focus, Rows - 1);
         ui.G.Clear(Ui.BackColor);
         float pad = ui.Pad, w = ui.Size.Width, h = ui.Size.Height, line = ui.Body.Height * 1.32f, y = pad;
         ui.Text("Create your party", ui.Title, ui.Gold, new RectangleF(pad, y, w - 2 * pad, ui.Title.Height));
@@ -88,13 +95,19 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         PointsView.Draw(ui, left, right, Who, focus, i => focus = i, Adjust);
 
         // What these choices add up to.
-        var preview = new Character { Name = Who.Name, Attributes = Who.Attributes, Skills = Who.Skills };
+        var preview = new Character { Name = Who.Name, Attributes = Who.Attributes, Skills = Who.Skills, Learned = Who.Learned };
         preview.Outfit();
-        float fy = left.Top + (R.Attributes.Count + 2) * row + pad;
+        float fy = left.Top + (R.Attributes.Count + 1) * row + pad;
+        var open = Open;
+        if (open.Count > 0)
+        {
+            string known = Who.FirstSpells == 0 ? "none without more Intellect or Spirit" : Who.FirstSpellsLeft > 0 ? $"{Who.FirstSpellsLeft} to choose" : Who.FirstSpells < open.Count ? $"{Who.FirstSpells} at most" : "";
+            PointsView.DrawSpells(ui, RectangleF.FromLTRB(left.Left, fy, left.Right, left.Bottom), row, known, Who, open, focus - PointsView.Rows, i => focus = PointsView.Rows + i, Switch, CanSwitch);
+            fy += (open.Count + 1) * row + pad / 2;
+        }
         foreach (var text in new[]
                  {
-                     $"Health: {preview.MaxHp}", preview.SpellsMissed > 0 ? $"Spells: {(preview.Spells.Any() ? string.Join(", ", preview.Spells.Select(s => s.Name)) + ", but more" : "none, magic")} needs Intellect or Spirit"
-                         : preview.Spells.Any() ? $"Spells: {string.Join(", ", preview.Spells.Select(s => s.Name))} (can know {preview.SpellsKnown})" : $"Spells they can know: {preview.SpellsKnown}", $"Damage blocked: {preview.Blocks(false)}",
+                     $"Health: {preview.MaxHp}     Damage blocked: {preview.Blocks(false)}{(preview.AllCasts > 0 ? $"     Casts: {preview.AllCasts}" : "")}",
                      $"Starts with: {string.Join(", ", preview.Pack)}"
                  })
         {
@@ -105,7 +118,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
 
         // The highlighted row in full, then the buttons.
         y = bottom + pad;
-        ui.Text(PointsView.About(Who, focus), ui.Body, ui.Ink, new RectangleF(pad, y, w - 2 * pad, line));
+        ui.Text(focus < PointsView.Rows ? PointsView.About(Who, focus) : PointsView.About(open[focus - PointsView.Rows]), ui.Body, ui.Ink, new RectangleF(pad, y, w - 2 * pad, line));
         y += line * 1.25f;
 
         float bw = Math.Min(ui.Body.Size * 13, (w - 5 * pad) / 5);

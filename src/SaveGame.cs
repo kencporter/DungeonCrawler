@@ -7,7 +7,7 @@ sealed class SaveGame
 {
     public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; public List<Pack>? Packs { get; set; } }
 
-    const int Latest = 4;
+    const int Latest = 5;
     public int Version { get; set; }        // missing, so 0, in the earliest saves
     public List<Character> Party { get; set; } = [];
     public int Bearer { get; set; }
@@ -53,11 +53,18 @@ sealed class SaveGame
         foreach (var c in save.Party)
         {
             c.Level = Math.Clamp(c.Level, 1, Rules.Current.TopLevel);
-            if (save.Version < 3) c.Magic = c.MaxMagic;
             c.Hp = c.Dead ? 0 : Math.Clamp(c.Hp, 1, c.MaxHp);
-            c.Magic = Math.Clamp(c.Magic, 0, c.MaxMagic);
+            if (save.Version < 5) ChooseSpells(c);
+            c.Learned = Rules.Current.Spells.Where(s => c.Opened(s) && c.Learned.Contains(s.Name)).Select(s => s.Name).ToList();
         }
         return save;
+    }
+
+    /// <summary>Spells used to follow from skills, and cost magic points. Everyone keeps what they knew, rested, and chooses a spell for each level since.</summary>
+    static void ChooseSpells(Character c)
+    {
+        c.Learned = c.Choices.Where(s => s.Level == 1).OrderByDescending(s => c.Skill(s.Skill)).Take(c.FirstSpells).Select(s => s.Name).ToList();
+        c.SpellPicks = c.SpellChanges = c.Learned.Count > 0 ? c.Level - 1 : Math.Min(1, c.Level - 1);
     }
 
     /// <summary>Heavy Weapons became Bludgeons, and new starting weapons arrived with it.</summary>
