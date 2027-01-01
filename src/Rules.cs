@@ -32,7 +32,7 @@ sealed record Spell(string Name, string Skill, string Attribute, int Level, stri
     public bool Fights => Kind != "reveal";
 }
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
-    int Blocks = 0, int Range = 1, bool Painless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
+    int Blocks = 0, int Range = 1, bool Painless = false, bool Mindless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
     int Level = 1, int? Defense = null)
 {
     public int Guard => Defense ?? Agility;

@@ -241,6 +241,18 @@ static class SpellChecks
             if (u.Gone) break;
         }
         expect(b.Heroes.Sum(h => h.Hp) == hp && closer == 0, "the frightened run away, and attack nobody");
+
+        // The undead and the mindless.
+        (g, b) = Masters(levels, "skeleton", "ooze", "goblin");
+        healer = Who(b, "Healer");
+        TurnOf(b, healer);
+        Put(healer, 9, 7); Put(Who(b, "Fighter"), 9, 8); Put(Who(b, "Thief"), 9, 9); Put(Who(b, "Wizard"), 9, 6);
+        Unit Of(string kind) => b.Foes.First(f => f.Foe!.Kind == kind);
+        Put(Of("skeleton"), 3, 6); Put(Of("ooze"), 3, 7); Put(Of("goblin"), 2, 7);
+        b.Cast(Named("Dread"), 3, 7);
+        expect(Of("goblin").Has(Charm.Dread) > 0 && Of("skeleton").Charms.Count == 0 && Of("ooze").Charms.Count == 0, "Dread frightens a goblin, but not the skeleton and ooze beside it");
+        Of("goblin").Gone = true; healer.Acted = false;
+        expect(!b.Cast(Named("Dread"), 3, 7) && !healer.Acted, "and can't be wasted on those who feel no fear");
     }
 
     static void Protection(string levels, Action<bool, string> expect)

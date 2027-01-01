@@ -551,9 +551,10 @@ sealed class Battle
         };
     }
 
-    /// <summary>Everyone an area spell reaches from a spot. Dread only troubles enemies, and protection only helps friends.</summary>
+    /// <summary>Everyone an area spell reaches from a spot. Dread only troubles enemies with a mind to be afraid, and protection only helps friends.</summary>
     public List<Unit> Caught(Spell s, int x, int y) =>
-        Units.Where(c => c.Standing && Distance(c.X, c.Y, x, y) <= s.Area && Sees(x, y, c.X, c.Y) && (s.Harms || c.IsHero != s.Hexes)).ToList();
+        Units.Where(c => c.Standing && Distance(c.X, c.Y, x, y) <= s.Area && Sees(x, y, c.X, c.Y) && (s.Harms || c.IsHero != s.Hexes)
+            && !(s.Kind == "dread" && c.Foe is { Rule.Mindless: true })).ToList();
 
     bool CanFreeze(int x, int y) => this[x, y] == Tile.Floor && !Units.Any(u => (u.Standing || u.Down) && (u.X, u.Y) == (x, y));
 

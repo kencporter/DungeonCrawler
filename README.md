@@ -85,6 +85,7 @@ All code, names, art, maps, monsters and spells in this project are original.
   | Hexes | *Blind:* the target mostly misses<br>*Weaken:* its hits do less damage | *Dread:* a group of enemies runs away<br>*Sleep:* the target is out until it is hit |
 
 - **Magic shows on the battlefield:** rings mark who has it on them, blue for wards, green for thorns, gold for holding the line and purple for hexes. Aiming a blast shows the tiles it fills, and warns when a friend is among them.
+- **The mindless feel no fear:** Dread does nothing to skeletons and oozes, and can't be wasted on them.
 - **A conjured lantern doesn't help you hide:** it dims while the party hides, and comes back afterward.
 - **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost 20 gold.
 - **Saving only in town:** reloading can't undo a bad moment in the dungeon. (Saving anywhere stays in for now, to help with testing.)

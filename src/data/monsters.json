@@ -3,14 +3,14 @@
 // closeDamage is what those who shoot do to someone right beside them, whom they can't shoot.
 // level is when they stop being a challenge: they are worth less XP to a party above it. Level 1 if not given.
 // defense is how hard they are to hit. The same as agility if not given.
-// painless monsters ignore wounds. cowards run when critical. stalkers go for whoever has the least armor, if they can reach them.
+// mindless monsters feel no fear. painless monsters ignore wounds. cowards run when critical. stalkers go for whoever has the least armor, if they can reach them.
 [
   { "name": "rat",           "hp": 9,  "aim": 4, "agility": 7, "damage": [3, 7], "type": "piercing", "steps": 5, "xp": 5,  "sound": "scratching" },
   { "name": "goblin",        "hp": 18, "aim": 5, "agility": 5, "damage": [6, 10], "type": "slashing", "steps": 4, "xp": 12, "gold": 8, "sound": "muttering", "blocks": 1, "coward": true, "opensDoors": true },
   { "name": "goblin archer", "hp": 13, "aim": 5, "agility": 5, "damage": [4, 8], "closeDamage": [3, 6], "type": "piercing", "steps": 4, "xp": 14, "gold": 8, "sound": "muttering", "range": 8, "coward": true, "opensDoors": true },
-  { "name": "skeleton",      "level": 2, "hp": 26, "aim": 5, "agility": 3, "damage": [6, 12], "type": "slashing", "steps": 3, "xp": 18, "gold": 6, "sound": "the click of bones", "blocks": 1, "painless": true, "opensDoors": true,
+  { "name": "skeleton",      "level": 2, "hp": 26, "aim": 5, "agility": 3, "damage": [6, 12], "type": "slashing", "steps": 3, "xp": 18, "gold": 6, "sound": "the click of bones", "blocks": 1, "painless": true, "mindless": true, "opensDoors": true,
                              "weakTo": "bludgeoning", "resists": "piercing" },
   { "name": "spider",        "level": 2, "hp": 14, "aim": 5, "agility": 7, "damage": [5, 9], "type": "piercing", "steps": 7, "xp": 9,  "sound": "skittering", "stalks": true },
-  { "name": "ooze",          "level": 2, "hp": 40, "aim": 5, "agility": 1, "damage": [7, 13], "type": "bludgeoning", "steps": 2, "xp": 18, "gold": 8, "sound": "a wet slithering", "painless": true, "resists": "slashing" },
+  { "name": "ooze",          "level": 2, "hp": 40, "aim": 5, "agility": 1, "damage": [7, 13], "type": "bludgeoning", "steps": 2, "xp": 18, "gold": 8, "sound": "a wet slithering", "painless": true, "mindless": true, "resists": "slashing" },
   { "name": "ogre",          "level": 4, "hp": 90, "aim": 7, "agility": 3, "damage": [13, 23], "type": "bludgeoning", "steps": 4, "xp": 60, "gold": 60, "sound": "heavy footsteps", "blocks": 1, "opensDoors": true }
 ]

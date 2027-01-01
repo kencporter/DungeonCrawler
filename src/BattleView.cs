@@ -122,7 +122,7 @@ sealed class BattleView
         {
             // Start where it does the most good: on the most enemies and fewest friends, or between the nearest enemy and the party.
             var spots = Enumerable.Range(0, Battle.Size * Battle.Size).Select(i => (X: i % Battle.Size, Y: i / Battle.Size)).Where(t => battle.ValidTarget(u, with, t.X, t.Y)).ToList();
-            if (spots.Count == 0) { StopAiming(); hint = "Nowhere to cast that."; return; }
+            if (spots.Count == 0) { StopAiming(); hint = with.Kind == "dread" ? "Nobody in reach feels fear." : "Nowhere to cast that."; return; }
             var near = battle.Foes.Where(f => f.Standing).MinBy(f => Battle.Distance(u.X, u.Y, f.X, f.Y));
             cursor = with.Kind == "ice" ? spots.MinBy(t => near == null ? 0 : Battle.Distance(t.X, t.Y, near.X, near.Y) * 4 + Battle.Distance(t.X, t.Y, u.X, u.Y) - 3 * battle.IceTiles(u, with, t.X, t.Y).Count)
                 : spots.MaxBy(t => battle.Caught(with, t.X, t.Y).Sum(c => c.IsHero ? -2 : 1));
@@ -425,6 +425,8 @@ sealed class BattleView
             Line($"Burns {caught.Count(c => !c.IsHero)} for {(o.Low + 1) / 2}-{o.High}", ui.Body, ui.Ink);
             if (caught.Any(c => c.IsHero)) Line($"Also burns {string.Join(", ", caught.Where(c => c.IsHero).Select(c => c.Name))}!", ui.Bold, ui.Red);
         }
+
+        if (aiming && spell is { Kind: "dread" } && battle.ValidTarget(active, spell, cursor.X, cursor.Y)) Line($"Frightens {battle.Caught(spell, cursor.X, cursor.Y).Count}", ui.Body, ui.Ink);
 
         // What the mouse or the aim is on.
         var at = aiming ? cursor : hover ?? (-1, -1);
