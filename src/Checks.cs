@@ -115,10 +115,12 @@ static class Checks
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
 
         // Armor takes some strength, which not everyone can spare.
-        Character Wearer(int strength) { var c = new Character { Name = "Wearer", Attributes = new() { ["Strength"] = strength }, Skills = new() { ["Armor"] = 1 } }; c.Outfit(); c.ToggleEquip(Rules.Current.Item("Travel Clothes")!); c.ToggleEquip(Rules.Current.Item("Leather Armor")!); return c; }
+        Character Wearer(int strength) { var c = new Character { Name = "Wearer", Attributes = new() { ["Strength"] = strength }, Skills = new() { ["Armor"] = 1 } }; c.Outfit(); if (!c.Pack.Contains("Leather Armor")) c.Pack.Add("Leather Armor"); c.Armor = "Leather Armor"; return c; }
         Character weak = Wearer(4), able = Wearer(5);
         Expect((able.SpellFailure(false), able.ArmorSteps) == (0, 0) && (weak.SpellFailure(false), weak.ArmorSteps) == (15, 1) && weak.Armor == "Leather Armor", "leather needs Strength 5; without it, it can be worn but costs a step and spoils some spells");
-        weak.Outfit(); Expect(weak.Armor != "Leather Armor", "so new characters too weak for it don't start out wearing it");
+        weak.Outfit(); able.Outfit();
+        Expect(weak.Armor != "Leather Armor" && !weak.Pack.Contains("Leather Armor") && able.Armor == "Leather Armor", "so new characters too weak for it don't start with it");
+        Expect(weak.OutOfReach is ["Leather Armor (Strength 5)"] && able.OutOfReach.Count == 0, "and the creation screen says what it would take");
         Expect(able.Lacks(Rules.Current.Item("Studded Leather")!) is ["Strength 6"], "and studded leather needs Strength 6");
 
         var old = Party.ReadyMade();
@@ -188,6 +190,16 @@ static class Checks
         for (int i = 0; i < Rules.Current.Attributes.Count + Rules.Current.Skills.FindIndex(s => s.Name == "Elemental"); i++) magic.Key(Keys.Down);
         magic.Key(Keys.Right);
         Shot("21-create-no-spells-small", new Size(884, 600), magic.Draw);
+        var frail = new CreateScreen(_ => { }, () => { });
+        foreach (char ch in "Frail") frail.Type(ch);
+        foreach (string skill in new[] { "Bludgeons", "Armor", "Restoration" })
+        {
+            int row = Rules.Current.Attributes.Count + Rules.Current.Skills.FindIndex(s => s.Name == skill);
+            while (frail.Focus != row) frail.Key(Keys.Down);
+            frail.Key(Keys.Right);
+        }
+        Shot("21-create-weak", new Size(2560, 1600), frail.Draw);
+        Shot("21-create-weak-small", new Size(884, 600), frail.Draw);
         Shot("21-create", normal, blank.Draw);
         Shot("22-create-ready-small", new Size(884, 600), full.Draw);
         Shot("23-party", normal, ui => new Screen().Draw(ui, g, MainForm.CameraFor(g), 1, Overlay.None, 0, _ => { }));

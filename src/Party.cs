@@ -177,12 +177,15 @@ sealed class Character
 
     public void Recover() { Hp = MaxHp; CastsUsed.Clear(); Dead = false; }
 
-    /// <summary>Gives a new character full health, their first spells and everything they are trained to use, apart from what the shop keeps for itself.</summary>
+    /// <summary>Starting gear they have the skill for, but not the strength or agility.</summary>
+    public List<string> OutOfReach => R.Items.Where(i => !i.ShopOnly && i.Skill != "" && Trained(i) && Shortfall(i) > 0).Select(i => $"{i.Name} ({string.Join(", ", Lacks(i))})").ToList();
+
+    /// <summary>Gives a new character full health, their first spells and everything they can handle well, apart from what the shop keeps for itself.</summary>
     public void Outfit()
     {
         if (Level == 1) PickFirst();
         Recover();
-        Pack = R.Items.Where(i => Trained(i) && !i.ShopOnly).Select(i => i.Name).ToList();
+        Pack = R.Items.Where(i => !i.ShopOnly && Shortfall(i) == 0).Select(i => i.Name).ToList();
         Weapon = BestWeapon();
         Shield = Best("shield", i => i.Blocks)?.Name;
         Armor = Best("armor", i => i.Blocks)?.Name;

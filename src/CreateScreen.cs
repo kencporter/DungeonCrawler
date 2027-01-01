@@ -7,6 +7,8 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
     List<Character> party = Party.Blank();
     int current, focus;     // focus: attributes first, then skills
 
+    public int Focus => focus;
+
     static Rules R => Rules.Current;
     Character Who => party[current];
     // Spells follow the skills, once a school has opened some.
@@ -80,11 +82,11 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         }
         y += line * 1.2f + pad;
 
-        ui.Text("Name", ui.Bold, ui.Gold, new RectangleF(pad, y, 80, line));
+        ui.Text("Name", ui.Bold, ui.Gold, new RectangleF(pad, y, ui.Body.Size * 5, line));
         var box = new RectangleF(pad + ui.Body.Size * 5, y, ui.Body.Size * 18, line);
         ui.G.FillRectangle(ui.Raised, box);
         ui.Text(Who.Name + "|", ui.Body, ui.Ink, box);
-        ui.Text("just start typing", ui.Small, ui.Faded, new RectangleF(box.Right + pad, y, 300, line));
+        ui.Text("just start typing", ui.Small, ui.Faded, new RectangleF(box.Right + pad, y, ui.Body.Size * 18, line));
         ui.Text("The first two walk in front. You can change that later.", ui.Small, ui.Faded, new RectangleF(pad * 3 + (w - 3 * pad) / 2, y, (w - 5 * pad) / 2, line));
         y += line + pad;
 
@@ -108,7 +110,8 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         foreach (var text in new[]
                  {
                      $"Health: {preview.MaxHp}     Damage blocked: {preview.Blocks(false)}{(preview.AllCasts > 0 ? $"     Casts: {preview.AllCasts}" : "")}",
-                     $"Starts with: {string.Join(", ", preview.Pack)}"
+                     $"Starts with: {string.Join(", ", preview.Pack)}",
+                     preview.OutOfReach.Count > 0 ? $"Would need more for: {string.Join(", ", preview.OutOfReach)}" : ""
                  })
         {
             if (fy + row > left.Bottom) break;

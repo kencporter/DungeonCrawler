@@ -53,7 +53,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Rising costs:** each improvement costs more than the last. A character can reach at most 2-3 capstone abilities, and a generalist won't max out any tree.
 - **Health grows with level:** each level adds half of Endurance, so the tough end up with far more health than the frail. Raising Endurance later counts for the levels already gained.
 - **Health and armor are separate:** Endurance gives more HP. Skill points unlock better armor, which reduces the damage taken (plate reduces physical damage, for example) by a fixed amount per hit.
-- **Armor takes strength as well as skill:** even leather needs Strength 5, and plate needs 8, so protection is a real choice for mages and thieves. A padded robe from the shop blocks a little and needs nothing.
+- **Armor takes strength as well as skill:** even leather needs Strength 5, and plate needs 8, so protection is a real choice for mages and thieves. New characters only start with gear they can handle. A padded robe from the shop blocks a little and needs nothing.
 - **Weapon skills go by type:** Blades (daggers, swords, axes), Bludgeons (clubs, maces, mauls) and Ranged. Two-handed weapons come at higher ranks.
 - **Three damage types:** slashing, piercing and bludgeoning. Monsters can be weak or resistant to each, and bludgeoning ignores some armor.
 - **Every weapon has its own damage range:** daggers are steady, axes and mauls are wild. At the same rank, swords do more damage than bludgeons, which are better against heavy armor and bone.
