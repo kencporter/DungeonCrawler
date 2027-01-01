@@ -35,6 +35,7 @@ sealed class MainForm : Form
         (this.levels, this.savePath) = (levels, savePath);
         backdrop = new Game(levels, Party.ReadyMade());
         Text = "Dungeon Crawler";
+        Icon = GameIcon();
         ClientSize = StartSize(System.Windows.Forms.Screen.FromPoint(Cursor.Position).WorkingArea.Size);
         MinimumSize = new Size(900, 640);
         StartPosition = FormStartPosition.CenterScreen;
@@ -42,6 +43,8 @@ sealed class MainForm : Form
         timer.Tick += (_, _) => Step();
         timer.Start();
     }
+
+    public static Icon GameIcon() => new(typeof(MainForm).Assembly.GetManifestResourceStream("icon.ico")!);
 
     /// <summary>Big enough to read on a large screen, but never more than nine tenths of a small one.</summary>
     public static Size StartSize(Size screen)

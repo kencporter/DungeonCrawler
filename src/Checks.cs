@@ -70,6 +70,7 @@ static class Checks
         for (int i = 0; i < 60; i++) r.Render(g, MainForm.CameraFor(g) with { Angle = i * 0.1 }, 1000, 660, 0);
         Size large = MainForm.StartSize(new Size(5120, 2088)), laptop = MainForm.StartSize(new Size(1366, 728));
         Expect(large == new Size(2560, 1600) && laptop.Width < 1366 && laptop.Height < 700, $"the window starts at {large.Width}x{large.Height}, or smaller to fit the screen ({laptop.Width}x{laptop.Height} on a small laptop)");
+        using (var icon = MainForm.GameIcon()) Expect(icon.Width > 0, "the window has the torch icon");
         Console.WriteLine($"average frame: {sw.Elapsed.TotalMilliseconds / 60:0.0} ms");
         Console.WriteLine(failures == 0 ? "All checks passed." : $"{failures} FAILED");
         return failures;
