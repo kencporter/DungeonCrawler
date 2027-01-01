@@ -54,6 +54,15 @@ sealed class Game
         Look();
     }
 
+    /// <summary>A new party, which gathers in town before its first trip.</summary>
+    public static Game Begin(string folder, List<Character> party)
+    {
+        var g = new Game(folder, party) { InTown = true };
+        g.Log.Clear();
+        g.Say("Your party gathers in town. The way down to the dungeon is lit and waiting.");
+        return g;
+    }
+
     /// <summary>A game that begins somewhere in particular, for trying out levels.</summary>
     public static Game At(List<Level> levels, List<Character> party, int depth, (int X, int Y)? at)
     {
@@ -383,7 +392,7 @@ sealed class Game
             for (int x = 0; x < Level.Width; x++)
                 if (Level[x, y].Stairs < 0) (X, Y, Facing) = (x, y, Level[x, y].StairsSide.Turn(2));
         foreach (var l in Levels) l.ResetPacks();
-        Say($"You return to {Level.Name}. The dungeon has stirred again while you were gone.");
+        Say(Turns == 0 ? $"You descend into {Level.Name}. {(TorchLit ? $"{TorchBearer.Name} holds the torch high." : "")}".TrimEnd() : $"You return to {Level.Name}. The dungeon has stirred again while you were gone.");
         EndTurn();
     }
 

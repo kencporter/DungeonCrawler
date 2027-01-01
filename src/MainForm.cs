@@ -68,7 +68,7 @@ sealed class MainForm : Form
     {
         try { SaveGame.KeepBackup(savePath); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        Play(new Game(levels, party));
+        Play(Game.Begin(levels, party));
         draft = null;
     }
 

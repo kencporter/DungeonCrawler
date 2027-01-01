@@ -143,7 +143,7 @@ All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json`
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 
-The stairs up from the first level lead to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
+A new party starts in town, and Enter takes it down into the dungeon. The stairs up from the first level lead back to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
 Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, spells that need a free hand, then quick actions and reactions.
 

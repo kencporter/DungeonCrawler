@@ -127,7 +127,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         float bw = Math.Min(ui.Body.Size * 13, (w - 5 * pad) / 5);
         ui.Button("Back", new RectangleF(pad, y, bw, line * 1.25f), cancel);
         ui.Button(party.All(Untouched) ? "Ready-made party" : "Fill empty places", new RectangleF(pad * 2 + bw, y, bw, line * 1.25f), UseReadyMade, party.Any(Untouched));
-        ui.Button("Enter the dungeon", new RectangleF(w - pad - bw, y, bw, line * 1.25f), Begin, Ready);
+        ui.Button("Gather in town", new RectangleF(w - pad - bw, y, bw, line * 1.25f), Begin, Ready);
         int next = party.FindIndex(c => Party.Problem(c) != null);
         string status = next < 0 ? "Everyone is ready." : $"{(party[next].Name.Trim() == "" ? $"Character {next + 1}" : party[next].Name)} {Party.Problem(party[next])}.";
         ui.Centre(status, ui.Body, next < 0 ? ui.Gold : ui.Faded, new RectangleF(pad * 3 + bw * 2, y, w - 5 * pad - bw * 3, line * 1.25f));

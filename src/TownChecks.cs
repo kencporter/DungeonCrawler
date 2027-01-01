@@ -35,6 +35,14 @@ static class TownChecks
         expect(g.Party.All(c => c.Hp == c.MaxHp && c.AllCastsLeft == c.AllCasts), "and then everyone is well");
         Shot("51-town-small", new Size(884, 600));
 
+        // A new party starts here too.
+        var fresh = Game.Begin(levels, Party.ReadyMade());
+        expect(fresh.InTown && fresh.Turns == 0 && fresh.Log.Count == 1 && fresh.Party.All(c => c.Hp == c.MaxHp), "a new party starts in town, rested");
+        var kept = fresh.Save().Copy();
+        expect(new Game(levels, kept.Party, kept).InTown, "and can save there right away");
+        fresh.LeaveTown();
+        expect(!fresh.InTown && fresh.Depth == 0 && fresh.Here.Stairs < 0 && fresh.TorchLit && fresh.Log.Any(l => l.Text.StartsWith("You descend into")) && !fresh.Log.Any(l => l.Text.Contains("stirred again")), "then goes down into the first level, torch in hand");
+
         // Shopping.
         var r = Rules.Current;
         Item rapier = r.Item("Rapier")!, robe = r.Item("Padded Robe")!, staff = r.Item("Staff")!, sword = r.Item("Broadsword")!, master = r.Item("Longsword")!;
