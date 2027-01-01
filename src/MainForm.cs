@@ -17,6 +17,7 @@ sealed class MainForm : Form
     CreateScreen? creating, draft;      // the draft survives going back
     bool starting;              // choosing between the ready-made party and a new one
     BattleView? battle;
+    TrainView? training;
     LevelEditor? editor;        // while this is open, any game being played is only a test
     string notice = "";
     Overlay overlay;
@@ -274,6 +275,17 @@ sealed class MainForm : Form
                 if (overlay != Overlay.None) overlay = Overlay.None; else OpenMenu();
                 return true;
         }
+        if (key == Keys.T && game.InTown)
+        {
+            // Each visit is a fresh start: points spent before can't be taken back.
+            (overlay, training) = overlay == Overlay.Train ? (Overlay.None, null) : (Overlay.Train, new TrainView(game));
+            return true;
+        }
+        if (overlay == Overlay.Train)
+        {
+            if (number >= 0) { member = number; return true; }
+            return training!.Key(key, member);
+        }
         if (key == Keys.B && game.InTown) { overlay = overlay == Overlay.Shop ? Overlay.None : Overlay.Shop; return true; }
         if (overlay is Overlay.Sheet or Overlay.Shop)
         {
@@ -341,7 +353,7 @@ sealed class MainForm : Form
                 cam = new Camera(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t, from.Angle + (to.Angle - from.Angle) * t,
                     strafing ? 0.4 * Math.Abs(1 - 2 * t) : 0.4);    // slip through the middle of doorways
             }
-            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog, key => GameKey(key), March);
+            screen.Draw(ui, game, cam, Now, overlay, member, game.Battle == null ? ShowSheet : _ => { }, battle, ShowLog, key => GameKey(key), March, training);
             if (overlay == Overlay.Menu) MenuView.Draw(ui, game.Battle != null, File.Exists(savePath) ? File.GetLastWriteTime(savePath) : null, sure, notice, MenuKey);
         }
         spots = ui.Spots;

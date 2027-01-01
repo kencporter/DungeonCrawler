@@ -52,6 +52,7 @@ sealed class SaveGame
         if (save.Version < 2) foreach (var c in save.Party) ReplaceHeavyWeapons(c);
         foreach (var c in save.Party)
         {
+            c.Level = Math.Clamp(c.Level, 1, Rules.Current.TopLevel);
             if (save.Version < 3) c.Magic = c.MaxMagic;
             c.Hp = c.Dead ? 0 : Math.Clamp(c.Hp, 1, c.MaxHp);
             c.Magic = Math.Clamp(c.Magic, 0, c.MaxMagic);

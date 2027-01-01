@@ -456,13 +456,25 @@ sealed class Game
         if (found) Hidden = false;
     }
 
+    /// <summary>The level the party has the XP for. Reaching it takes training in town.</summary>
+    public int LevelEarned => Rules.Current.LevelFor(Xp);
+
+    /// <summary>What beating a monster is worth: less for each level the party has outgrown it by, down to nothing.</summary>
+    public int XpFor(MonsterRule m) => (int)Math.Ceiling(m.Xp * Math.Clamp(100 - Rules.Current.Leveling.LessXp * (LevelEarned - m.Level), 0, 100) / 100.0);
+
+    /// <summary>Adds XP, and gives the words to tell the party about it.</summary>
+    string Earn(int xp)
+    {
+        int before = LevelEarned;
+        Xp += xp;
+        return (xp > 0 ? $" The party earns {xp} XP." : " There was nothing to learn from that.") + (LevelEarned > before ? $" That's enough for level {LevelEarned}: train in town." : "");
+    }
+
     /// <summary>Rewards hiding from monsters that could have found the party, once for each group.</summary>
     void SlipPast(Pack p)
     {
-        int xp = p.Members.Sum(m => m.Rule.Xp) / 2;
         (p.Slipped, p.Close) = (true, false);
-        Xp += xp;
-        Say($"The danger passes without finding you. The party earns {xp} XP.");
+        Say($"The danger passes without finding you.{Earn(p.Members.Sum(m => XpFor(m.Rule)) / 2)}");
     }
 
     /// <summary>The chance, in percent, that monsters notice the party this turn. The stealthiest of the party guides the rest.</summary>
@@ -526,8 +538,7 @@ sealed class Game
         if (Battle is not { Outcome: not Outcome.None } b) return;
         Battle = null;
         int earned = b.EarnedXp - (b.Pack.Slipped ? b.EarnedXp / 2 : 0);       // they had the other half for hiding
-        Xp += earned;
-        string gained = earned > 0 ? $" The party earns {earned} XP." : "";
+        string gained = earned > 0 || b.Outcome == Outcome.Won ? Earn(earned) : "";
         if (b.Outcome == Outcome.Won)
         {
             Level.Packs.Remove(b.Pack);

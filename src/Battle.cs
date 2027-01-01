@@ -22,7 +22,8 @@ sealed class Unit
     public int Hp { get => Hero?.Hp ?? Foe!.Hp; set { if (Hero != null) Hero.Hp = value; else Foe!.Hp = value; } }
     public int MaxHp => Hero?.MaxHp ?? Foe!.Rule.Hp;
     public int Agility => Hero?.Attribute("Agility") ?? Foe!.Rule.Agility;
-    public int Dodge => Hero?.Dodge ?? Foe!.Rule.Agility;
+    public int Dodge => Hero?.Dodge ?? Foe!.Rule.Guard;
+    public int Dealt;           // damage done so far, to compare characters
     public bool Standing => !Gone && Hp > 0;
     public bool Down => IsHero && !Gone && Hp <= 0 && !Hero!.Dead;
 
@@ -318,7 +319,7 @@ sealed class Battle
             int cx = left + (x == 0 ? -1 : x == 15 ? 3 : x / 5), cy = top + (y == 0 ? -1 : y == 15 ? 3 : y / 5);
             if (game.Level.Contains(cx, cy) && game.Level.PackAt(cx, cy) == null) FledTo = (cx, cy);
         }
-        else EarnedXp += u.Foe!.Rule.Xp;        // driving something off counts as beating it
+        else EarnedXp += game.XpFor(u.Foe!.Rule);       // driving something off counts as beating it
         NextTurn();
     }
 
@@ -409,7 +410,7 @@ sealed class Battle
     /// <summary>Whether someone is too poorly lit to aim at well from a distance.</summary>
     public bool InShadow(Unit u) => LightAt(u.X, u.Y) < 0.12;
 
-    static int Bonus(Unit from, Item weapon) => (from.IsHero ? (int)Math.Floor((from.Hero!.Attribute(from.Hero.AttackAttribute(weapon)) - 4) / 2.0) : 0);
+    static int Bonus(Unit from, Item weapon) => from.Hero?.DamageBonus(weapon) ?? 0;
 
     Odds Chances(Unit from, Unit to, int attribute, int rank, bool ranged, int low, int high, int handling = 0, bool steady = false)
     {
@@ -459,6 +460,7 @@ sealed class Battle
     void Hurt(Unit u, int amount)
     {
         var before = u.Wound;
+        Active.Dealt += Math.Min(u.Hp, amount);
         u.Hp = Math.Max(0, u.Hp - amount);
         Show(u.X, u.Y, $"-{amount}", Bad);
         if (u.Hp > 0)
@@ -475,7 +477,7 @@ sealed class Battle
         }
         else
         {
-            EarnedXp += u.Foe!.Rule.Xp;
+            EarnedXp += game.XpFor(u.Foe!.Rule);
             EarnedGold += u.Foe.Rule.Gold;      // whoever gets away keeps theirs
             Say($"{u.Title} {(u.Foe.Rule.Painless ? "collapses" : "dies")}.");
         }

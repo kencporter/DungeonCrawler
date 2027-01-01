@@ -39,14 +39,15 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Party of four, no fixed classes:** each character becomes what you make of them.
 - **Shared XP:** picking a lock, winning a battle and so on earn every party member the same XP, so everyone levels up together.
 - **Diminishing returns:** easy challenges give less XP as you level, down to nothing. To keep advancing, take on harder monsters, locks and traps. Goblins, for example, are worth a quarter less for each level gained, and nothing from level 5.
-- **Level 12 is the top (to be built with leveling up):** each level gives 1 attribute point and 3 skill points, enough by the end for two rank 5 masteries and a little more. The last dungeon levels are built to challenge a level 12 party with good gear, so grinding can't outgrow them.
+- **Level 12 is the top:** each level gives 1 attribute point and 3 skill points, enough by the end for two rank 5 masteries and a little more. The last dungeon levels are built to challenge a level 12 party with good gear, so grinding can't outgrow them.
 - **No attribute goes above 10:** getting there from 4 costs 10 points of the 19 a character ever gets, so nobody has two of them at 10.
 - **Bonuses stay small (like "bounded accuracy" in D&D):** a bonus to hit is worth the same at every level, there are few of them, and magic items stop at +3 and stay rare. Tougher monsters come from more health, better defenses and nastier tricks.
 - **Choices at level-up:** improve attributes and skills, and unlock new weapons, armor and spells.
-- **Leveling up happens in town and costs gold:** you earn the XP in the dungeon, but have to get home to use it.
+- **Leveling up happens in town and costs gold:** you earn the XP in the dungeon, but have to get home to use it. Level 2 takes 150 XP, level 3 takes 400, level 4 takes 800, and so on up to 13,500. Each character pays for their own training: 10 gold to leave level 1, 20 to leave level 2, and so on.
+- **Better skills open with levels:** rank 3 from level 3, rank 4 from level 5 and rank 5 from level 7. Points can be saved up. A point can be taken back until you leave the trainers, but not after that.
 - **Separate points:** attributes and skills each have their own points, so they never compete.
 - **Rising costs:** each improvement costs more than the last. A character can reach at most 2-3 capstone abilities, and a generalist won't max out any tree.
-- **Health grows with level (to be built with leveling up):** each level adds half of Endurance, so the tough end up with far more health than the frail. Raising Endurance later counts for the levels already gained.
+- **Health grows with level:** each level adds half of Endurance, so the tough end up with far more health than the frail. Raising Endurance later counts for the levels already gained.
 - **Health and armor are separate:** Endurance gives more HP. Skill points unlock better armor, which reduces the damage taken (plate reduces physical damage, for example) by a fixed amount per hit.
 - **Weapon skills go by type:** Blades (daggers, swords, axes), Bludgeons (clubs, maces, mauls) and Ranged. Two-handed weapons come at higher ranks.
 - **Three damage types:** slashing, piercing and bludgeoning. Monsters can be weak or resistant to each, and bludgeoning ignores some armor.
@@ -58,8 +59,8 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Anyone can equip anything, but badly:** each attribute point or skill rank they are short costs 10% to hit with a weapon or shield, or a step per turn in armor. Armor and shields they can't handle also give spells a 15% chance per point to fail in a fight, up to 95%. A mage strong enough and trained for plate casts normally in it.
 - **The shop sells anything to anyone:** what a character would be clumsy with is shown in red, and isn't readied when bought. It stocks better gear than new characters start with.
 - **Capstone weapons are only found in the dungeon:** like the magic staffs, they are never sold in the shop. (Finding treasure is still to be built.)
-- **Weapon ranks add damage (to be built with leveling up):** each rank in Blades, Bludgeons or Ranged gives +5% to hit, and each one after the first also adds 1 damage. A master at rank 5 has +25% to hit and +4 damage.
-- **Monsters have a Defense number (to be built with leveling up):** it sets how hard they are to hit, whether from speed, parrying or magic, so a slow knight can be as hard to hit as a quick spider. Today's monsters keep a Defense equal to their Agility. Armor is separate: it reduces the damage of blows that land.
+- **Weapon ranks add damage:** each rank in Blades, Bludgeons or Ranged gives +5% to hit, and each one after the first also adds 1 damage. A master at rank 5 has +25% to hit and +4 damage.
+- **Monsters have a Defense number:** it sets how hard they are to hit, whether from speed, parrying or magic, so a slow knight can be as hard to hit as a quick spider. Today's monsters keep a Defense equal to their Agility. Armor is separate: it reduces the damage of blows that land.
 - **Mastery beats weak monsters, but not strong ones:** a level 10 fighter who specialized should land a solid hit on a goblin about 95% of the time, but only about 50-60% on end-game monsters (Defense 12-14). There is always at least a 5% chance to miss.
 - **Magic weapons (to be built with treasure):** each plus, up to +3, gives +5% to hit and +1 damage. A few special ones do something of their own, such as a flaming sword. They are found in the dungeon, never sold in the shop.
 - **Fighting at range takes training:** even a sling needs a rank in Ranged. Without any, the chance to hit drops by 25%, so an average person lands a solid hit on a goblin only 15% of the time. Only those with training start with a sling; others can buy one.
@@ -126,9 +127,9 @@ All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json`
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 
-The stairs up from the first level lead to town, to rest, revive the dead, shop and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
+The stairs up from the first level lead to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
-Still simplified: resting and reviving are free, the fallen are carried along automatically, and XP is counted but not spent. Quick actions and reactions arrive with leveling up.
+Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come spell casts for each spell level, then quick actions and reactions.
 
 ## Milestones
 

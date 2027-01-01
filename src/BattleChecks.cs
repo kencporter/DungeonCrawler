@@ -744,10 +744,9 @@ static class BattleChecks
         expect((back.X, back.Y, back.Turns) == (4, 4, 1), "in the same place");
     }
 
-    /// <summary>The ready-made party with the best the shop has for them.</summary>
-    static List<Character> GearedUp()
+    /// <summary>A party with the best the shop has for them.</summary>
+    static List<Character> GearedUp(List<Character> party)
     {
-        var party = Party.ReadyMade();
         foreach (var c in party)
             foreach (var i in Rules.Current.Items.Where(i => i.ShopOnly && i.Price > 0 && c.Shortfall(i) == 0 && (!i.TwoHanded || i.Skill == "Ranged")).OrderBy(i => i.Average + i.Blocks)) { c.Pack.Add(i.Name); c.ToggleEquip(i); }
         return party;
@@ -771,24 +770,32 @@ static class BattleChecks
             ("band, by surprise", 0, 5, 4, Dir.West, 3, 4, ["goblin", "goblin", "goblin", "goblin archer", "goblin archer"])
         ];
         // Every fight has its own game and dice, so they can run side by side with the same results each time.
-        var runs = new (string, Func<List<Character>>)[] { ("others", Others), ("ready-made", Party.ReadyMade), ("geared up", GearedUp) }.SelectMany(p => fights.Select(f => (Who: p.Item1, Make: p.Item2, Fight: f)));
+        var runs = new (string, Func<List<Character>>)[] { ("others", Others), ("ready-made", Party.ReadyMade), ("geared up", () => GearedUp(Party.ReadyMade())) }.SelectMany(p => fights.Select(f => (Who: p.Item1, Make: p.Item2, Fight: f))).ToList();
+        // How characters compare as they grow, with shop gear. There are no monsters for level 12 yet, so a crowd of ogres stands in.
+        var band = fights.First(f => f.Name == "3 goblins + 2 archers");
+        var ogre = fights.First(f => f.Name == "1 ogre");
+        foreach (int level in new[] { 1, 3, 5, 12 })
+            foreach (var f in new[] { band, ogre, ogre with { Name = "4 ogres", Kinds = ["ogre", "ogre", "ogre", "ogre"] } })
+                if (level >= 5 || f.Kinds.Length != 4) runs.Add(($"level {level}", () => GearedUp(LevelChecks.Grown(level)), f));
         foreach (var line in runs.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).Select(run =>
             {
                 var (who, make, f) = run;
                 const int tries = 150;
                 int won = 0, stuck = 0, rounds = 0, downs = 0, dead = 0; double health = 0;
+                var dealt = new Dictionary<string, int>();
                 for (int seed = 0; seed < tries; seed++)
                 {
                     var g = NewGame(levels, make(), f.Depth, f.X, f.Y, seed);
                     var b = Start(g, Group(f.PackX, f.PackY, f.Kinds), f.Toward, unaware: f.Name.EndsWith("by surprise"));
                     if (!RunFight(b)) stuck++;
                     rounds += b.Round;
+                    foreach (var h in b.Heroes) dealt[h.Name] = dealt.GetValueOrDefault(h.Name) + h.Dealt;
                     downs += b.Heroes.Count(h => h.Hp <= 0);
                     dead += b.Heroes.Count(h => h.Hero!.Dead);
                     if (b.Outcome == Outcome.Won) won++;
                     health += g.Party.Sum(c => c.Hp) / (double)g.Party.Sum(c => c.MaxHp);
                 }
-                return $"     {who,-10} v {f.Name,-22} won {won * 100 / tries,3}%   rounds {rounds / (double)tries,4:0.0}   health left {health * 100 / tries,3:0}%   fallen {downs / (double)tries:0.00}   dead {dead / (double)tries:0.00}{(stuck > 0 ? $"   STUCK {stuck}" : "")}";
+                return $"     {who,-10} v {f.Name,-22} won {won * 100 / tries,3}%   rounds {rounds / (double)tries,4:0.0}   health left {health * 100 / tries,3:0}%   fallen {downs / (double)tries:0.00}   dead {dead / (double)tries:0.00}{(who.StartsWith("level") ? "   damage " + string.Join(", ", make().Select(c => $"{c.Name} {dealt[c.Name] / tries}")) : "")}{(stuck > 0 ? $"   STUCK {stuck}" : "")}";
             })) Console.WriteLine(line);
     }
 

@@ -12,14 +12,14 @@ static class SheetView
         ui.G.FillRectangle(ui.Panel, area);
         float line = Math.Min(ui.Body.Height * 1.3f, (area.Height - ui.Title.Height - ui.Body.Height * 2 - pad * 5) / (r.Skills.Count + 1f));
 
-        ui.Text(c.Name, ui.Title, ui.Gold, new RectangleF(x, y, column * 2, ui.Title.Height));
+        ui.Text($"{c.Name}, level {c.Level}", ui.Title, ui.Gold, new RectangleF(x, y, column * 2, ui.Title.Height));
         float b = ui.Body.Height * 1.5f;
         ui.Button("<", new RectangleF(area.Right - pad - b * 5.2f, y, b, b), () => show((member + Party.Size - 1) % Party.Size));
         ui.Button(">", new RectangleF(area.Right - pad - b * 4.1f, y, b, b), () => show((member + 1) % Party.Size));
         ui.Button("Close", new RectangleF(area.Right - pad - b * 3, y, b * 3, b), () => show(-1));
         y += ui.Title.Height + pad;
         var (main, off) = c.Hands(torch);
-        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {(main == null ? "1" : $"{main.Low}-{main.High}")} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     {(c.MaxMagic > 0 ? $"Magic {c.Magic}/{c.MaxMagic}     " : "")}{(c.SpellsKnown > 0 ? $"Knows {c.Spells.Count()} of {c.SpellsKnown} spells" : "")}",
+        ui.Text($"Health {c.Hp}/{c.MaxHp}     Damage {(main == null ? "1" : c.DamageRange(main))} {main?.Type ?? "bludgeoning"}     Blocks {c.Blocks(torch)}     {(c.MaxMagic > 0 ? $"Magic {c.Magic}/{c.MaxMagic}     " : "")}{(c.SpellsKnown > 0 ? $"Knows {c.Spells.Count()} of {c.SpellsKnown} spells" : "")}",
             ui.Body, ui.Ink, new RectangleF(x, y, area.Width - pad * 3, ui.Body.Height));
         y += ui.Body.Height + pad;
 

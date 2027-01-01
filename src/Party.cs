@@ -5,6 +5,7 @@ sealed class Character
     public string Name { get; set; } = "";
     public Dictionary<string, int> Attributes { get; set; } = [];
     public Dictionary<string, int> Skills { get; set; } = [];
+    public int Level { get; set; } = 1;
     public int Hp { get; set; }
     public int Magic { get; set; }
     public bool Dead { get; set; }
@@ -19,7 +20,7 @@ sealed class Character
 
     public int Attribute(string name) => Attributes.GetValueOrDefault(name, R.StartAttribute);
     public int Skill(string name) => Skills.GetValueOrDefault(name);
-    public int MaxHp => R.BaseHp + R.HpPerEndurance * Attribute("Endurance");
+    public int MaxHp => R.BaseHp + R.HpPerEndurance * Attribute("Endurance") + (Level - 1) * Attribute("Endurance") / 2;
     public int MaxMagic => Spells.Any() ? R.BaseMagic + R.MagicPerRank * R.Spells.Select(s => s.Skill).Distinct().Sum(Skill) : 0;
     IEnumerable<Spell> Studied => R.Spells.Where(s => Skill(s.Skill) >= s.Rank);
     /// <summary>The spells they know: those their skills allow, best schools first, as many as they can keep in mind.</summary>
@@ -29,14 +30,29 @@ sealed class Character
     /// <summary>Spells their skills allow but their Intellect or Spirit doesn't.</summary>
     public int SpellsMissed => Studied.Count() - Spells.Count();
 
-    public int AttributePointsLeft => R.AttributePoints - R.Attributes.Sum(a => R.AttributeCost(Attribute(a.Name)));
-    public int SkillPointsLeft => R.SkillPoints - R.Skills.Sum(s => Rules.SkillCost(Skill(s.Name)));
+    public int AttributePointsLeft => R.AttributePoints + (Level - 1) * R.Leveling.AttributePoints - R.Attributes.Sum(a => R.AttributeCost(Attribute(a.Name)));
+    public int SkillPointsLeft => R.SkillPoints + (Level - 1) * R.Leveling.SkillPoints - R.Skills.Sum(s => Rules.SkillCost(Skill(s.Name)));
 
-    /// <summary>Changes an attribute during creation, if the points allow it.</summary>
+    /// <summary>The most an attribute or skill can be raised to at their level.</summary>
+    public int AttributeLimit => Level > 1 ? R.Leveling.MaxAttribute : R.MaxStartAttribute;
+    public int RankLimit => Level > 1 ? R.Leveling.RankAt.Count(l => l <= Level) : R.MaxStartRank;
+
+    // Rows count the attributes first, then the skills, as they are listed on screen.
+    static string RowName(int row) => row < R.Attributes.Count ? R.Attributes[row].Name : R.Skills[row - R.Attributes.Count].Name;
+
+    /// <summary>The points it takes to raise a row by one.</summary>
+    public int RaiseCost(int row) => row < R.Attributes.Count ? R.AttributeCost(Attribute(RowName(row)) + 1) - R.AttributeCost(Attribute(RowName(row))) : Skill(RowName(row)) + 1;
+    public bool CanRaise(int row) => row < R.Attributes.Count ? Attribute(RowName(row)) < AttributeLimit && RaiseCost(row) <= AttributePointsLeft
+        : Skill(RowName(row)) < RankLimit && RaiseCost(row) <= SkillPointsLeft;
+    /// <summary>Whether they have enough points left for anything at all.</summary>
+    public bool CanSpend => Enumerable.Range(0, R.Attributes.Count + R.Skills.Count).Any(CanRaise);
+    public bool Adjust(int row, int by) => row < R.Attributes.Count ? AdjustAttribute(RowName(row), by) : AdjustSkill(RowName(row), by);
+
+    /// <summary>Changes an attribute, if the points allow it.</summary>
     public bool AdjustAttribute(string name, int by)
     {
         int old = Attribute(name), now = old + by;
-        if (now < R.MinAttribute || now > R.MaxStartAttribute) return false;
+        if (now < R.MinAttribute || now > AttributeLimit) return false;
         Attributes[name] = now;
         if (by < 0 || AttributePointsLeft >= 0) return true;
         Attributes[name] = old;
@@ -46,7 +62,7 @@ sealed class Character
     public bool AdjustSkill(string name, int by)
     {
         int old = Skill(name), now = old + by;
-        if (now < 0 || now > R.MaxStartRank) return false;
+        if (now < 0 || now > RankLimit) return false;
         Skills[name] = now;
         if (by < 0 || SkillPointsLeft >= 0) return true;
         Skills[name] = old;
@@ -78,6 +94,11 @@ sealed class Character
     /// <summary>The attribute a weapon is used with. Light ones suit the quick as well as the strong.</summary>
     public string AttackAttribute(Item weapon) => weapon.Range > 1 ? "Perception"
         : weapon.Light && Attribute("Agility") > Attribute("Strength") ? "Agility" : "Strength";
+
+    /// <summary>What their attributes and skill add to a weapon's damage.</summary>
+    public int DamageBonus(Item weapon) => (int)Math.Floor((Attribute(AttackAttribute(weapon)) - R.StartAttribute) / 2.0)
+        + (weapon.Skill == "" ? 0 : Math.Max(0, Skill(weapon.Skill) - 1) * R.Combat.DamagePerRank);
+    public string DamageRange(Item weapon) => $"{Math.Max(1, weapon.Low + DamageBonus(weapon))}-{Math.Max(1, weapon.High + DamageBonus(weapon))}";
 
     /// <summary>How well they avoid being hit: Agility, as far as their armor lets them use it.</summary>
     public int Dodge => Math.Min(Attribute("Agility"), R.Item(Armor)?.MaxDodge ?? 99);

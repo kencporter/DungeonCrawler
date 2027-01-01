@@ -26,12 +26,13 @@ static class TownView
             g.FillRectangle(Brushes.LemonChiffon, area.X + x * sx, area.Y + (60 - tall * 0.6f) * sy, 2 * sx, tall * 0.6f * sy);
         }
 
-        float pad = ui.Pad, wide = (area.Width - 6 * pad) / 5, high = ui.Body.Height * 2;
+        float pad = ui.Pad, high = ui.Body.Height * 2;
         ui.Text("Town", ui.Title, ui.Gold, new RectangleF(area.X + pad, area.Y + pad, area.Width - 2 * pad, ui.Title.Height));
         var orders = new (string Text, Keys Key, bool Enabled)[]
         {
-            ("R  Rest", Keys.R, true), ("V  Revive the dead", Keys.V, game.Party.Any(c => c.Dead)), ("B  Shop", Keys.B, true), ("Esc  Menu", Keys.Escape, true), ("Enter  Dungeon", Keys.Enter, true)
+            ("R  Rest", Keys.R, true), ("V  Revive", Keys.V, game.Party.Any(c => c.Dead)), ("B  Shop", Keys.B, true), (game.Party.Any(c => c.Level < game.LevelEarned) ? "T  Train ●" : "T  Train", Keys.T, true), ("Esc  Menu", Keys.Escape, true), ("Enter  Dungeon", Keys.Enter, true)
         };
+        float wide = (area.Width - (orders.Length + 1) * pad) / orders.Length;
         for (int i = 0; i < orders.Length; i++)
         {
             var (text, key, enabled) = orders[i];

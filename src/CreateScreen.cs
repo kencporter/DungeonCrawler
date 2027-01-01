@@ -8,7 +8,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
     int current, focus;     // focus: attributes first, then skills
 
     static Rules R => Rules.Current;
-    int Rows => R.Attributes.Count + R.Skills.Count;
+    static int Rows => PointsView.Rows;
     Character Who => party[current];
     bool Ready => party.All(c => Party.Problem(c) == null);
 
@@ -25,8 +25,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
     void Adjust(int row, int by)
     {
         focus = row;
-        if (row < R.Attributes.Count) Who.AdjustAttribute(R.Attributes[row].Name, by);
-        else Who.AdjustSkill(R.Skills[row - R.Attributes.Count].Name, by);
+        Who.Adjust(row, by);
     }
 
     void Begin()
@@ -85,22 +84,8 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         float bottom = h - 2 * (line * 1.25f + pad) - pad, half = (w - 3 * pad) / 2;
         var left = RectangleF.FromLTRB(pad, y, pad + half, bottom);
         var right = RectangleF.FromLTRB(left.Right + pad, y, w - pad, bottom);
-        ui.G.FillRectangle(ui.Panel, left);
-        ui.G.FillRectangle(ui.Panel, right);
-        float row = Math.Min(line, (right.Height - pad) / (R.Skills.Count + 1.2f));
-
-        Header(left, "Attributes", Who.AttributePointsLeft);
-        for (int i = 0; i < R.Attributes.Count; i++)
-        {
-            var a = R.Attributes[i];
-            Row(left, i, i, a.Name, Who.Attribute(a.Name).ToString(), a.About);
-        }
-        Header(right, "Skills", Who.SkillPointsLeft);
-        for (int i = 0; i < R.Skills.Count; i++)
-        {
-            var s = R.Skills[i];
-            Row(right, i, R.Attributes.Count + i, s.Name, Who.Skill(s.Name).ToString(), s.About);
-        }
+        float row = PointsView.RowHeight(ui, right);
+        PointsView.Draw(ui, left, right, Who, focus, i => focus = i, Adjust);
 
         // What these choices add up to.
         var preview = new Character { Name = Who.Name, Attributes = Who.Attributes, Skills = Who.Skills };
@@ -120,11 +105,7 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
 
         // The highlighted row in full, then the buttons.
         y = bottom + pad;
-        bool attribute = focus < R.Attributes.Count;
-        var skill = attribute ? null : R.Skills[focus - R.Attributes.Count];
-        string about = skill == null ? $"{R.Attributes[focus].Name}: {R.Attributes[focus].About} Going above {R.ExpensiveFrom} costs 2 points."
-            : $"{skill.Name}{(skill.Attribute == "" ? "" : $" ({skill.Attribute})")}: {skill.About} Rank 2 costs 2 points.";
-        ui.Text(about, ui.Body, ui.Ink, new RectangleF(pad, y, w - 2 * pad, line));
+        ui.Text(PointsView.About(Who, focus), ui.Body, ui.Ink, new RectangleF(pad, y, w - 2 * pad, line));
         y += line * 1.25f;
 
         float bw = Math.Min(ui.Body.Size * 13, (w - 5 * pad) / 5);
@@ -134,26 +115,5 @@ sealed class CreateScreen(Action<List<Character>> begin, Action cancel)
         int next = party.FindIndex(c => Party.Problem(c) != null);
         string status = next < 0 ? "Everyone is ready." : $"{(party[next].Name.Trim() == "" ? $"Character {next + 1}" : party[next].Name)} {Party.Problem(party[next])}.";
         ui.Centre(status, ui.Body, next < 0 ? ui.Gold : ui.Faded, new RectangleF(pad * 3 + bw * 2, y, w - 5 * pad - bw * 3, line * 1.25f));
-
-        void Header(RectangleF area, string title, int points)
-        {
-            ui.Text(title, ui.Bold, ui.Gold, new RectangleF(area.Left + pad, area.Top + pad / 2, half / 2, row));
-            ui.Text($"{points} point{(points == 1 ? "" : "s")} left", ui.Body, points > 0 ? ui.Gold : ui.Faded, new RectangleF(area.Left + half / 2, area.Top + pad / 2, half / 2 - pad, row));
-        }
-
-        void Row(RectangleF area, int i, int index, string name, string value, string text)
-        {
-            float top = area.Top + pad / 2 + (i + 1) * row, x = area.Left + pad, size = row * 0.86f, name2 = ui.Body.Size * 7.8f;
-            var whole = new RectangleF(area.Left, top, area.Width, row);
-            if (index == focus) ui.G.FillRectangle(ui.Raised, whole);
-            ui.Spot(whole, () => focus = index);
-            ui.Text(name, ui.Body, value == "0" ? ui.Faded : ui.Ink, new RectangleF(x, top, name2, row));
-            x += name2;
-            ui.Button("−", new RectangleF(x, top + (row - size) / 2, size, size), () => Adjust(index, -1));
-            ui.Centre(value, ui.Bold, value == "0" ? ui.Faded : ui.Ink, new RectangleF(x + size, top, size * 1.3f, row));
-            ui.Button("+", new RectangleF(x + size * 2.3f, top + (row - size) / 2, size, size), () => Adjust(index, 1));
-            x += size * 3.3f + pad;
-            ui.Text(text, ui.Small, ui.Faded, new RectangleF(x, top, area.Right - pad - x, row));
-        }
     }
 }
