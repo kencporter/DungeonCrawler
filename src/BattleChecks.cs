@@ -236,13 +236,21 @@ static class BattleChecks
         void Told(string heard, string start, string end) => expect(heard.StartsWith(start) && heard.EndsWith(end), $"\"{heard}\"");
 
         Told(Hear(4, 2, band), "You hear muttering somewhere near.", "somewhere near.");
-        Told(Hear(5, 3, band), "You hear muttering to the west.", "to the west.");
-        Told(Hear(6, 4, band), "You hear muttering to the ", ". It sounds like goblins.");
-        Told(Hear(7, 5, band), "You hear muttering to the ", ". It sounds like a few goblins.");
-        Told(Hear(8, 6, band), "You hear muttering to the ", ". It sounds like 2 goblins and a goblin archer.");
-        Told(Hear(7, 5, "skeleton"), "You hear the click of bones to the ", ". It sounds like a single skeleton.");
+        // With Perception 9, every square closer tells one thing more.
+        Told(Hear(9, 7, band), "You hear muttering somewhere near.", "somewhere near.");
+        expect(pack.Detail == Hearing.Noise, "at the edge of hearing there is only a noise, however sharp the ears");
+        string six = Hear(9, 6, band);
+        expect(six.StartsWith("You hear muttering to the ") && !six.Contains("sounds like") && pack.Detail == Hearing.Direction, $"\"{six}\"");
+        Told(Hear(9, 5, band), "You hear muttering to the ", ". It sounds like goblins.");
+        Told(Hear(9, 4, band), "You hear muttering to the ", ". It sounds like a few goblins.");
+        Told(Hear(9, 3, band), "You hear muttering to the ", ". It sounds like 2 goblins and a goblin archer.");
+        // Everyone else gets there later.
+        Told(Hear(5, 3, band), "You hear muttering somewhere near.", "somewhere near.");
+        Told(Hear(5, 2, band), "You hear muttering to the ", ".");
+        Told(Hear(6, 2, band), "You hear muttering to the ", ". It sounds like goblins.");
+        Told(Hear(7, 2, "skeleton"), "You hear the click of bones to the ", ". It sounds like a single skeleton.");
         expect(Hear(7, 6, band) == "", "nothing is heard beyond Perception minus 2 squares");
-        Hear(7, 5, band); Place(2);
+        Hear(8, 6, band); Place(2);
         Told(Turn(), "Now you can make out 2 goblins and a goblin archer to the ", ".");
         Place(5);
         expect(Turn() == "" && pack.Detail == Hearing.Exact, "they remember what they heard, and aren't told twice");

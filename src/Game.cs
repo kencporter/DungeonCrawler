@@ -614,8 +614,8 @@ sealed class Game
     int SharpestPerception => Party.Where(c => !c.Dead).Select(c => c.Attribute("Perception")).DefaultIfEmpty(0).Max();
     /// <summary>How many squares away, on foot, the party can hear something.</summary>
     int HearingRange => SharpestPerception - 2;
-    /// <summary>How much they can tell from a sound: more with Perception, and one step more once it is close.</summary>
-    Hearing Clarity(int squares) => (Hearing)Math.Clamp(SharpestPerception - 4 + (squares * 2 <= HearingRange ? 1 : 0), 0, (int)Hearing.Exact);
+    /// <summary>How much they can tell from a sound: only that there is one at the edge of their hearing, and one thing more for each square closer.</summary>
+    Hearing Clarity(int squares) => (Hearing)Math.Clamp(HearingRange - squares, 0, (int)Hearing.Exact);
 
     /// <summary>Works out which monsters the party can see, and which they can only hear.</summary>
     void Sense()
