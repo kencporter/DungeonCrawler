@@ -114,7 +114,7 @@ static class BattleChecks
         var second = Find("goblin 2");
         (second.Gone, second.X, second.Y) = (false, 6, 8);
         expect(b.Weapon(thief, second).Name == "Shortbow" && b.AttackOdds(thief, second).Solid == near - 30, "shooting past an enemy beside you is 30% harder");
-        expect(b.SpellOdds(wizard, wizard.Hero.Spells.First(s => s.Name == "Firebolt"), goblin).Solid == 65, "Firebolt doesn't mind enemies close by");
+        expect(b.SpellOdds(wizard, wizard.Hero.Spells.First(s => s.Name == "Firebolt"), goblin).Solid == 60, "Firebolt doesn't mind enemies close by");
         second.Gone = true;
         Put(thief, 7, 3); int lit = b.AttackOdds(thief, goblin).Solid, close = b.AttackOdds(fighter, goblin).Solid;
         var wallLights = Enumerable.Range(0, g.Level.Width * g.Level.Height).SelectMany(i => g.Level[i % g.Level.Width, i / g.Level.Width].Torches).Where(t => t is { Lit: true }).ToList();
@@ -508,7 +508,7 @@ static class BattleChecks
         (fighter.Hero!.Skills["Bludgeons"], fighter.Hero.Weapon) = (1, "Mace");
         double mace = b.AttackOdds(fighter, ooze).Damage;
         (fighter.Hero.Skills["Blades"], fighter.Hero.Weapon) = (1, "Short Sword");
-        expect(b.AttackOdds(fighter, ooze).Damage * 2 <= mace + 1, "a sword does half as much to an ooze as a mace");
+        expect(b.AttackOdds(fighter, ooze).Damage <= mace * 0.7, "a sword does far less to an ooze than a mace");
         expect(Group(0, 0, "ooze").Describe() == "an ooze" && Group(0, 0, "spider", "spider", "ogre").Describe() == "2 spiders and an ogre", "monsters are named properly");
     }
 
@@ -639,10 +639,10 @@ static class BattleChecks
         void WizardsTurn() { do b.EndTurn(); while (b.Active != wizard); foreach (var f in b.Foes) f.Hp = f.MaxHp; }
         WizardsTurn();
         var foes = b.Foes.Where(f => b.ValidTarget(wizard, darts, f.X, f.Y)).ToList();
-        expect(foes.Count >= 2 && mage.CastsLeft("Intellect", 1) == 4 && mage.Weapon == "Staff", "the ready-made Wizard has 4 casts and a staff");
+        expect(foes.Count >= 2 && mage.CastsLeft("Intellect", 1) == 3 && mage.Weapon == "Staff", "the ready-made Wizard has 3 casts and a staff");
 
         mage.Exhaust();
-        expect(b.SpellOdds(wizard, bolt, foes[0]) is { Low: 4, High: 6 } && b.Cast(bolt, foes[0].X, foes[0].Y) && mage.AllCastsLeft == 0, "Firebolt does 4-6, and can be cast with no casts left");
+        expect(b.SpellOdds(wizard, bolt, foes[0]) is { Low: 3, High: 5 } && b.Cast(bolt, foes[0].X, foes[0].Y) && mage.AllCastsLeft == 0, "Firebolt does 3-5, and can be cast with no casts left");
         WizardsTurn();
         expect(!b.Cast(darts, foes[0].X, foes[0].Y) && !wizard.Acted, "Star Darts can't");
 
@@ -655,7 +655,7 @@ static class BattleChecks
             for (int n = 0; n < 3; n++) { int hp = foes[0].Hp; if (!b.Cast(darts, foes[0].X, foes[0].Y) || foes[0].Hp == hp) missed++; }
             least = Math.Min(least, foes[0].MaxHp - foes[0].Hp); most = Math.Max(most, foes[0].MaxHp - foes[0].Hp);
         }
-        expect(missed == 0 && (least, most) == (6, 9) && mage.AllCastsLeft == 3, $"600 star darts never missed, did {least}-{most} for three, and used one cast each time");
+        expect(missed == 0 && (least, most) == (6, 6) && mage.AllCastsLeft == 2, $"600 star darts never missed, did {least}-{most} for three, and used one cast each time");
         expect(!b.Cast(darts, foes[0].X, foes[0].Y) && !b.Cast(bolt, foes[0].X, foes[0].Y), "three darts are all there is in a turn");
 
         WizardsTurn();
@@ -677,7 +677,7 @@ static class BattleChecks
         view.Key(Keys.F); view.Key(Keys.F);
         bool one = wizard.Darts == 1;
         view.Key(Keys.Escape); view.Key(Keys.D1 + key); view.Key(Keys.F);
-        expect(one && wizard.Darts == 0 && mage.AllCastsLeft == 3 && b.Foes.Sum(f => f.MaxHp - f.Hp) is >= 6 and <= 9 + 18, "F throws each dart, even after stopping to think");
+        expect(one && wizard.Darts == 0 && mage.AllCastsLeft == 2 && b.Foes.Sum(f => f.MaxHp - f.Hp) is >= 6 and <= 9 + 18, "F throws each dart, even after stopping to think");
     }
 
     /// <summary>Plays one hero's turn sensibly, if not brilliantly.</summary>

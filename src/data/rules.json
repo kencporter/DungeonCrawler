@@ -5,7 +5,7 @@
   "startAttribute": 4,          // what each attribute begins at
   "attributePoints": 8,         // points to spend on a new character
   "minAttribute": 2,            // lowering an attribute gives its points back
-  "maxStartAttribute": 8,
+  "maxStartAttribute": 7,       // a new character can go no higher, which leaves something to grow into
   "expensiveFrom": 6,           // raising an attribute beyond this costs 2 points instead of 1
 
   "skillPoints": 3,             // rank 1 costs 1 point, rank 2 costs 2 more, and so on
@@ -106,7 +106,7 @@
 
   // Anything not listed stays at startAttribute, or rank 0. The first two walk in front. look is the color they wear.
   "readyMade": [
-    { "name": "Fighter", "look": 0, "attributes": { "Strength": 8, "Endurance": 6 },
+    { "name": "Fighter", "look": 0, "attributes": { "Strength": 7, "Endurance": 7 },
                          "skills": { "Blades": 1, "Shields": 1, "Armor": 1 },
                          "about": "Tough and strong. Stands in front and protects the others." },
     { "name": "Thief",   "look": 3, "attributes": { "Perception": 7, "Agility": 6, "Endurance": 6 },
@@ -115,7 +115,7 @@
     { "name": "Healer",  "look": 1, "attributes": { "Spirit": 7, "Perception": 6, "Intellect": 5, "Strength": 5 },
                          "skills": { "Restoration": 1, "Warding": 1, "Hexes": 1 },
                          "about": "Heals the wounded, shields allies and slows enemies." },
-    { "name": "Wizard",  "look": 2, "attributes": { "Intellect": 8, "Endurance": 6 },
+    { "name": "Wizard",  "look": 2, "attributes": { "Intellect": 7, "Endurance": 7 },
                          "skills": { "Elemental": 1, "Arcane": 1, "Bludgeons": 1 },
                          "about": "Burns enemies from afar, with darts that never miss. Best kept at the back." }
   ]

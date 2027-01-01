@@ -33,7 +33,7 @@ static class LevelChecks
         g.Xp = 150; g.Gold = 9;
         expect(!t.Train(0) && t.Refusal(0)!.Contains("costs 10 gold"), "or without the gold");
         g.Gold = 25; fighter.Hp = 20;
-        expect(t.Train(0) && g.Gold == 15 && (fighter.Level, fighter.MaxHp, fighter.Hp) == (2, 31, 23), "level 2 costs 10 gold, and gives a fighter with Endurance 6 another 3 health");
+        expect(t.Train(0) && g.Gold == 15 && (fighter.Level, fighter.MaxHp, fighter.Hp) == (2, 34, 23), "level 2 costs 10 gold, and gives a fighter with Endurance 7 another 3 health");
         expect(!t.Train(0), "one level at a time, as the XP allows");
         expect((fighter.AttributePointsLeft, fighter.SkillPointsLeft) == (1, 3), "it gives 1 attribute point and 3 skill points");
         thief.Dead = true;

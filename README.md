@@ -42,6 +42,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Shared XP:** picking a lock, winning a battle and so on earn every party member the same XP, so everyone levels up together.
 - **Diminishing returns:** easy challenges give less XP as you level, down to nothing. To keep advancing, take on harder monsters, locks and traps. Goblins, for example, are worth a quarter less for each level gained, and nothing from level 5.
 - **Level 12 is the top:** each level gives 1 attribute point and 3 skill points, enough by the end for two rank 5 masteries and a little more. The last dungeon levels are built to challenge a level 12 party with good gear, so grinding can't outgrow them.
+- **New characters start at 7 or less:** that leaves something to grow into. The first 8 can come at level 3, since it costs 2 points.
 - **No attribute goes above 10:** getting there from 4 costs 10 points of the 19 a character ever gets, so nobody has two of them at 10.
 - **Bonuses stay small (like "bounded accuracy" in D&D):** a bonus to hit is worth the same at every level, there are few of them, and magic items stop at +3 and stay rare. Tougher monsters come from more health, better defenses and nastier tricks.
 - **Choices at level-up:** improve attributes and skills, and unlock new weapons, armor and spells.

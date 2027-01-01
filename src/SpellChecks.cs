@@ -22,6 +22,7 @@ static class SpellChecks
         foreach (var c in party.Skip(2))
         {
             c.Level = 5;
+            if (c.Name == "Wizard") c.Attributes["Intellect"] = 8;
             foreach (var s in R.Skills.Where(s => s.Attribute == (c.Name == "Wizard" ? "Intellect" : "Spirit"))) c.Skills[s.Name] = 3;
             c.Learned = R.Spells.Where(c.Opened).Select(s => s.Name).ToList();
         }
@@ -110,7 +111,7 @@ static class SpellChecks
             wizard.UseCast(Named("Arc")); wizard.Lantern = 40;
             g.Save().Write(file);
             var back = SaveGame.Read(file).Party[3];
-            expect(back.Learned.Order().SequenceEqual(wizard.Learned.Order()) && back.CastsLeft("Intellect", 2) == 2 && back.Lantern == 40, "spells, casts and lanterns are saved");
+            expect(back.Learned.Order().SequenceEqual(wizard.Learned.Order()) && back.CastsLeft("Intellect", 2) == 1 && back.Lantern == 40, "spells, casts and lanterns are saved");
             var old = Party.ReadyMade();
             foreach (var c in old) c.Learned = [];
             old[3].Level = 3; old[0].Level = 3;
@@ -138,7 +139,7 @@ static class SpellChecks
         int before = Seen();
         g.Cast(3, Named("Wayfinding"));
         bool dark = Enumerable.Range(0, g.Level.Width * g.Level.Height).Any(i => g.Level[i % g.Level.Width, i / g.Level.Width] is { MagicDark: true, Seen: true });
-        expect(Seen() > before + 10 && !dark && wizard.CastsLeft("Intellect", 2) == 2 && g.Turns == 1, $"Wayfinding maps the squares around you ({before} to {Seen()}), but not magical darkness");
+        expect(Seen() > before + 10 && !dark && wizard.CastsLeft("Intellect", 2) == 1 && g.Turns == 1, $"Wayfinding maps the squares around you ({before} to {Seen()}), but not magical darkness");
 
         g.ToggleTorch();
         bool unlit = !g.CarriesLight;

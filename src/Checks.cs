@@ -85,9 +85,14 @@ static class Checks
 
         var n = new Character { Name = "Test" };
         for (int i = 0; i < 20; i++) n.AdjustAttribute("Strength", 1);
-        Expect(n.Attribute("Strength") == 8 && n.AttributePointsLeft == 2, "attributes stop at the limit and cost more past 6");
+        Expect(n.Attribute("Strength") == 7 && n.AttributePointsLeft == 4, "a new character's attributes stop at 7, and cost more past 6");
+        n.AdjustAttribute("Endurance", 1);
         for (int i = 0; i < 20; i++) n.AdjustAttribute("Agility", 1);
-        Expect(n.AttributePointsLeft == 0 && n.Attribute("Agility") == 6, "points cannot be overspent");
+        Expect(n.AttributePointsLeft == 1 && n.Attribute("Agility") == 6, "points cannot be overspent");
+        n.AdjustAttribute("Endurance", 1);
+        var veteran = new Character { Name = "Old", Attributes = new() { ["Strength"] = 8, ["Endurance"] = 6 } };
+        Expect(veteran.AttributePointsLeft == 0 && !veteran.CanRaise(0) && veteran.Attribute("Strength") == 8, "a character made before that limit keeps an 8");
+        veteran.Level = 2; Expect(!n.CanRaise(0) && n.AttributeLimit == 7 && veteran.AttributeLimit == 10, "and the limit is gone from level 2");
         n.AdjustSkill("Shields", 1); n.AdjustSkill("Bludgeons", 1); n.AdjustSkill("Bludgeons", 1);
         Expect(n.Skill("Bludgeons") == 1 && n.SkillPointsLeft == 1, "a second rank costs 2 points");
         n.Outfit();
@@ -106,7 +111,7 @@ static class Checks
         dabbler.Attributes["Intellect"] = 6; dabbler.PickFirst(); Expect(dabbler.Spells.Count() == 2, "and the higher of the two counts");
         var known = Enumerable.Range(2, 7).Select(v => new Character { Attributes = new() { ["Intellect"] = v } }.FirstSpells);
         Expect(known.SequenceEqual([0, 0, 0, 1, 2, 4, 6]), "points that cost double give two spells");
-        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.FirstSpells}")) == "0/0 0/0 3/4 3/6", "the ready-made party keeps its spells, and the Fighter and Thief have none");
+        Expect(string.Join(" ", made.Select(c => $"{c.Spells.Count()}/{c.FirstSpells}")) == "0/0 0/0 3/4 3/4", "the ready-made party keeps its spells, and the Fighter and Thief have none");
         n.Skills["Bludgeons"] = 2; n.Outfit();
         Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
