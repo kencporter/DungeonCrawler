@@ -35,14 +35,14 @@ sealed record Spell(string Name, string Skill, string Attribute, int Level, stri
 }
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
     int Blocks = 0, int Range = 1, bool Painless = false, bool Mindless = false, bool Coward = false, bool OpensDoors = false, bool Stalks = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
-    int Level = 1, int? Defense = null)
+    int Level = 1, int? Defense = null, int Mind = 4, int Body = 4)
 {
     public int Guard => Defense ?? Agility;
 }
 /// <summary>How characters grow. Xp is what each level after the first takes, and RankAt the level that opens each skill rank.</summary>
 sealed record LevelRules(int[] Xp, int GoldPerLevel, int AttributePoints, int SkillPoints, int MaxAttribute, int[] RankAt, int LessXp, int SpellChangeGold);
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int DamagePerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
-    int WoundedHit, int CriticalHit, int SlowedHit, int BlindHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DreadRounds, int JumpRange, int DownRounds,
+    int WoundedHit, int CriticalHit, int SlowedHit, int BlindHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DreadRounds, int SleepRounds, int ResistedRounds, int HexBase, int HexPerPoint, int HexPerRank, int JumpRange, int DownRounds,
     int CrowdedSpell, int LeaveSteps, int PointBlankRank, int UntrainedHit, int UntrainedAim, int UntrainedSteps, int UntrainedSpell);
 sealed record Preset(string Name, Dictionary<string, int> Attributes, Dictionary<string, int> Skills, string About = "", int Look = -1);
 

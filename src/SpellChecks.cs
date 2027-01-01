@@ -15,7 +15,8 @@ static class SpellChecks
     }
 
     /// <summary>A Wizard and a Healer who know everything, with two companions, facing monsters in the open hall.</summary>
-    static (Game, Battle) Masters(string levels, params string[] kinds)
+    static (Game, Battle) Masters(string levels, params string[] kinds) => Masters(levels, new Random(4), kinds);
+    static (Game, Battle) Masters(string levels, Random luck, params string[] kinds)
     {
         var party = Party.ReadyMade();
         foreach (var c in party.Skip(2))
@@ -24,12 +25,19 @@ static class SpellChecks
             foreach (var s in R.Skills.Where(s => s.Attribute == (c.Name == "Wizard" ? "Intellect" : "Spirit"))) c.Skills[s.Name] = 3;
             c.Learned = R.Spells.Where(c.Opened).Select(s => s.Name).ToList();
         }
-        var g = new Game(levels, party) { Random = new Random(4) };
+        var g = new Game(levels, party) { Random = luck };
         foreach (var l in g.Levels) l.Packs.Clear();
         (g.X, g.Y) = (5, 4);
         var pack = new Pack { X = 4, Y = 4, HomeX = 4, HomeY = 4, Hunting = true, Heard = true, Members = kinds.Select(k => new Monster { Kind = k, Hp = R.Monster(k)!.Hp }).ToList() };
         g.Level.Packs.Add(pack);
         return (g, g.Battle = new Battle(g, pack, Dir.West, false, false, g.Random));
+    }
+
+    /// <summary>Chance, until told how every roll comes out.</summary>
+    sealed class Dice() : Random(4)
+    {
+        public int? Roll;
+        public override int Next(int max) => Roll is { } roll ? Math.Min(roll, max - 1) : base.Next(max);
     }
 
     static Unit Who(Battle b, string name) => b.Heroes.First(h => h.Name == name);
@@ -44,6 +52,7 @@ static class SpellChecks
         Exploring(levels, expect);
         Harm(levels, expect);
         Hexes(levels, expect);
+        Resisting(levels, expect);
         Protection(levels, expect);
         Places(levels, expect);
         if (shots != null) Pictures(levels, shots);
@@ -199,7 +208,9 @@ static class SpellChecks
 
     static void Hexes(string levels, Action<bool, string> expect)
     {
-        var (g, b) = Masters(levels, "goblin", "goblin", "ogre");
+        var dice = new Dice();
+        var (g, b) = Masters(levels, dice, "goblin", "goblin", "ogre");
+        dice.Roll = 0;
         var (wizard, fighter, thief, healer) = (Who(b, "Wizard"), Who(b, "Fighter"), Who(b, "Thief"), Who(b, "Healer"));
         var foes = b.Foes.OrderBy(f => f.Foe!.Kind == "ogre").ToList();
         var (one, two, ogre) = (foes[0], foes[1], foes[2]);
@@ -220,11 +231,19 @@ static class SpellChecks
 
         TurnOf(b, healer);
         b.Cast(Named("Sleep"), ogre.X, ogre.Y);
-        int acted = 0;
-        for (int i = 0; i < 40; i++) { b.EndTurn(); if (b.Active == ogre) acted++; }
-        expect(ogre.Asleep && acted == 0 && b.Crowd(fighter) == 0, "a sleeper misses every turn, and is no trouble to those beside it");
-        while (ogre.Hp == ogre.MaxHp) { TurnOf(b, fighter); b.Attack(ogre); }
-        expect(!ogre.Asleep, "until somebody hurts it");
+        expect(ogre.Asleep && b.Crowd(fighter) == 0, "a sleeper is no trouble to those beside it");
+        int asleep = b.Round;
+        for (int i = 0; i < 99 && b.Active != ogre; i++) b.EndTurn();
+        expect(b.Round == asleep + 3 && !ogre.Asleep && ogre.Woken, $"left alone, a sleeper misses 3 turns (acted again {b.Round - asleep} rounds later)");
+        TurnOf(b, healer);
+        expect(!b.Cast(Named("Sleep"), ogre.X, ogre.Y) && !healer.Acted, "and can't be put to sleep again in that fight");
+        b.Cast(Named("Sleep"), one.X, one.Y);
+        healer.Acted = false;
+        expect(one.Asleep && !b.Cast(Named("Sleep"), one.X, one.Y), "nor is a cast wasted on someone already asleep");
+        Put(fighter, 2, 7);
+        TurnOf(b, fighter); b.Attack(one);
+        expect(one.Hp < one.MaxHp && !one.Asleep && (one.Woken || !one.Standing), "being hurt wakes a sleeper");
+        one.Hp = one.MaxHp; one.Gone = false; Put(fighter, 6, 7);
 
         // Dread, in the same hall: enemies near the spot run, the others don't.
         TurnOf(b, healer);
@@ -243,7 +262,9 @@ static class SpellChecks
         expect(b.Heroes.Sum(h => h.Hp) == hp && closer == 0, "the frightened run away, and attack nobody");
 
         // The undead and the mindless.
-        (g, b) = Masters(levels, "skeleton", "ooze", "goblin");
+        dice.Roll = null;
+        (g, b) = Masters(levels, dice, "skeleton", "ooze", "goblin");
+        dice.Roll = 0;
         healer = Who(b, "Healer");
         TurnOf(b, healer);
         Put(healer, 9, 7); Put(Who(b, "Fighter"), 9, 8); Put(Who(b, "Thief"), 9, 9); Put(Who(b, "Wizard"), 9, 6);
@@ -255,6 +276,54 @@ static class SpellChecks
         expect(!b.Cast(Named("Dread"), 3, 7) && !healer.Acted, "and can't be wasted on those who feel no fear");
         expect(!b.Cast(Named("Sleep"), 3, 6) && !b.Cast(Named("Sleep"), 3, 7) && !healer.Acted, "nor can Sleep, since they never sleep");
         expect(b.ValidTarget(healer, Named("Blind"), 3, 6) && b.ValidTarget(healer, Named("Weaken"), 3, 7) && b.ValidTarget(healer, Named("Slow"), 3, 6), "but Blind, Weaken and Slow work on them");
+    }
+
+    /// <summary>How often hexes are resisted, and what is left of them when they are.</summary>
+    static void Resisting(string levels, Action<bool, string> expect)
+    {
+        var dice = new Dice();
+        var (g, b) = Masters(levels, dice, "goblin", "ogre", "skeleton");
+        var healer = Who(b, "Healer");
+        healer.Hero!.Attributes["Spirit"] = 9;
+        Unit Of(string kind) => b.Foes.First(f => f.Foe!.Kind == kind);
+        var (goblin, ogre) = (Of("goblin"), Of("ogre"));
+        int Chance(string spell, Unit to) => Battle.HexChance(healer, Named(spell), to);
+        expect((Chance("Sleep", goblin), Chance("Weaken", goblin), Chance("Slow", goblin)) == (80, 80, 85), "with Spirit 9 and Hexes 3, Sleep, Weaken and Slow work on a goblin 80%, 80% and 85% of the time");
+        expect((Chance("Sleep", ogre), Chance("Weaken", ogre), Chance("Slow", ogre)) == (60, 55, 60), "and on an ogre 60%, 55% and 60%");
+        healer.Hero.Attributes["Spirit"] = 1; healer.Hero.Skills["Hexes"] = 1;
+        expect(Chance("Slow", ogre) == 10 && Chance("Slow", goblin) == 35, "the weak-willed manage it far less often");
+        (healer.Hero.Attributes["Spirit"], healer.Hero.Skills["Hexes"]) = (9, 3);
+        var fighter = Who(b, "Fighter");
+        expect(fighter.Resistance(Named("Sleep")) == fighter.Hero!.Attribute("Spirit") && fighter.Resistance(Named("Slow")) == fighter.Hero.Attribute("Endurance"), "characters resist with Spirit and Endurance");
+
+        void Hex(string spell, int roll)
+        {
+            dice.Roll = null;
+            TurnOf(b, healer);
+            Put(healer, 9, 7); Put(fighter, 9, 8); Put(Who(b, "Thief"), 9, 9); Put(Who(b, "Wizard"), 9, 6);
+            Put(goblin, 3, 6); Put(ogre, 4, 7); Put(Of("skeleton"), 3, 8);
+            ogre.Charms.Clear(); goblin.Charms.Clear();
+            dice.Roll = roll;
+            b.Cast(Named(spell), ogre.X, ogre.Y);
+        }
+        Hex("Sleep", 59);
+        expect(ogre.Asleep, "a roll just under the chance works");
+        Hex("Sleep", 60);
+        expect(!ogre.Asleep && !ogre.Woken && ogre.Slowed == 1 && ogre.Charms.Count == 1, "someone who resists Sleep is slowed for a round, and can still be put to sleep later");
+        Hex("Blind", 99); int blind = ogre.Has(Charm.Blind);
+        Hex("Weaken", 99); int weak = ogre.Has(Charm.Weaken);
+        Hex("Slow", 99);
+        expect((blind, weak, ogre.Slowed) == (1, 1, 1), "Blind, Weaken and Slow last 1 round on those who resist them");
+        ogre.Slowed = 3; healer.Acted = false;
+        b.Cast(Named("Slow"), ogre.X, ogre.Y);
+        expect(ogre.Slowed == 3, "resisting never shortens what is already on them");
+        Hex("Dread", 70);
+        expect(goblin.Has(Charm.Dread) == 2 && ogre.Has(Charm.Dread) == 0 && ogre.Slowed == 1, "each of those Dread reaches resists it on their own");
+        Hex("Slow", 99);
+        int turns = 0;
+        dice.Roll = null;
+        for (int i = 0; i < 20; i++) { b.EndTurn(); if (b.Active == ogre && ogre.Slowed > 0) turns++; }
+        expect(turns == 1, "a resisted hex covers exactly one of their turns");
     }
 
     static void Protection(string levels, Action<bool, string> expect)
@@ -398,6 +467,9 @@ static class SpellChecks
         Aim(wizard, "Ice Wall", "60-ice-aiming", normal);
         Aim(wizard, "Trade Places", "60-trade-places", normal);
         Aim(healer, "Dread", "60-dread-small", small);
+        foes[0].Woken = foes[1].Woken = foes[2].Woken = true;
+        Aim(healer, "Sleep", "60-sleep-small", small);
+        Aim(healer, "Weaken", "60-weaken", normal);
         // Everything at once.
         TurnOf(b, wizard);
         fighter.Enchant(Charm.Ward, 3); fighter.Enchant(Charm.Thorns, 3); fighter.Enchant(Charm.Hold, 3);

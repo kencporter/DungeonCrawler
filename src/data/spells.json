@@ -35,5 +35,5 @@
   { "name": "Shield Circle",    "skill": "Warding",     "attribute": "Spirit",    "level": 3, "kind": "ward",   "area": 3, "about": "You and every ally within 3 tiles block 3 more damage from each hit, for 3 rounds." },
   { "name": "Hold the Line",    "skill": "Warding",     "attribute": "Spirit",    "level": 3, "kind": "hold",   "range": 6, "about": "Enemies who come beside an ally can't move on, for 3 rounds. One person can hold a doorway." },
   { "name": "Dread",            "skill": "Hexes",       "attribute": "Spirit",    "level": 3, "kind": "dread",  "range": 8, "area": 2, "about": "Enemies within 2 tiles of a spot run away for 2 rounds. Those who leave the fight take their gold. Skeletons and oozes feel no fear." },
-  { "name": "Sleep",            "skill": "Hexes",       "attribute": "Spirit",    "level": 3, "kind": "sleep",  "range": 7, "about": "An enemy sleeps until somebody hurts it. Skeletons and oozes never sleep." }
+  { "name": "Sleep",            "skill": "Hexes",       "attribute": "Spirit",    "level": 3, "kind": "sleep",  "range": 7, "about": "An enemy sleeps for 3 rounds, or until somebody hurts it, once in a fight. Skeletons and oozes never sleep." }
 ]

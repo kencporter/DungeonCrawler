@@ -65,6 +65,11 @@
     "wardBlocks": 3,
     "spellRounds": 3,           // how long wards, hexes and ice last
     "dreadRounds": 2,
+    "sleepRounds": 3,           // at most; being hurt wakes them sooner
+    "resistedRounds": 1,        // how long a hex lasts on someone who resists it
+    "hexBase": 50,              // chance, in percent, that a hex works when the caster's Spirit matches what the target resists with
+    "hexPerPoint": 5,           // for each point of difference between them
+    "hexPerRank": 5,            // for each rank in Hexes above the spell's level
     "jumpRange": 3,             // how far lightning jumps to a second enemy, in tiles
     "downRounds": 3,            // how long a fallen character can wait for help
 

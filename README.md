@@ -82,9 +82,12 @@ All code, names, art, maps, monsters and spells in this project are original.
   | Arcane | *Wayfinding:* shows the map around you<br>*Unravel (to be built):* ends the magic on someone | *Trade Places:* swaps any two people in a fight<br>*Star Storm:* six darts instead of three |
   | Restoration | *Cleanse (to be built):* cures poison and slowing<br>*Mending Touch:* a big heal for someone beside you | *Circle of Mending:* heals the whole party<br>*Second Wind:* an ally acts again this round |
   | Warding | *Lantern:* light with no torch in hand<br>*Thorns:* hurts whoever attacks an ally | *Shield Circle:* wards everyone nearby<br>*Hold the Line:* enemies can't get past an ally |
-  | Hexes | *Blind:* the target mostly misses<br>*Weaken:* its hits do less damage | *Dread:* a group of enemies runs away<br>*Sleep:* the target is out until it is hit |
+  | Hexes | *Blind:* the target mostly misses<br>*Weaken:* its hits do less damage | *Dread:* a group of enemies runs away<br>*Sleep:* the target is out for 3 rounds, or until it is hurt |
 
 - **Magic shows on the battlefield:** rings mark who has it on them, blue for wards, green for thorns, gold for holding the line and purple for hexes. Aiming a blast shows the tiles it fills, and warns when a friend is among them.
+- **Hexes can be resisted:** the mind resists Sleep and Dread, and the body resists Slow, Blind and Weaken. Monsters have a number for each, and characters will use Spirit for the mind and Endurance for the body once monsters can cast hexes. A hex has a 50% chance to work when the caster's Spirit matches that number, and each point of difference changes it by 5%. Each rank in Hexes above the spell's level adds 5%. The chance shows while aiming.
+- **Resisting isn't a total miss:** like a glancing blow, a resisted hex still does something. Slow, Blind and Weaken last 1 round instead of 3, and someone who resists Sleep or Dread is slowed for a round.
+- **Nobody falls asleep twice:** sleep lasts 3 rounds at most, and whoever has woken from it can't be put to sleep again in that fight. That makes Sleep best against one enemy among several, rather than a way to beat a big one on its own.
 - **The mindless feel no fear and never sleep:** Dread and Sleep do nothing to skeletons and oozes, and can't be wasted on them. Slow, Blind and Weaken do work, since they trouble the body rather than the mind.
 - **A conjured lantern doesn't help you hide:** it dims while the party hides, and comes back afterward.
 - **Changing spells happens only in town, never in the dungeon:** each level-up gives one free change, and any others cost 20 gold.

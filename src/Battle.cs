@@ -23,10 +23,13 @@ sealed class Unit
     public bool IsHero => Hero != null;
     public int Has(Charm charm) => Charms.GetValueOrDefault(charm).Rounds;
     public void Enchant(Charm charm, int rounds, int on = -1) { if (rounds > 0) Charms[charm] = (rounds, on); else Charms.Remove(charm); }
-    public void WearDown(int on) { foreach (var (charm, left) in Charms.ToList()) if (left.On == on && charm != Charm.Sleep) Enchant(charm, left.Rounds - 1, on); }
+    public void WearDown(int on) { foreach (var (charm, left) in Charms.ToList()) if (left.On == on) Enchant(charm, left.Rounds - 1, on); }
     public int Warded { get => Has(Charm.Ward); set => Enchant(Charm.Ward, value, Charms.TryGetValue(Charm.Ward, out var now) ? now.On : -1); }
     public int Slowed { get => Has(Charm.Slow); set => Enchant(Charm.Slow, value); }
     public bool Asleep => Has(Charm.Sleep) > 0;
+    public bool Woken;          // has slept in this fight, and won't again
+    /// <summary>What they resist hexes with: the mind against sleep and dread, and the body against the rest.</summary>
+    public int Resistance(Spell s) => s.Mental ? Hero?.Attribute("Spirit") ?? Foe!.Rule.Mind : Hero?.Attribute("Endurance") ?? Foe!.Rule.Body;
     /// <summary>Up, awake and aware, so a danger to enemies beside them.</summary>
     public bool Alert => Standing && !Surprised && !Asleep;
     public string Name => Hero?.Name ?? (Number > 0 ? $"{Foe!.Kind} {Number}" : "the " + Foe!.Kind);
@@ -286,10 +289,24 @@ sealed class Battle
                 Show(u.X, u.Y, "dead", Bad);
             }
             if (!u.Standing || u.Surprised) continue;
-            if (u.Asleep) { Say($"{u.Title} sleeps on."); Show(u.X, u.Y, "zzz", Magic); continue; }
+            if (u.Asleep)
+            {
+                Say($"{u.Title} sleeps on.");
+                Show(u.X, u.Y, "zzz", Magic);
+                u.WearDown(-1);
+                if (!u.Asleep) Wake(u);
+                continue;
+            }
             Begin(u);
             return;
         }
+    }
+
+    void Wake(Unit u)
+    {
+        u.Enchant(Charm.Sleep, 0);
+        u.Woken = true;
+        Say($"{u.Title} wakes up, and won't be caught that way again.");
     }
 
     static void Begin(Unit u)
@@ -505,7 +522,7 @@ sealed class Battle
         var before = u.Wound;
         if (u.IsHero != Active.IsHero) Active.Dealt += Math.Min(u.Hp, amount);
         u.Hp = Math.Max(0, u.Hp - amount);
-        if (u.Asleep && u.Hp > 0) { u.Enchant(Charm.Sleep, 0); Say($"{u.Title} wakes up."); }
+        if (u.Asleep && u.Hp > 0) Wake(u);
         Show(u.X, u.Y, $"-{amount}", Bad);
         if (u.Hp > 0)
         {
@@ -547,6 +564,7 @@ sealed class Battle
             "wind" => there is { IsHero: true } && there != u,
             "ward" or "thorns" or "hold" => there is { IsHero: true },
             _ when s.Area > 0 => this[x, y] is Tile.Floor or Tile.Exit && Caught(s, x, y).Any(c => !c.IsHero),
+            "sleep" when there is { Asleep: true } or { Woken: true } => false,
             _ => there is { IsHero: false } && !Immune(s, there)
         };
     }
@@ -557,6 +575,10 @@ sealed class Battle
             && !Immune(s, c)).ToList();
 
     public static bool Immune(Spell s, Unit u) => s.Mental && u.Foe is { Rule.Mindless: true };
+
+    /// <summary>The chance, in percent, that a hex works fully. Otherwise it is resisted, and does much less.</summary>
+    public static int HexChance(Unit u, Spell s, Unit to) =>
+        Math.Clamp(C.HexBase + C.HexPerPoint * (u.Hero!.Attribute(s.Attribute) - to.Resistance(s)) + C.HexPerRank * (u.Hero.Skill(s.Skill) - s.Level), 5, 95);
 
     bool CanFreeze(int x, int y) => this[x, y] == Tile.Floor && !Units.Any(u => (u.Standing || u.Down) && (u.X, u.Y) == (x, y));
 
@@ -643,7 +665,8 @@ sealed class Battle
                 Show(x, y, "light", Magic);
                 break;
             default:
-                foreach (var who in s.Area > 0 ? Caught(s, x, y) : [to!]) Enchant(u, s, who);
+                foreach (var who in s.Area > 0 ? Caught(s, x, y) : [to!])
+                    if (s.Hexes && random.Next(100) >= HexChance(u, s, who)) Resist(s, who); else Enchant(u, s, who);
                 break;
         }
         CheckOver();
@@ -677,8 +700,17 @@ sealed class Battle
 
     void Put(Unit u, Unit to, Charm charm, string shown)
     {
-        to.Enchant(charm, charm == Charm.Dread ? C.DreadRounds : C.SpellRounds, charm < Charm.Slow ? Units.IndexOf(u) : -1);
+        to.Enchant(charm, charm switch { Charm.Dread => C.DreadRounds, Charm.Sleep => C.SleepRounds, _ => C.SpellRounds }, charm < Charm.Slow ? Units.IndexOf(u) : -1);
         Show(to.X, to.Y, shown, Magic);
+    }
+
+    /// <summary>A resisted hex still does something, like a glancing blow: it is brief, and sleep and dread only slow.</summary>
+    void Resist(Spell s, Unit to)
+    {
+        var charm = s.Mental ? Charm.Slow : s.Charm!.Value;
+        to.Enchant(charm, Math.Max(to.Has(charm), C.ResistedRounds));
+        Say($"{to.Title} resists {s.Name}, and is only {charm switch { Charm.Slow => "slowed", Charm.Blind => "blinded", _ => "weakened" }} for a moment.");
+        Show(to.X, to.Y, "resists", Plain);
     }
 
     void Enchant(Unit u, Spell s, Unit to)

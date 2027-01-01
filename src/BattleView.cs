@@ -147,7 +147,7 @@ sealed class BattleView
         }
         bool done = spell != null ? battle.Cast(spell, x, y, first) : battle.StandingAt(x, y) is { IsHero: false } foe && battle.Attack(foe);
         if (done) After();
-        else hint = spell == null ? "That's out of reach." : battle.StandingAt(x, y) is { } mindless && Battle.Immune(spell, mindless) ? "It has no mind to trouble." : Battle.Distance(battle.Active.X, battle.Active.Y, x, y) < spell.Least ? "Too close for that spell." : "Can't cast there.";
+        else hint = spell == null ? "That's out of reach." : battle.StandingAt(x, y) is { } mindless && Battle.Immune(spell, mindless) ? "It has no mind to trouble." : spell.Kind == "sleep" && battle.StandingAt(x, y) is { Asleep: true } ? "It is already asleep." : spell.Kind == "sleep" && battle.StandingAt(x, y) is { Woken: true } ? "It won't fall asleep twice." : Battle.Distance(battle.Active.X, battle.Active.Y, x, y) < spell.Least ? "Too close for that spell." : "Can't cast there.";
     }
 
     void Do(Func<bool> order, string otherwise) { if (!PlayersTurn) return; if (order()) After(); else hint = otherwise; }
@@ -426,7 +426,8 @@ sealed class BattleView
             if (caught.Any(c => c.IsHero)) Line($"Also burns {string.Join(", ", caught.Where(c => c.IsHero).Select(c => c.Name))}!", ui.Bold, ui.Red);
         }
 
-        if (aiming && spell is { Kind: "dread" } && battle.ValidTarget(active, spell, cursor.X, cursor.Y)) Line($"Frightens {battle.Caught(spell, cursor.X, cursor.Y).Count}", ui.Body, ui.Ink);
+        if (aiming && spell is { Kind: "dread" } && battle.ValidTarget(active, spell, cursor.X, cursor.Y))
+            foreach (var kind in battle.Caught(spell, cursor.X, cursor.Y).GroupBy(c => c.Foe!.Kind)) Line($"{kind.Count()} {kind.Key}{(kind.Count() > 1 ? "s" : "")}: {Battle.HexChance(active, spell, kind.First())}% to work", ui.Body, ui.Ink);
 
         // What the mouse or the aim is on.
         var at = aiming ? cursor : hover ?? (-1, -1);
@@ -449,6 +450,11 @@ sealed class BattleView
                 if (spell == null && active.Hero!.HandlingHit(battle.Weapon(active, u), game.HoldsTorch(active.Index)) is < 0 and var clumsy) Line($"Clumsy with this: {clumsy}% to hit", ui.Small, ui.Red);
                 if (spell == null && (sidearm != null || battle.Weapon(active, u) != battle.Weapon(active))) Line($"With the {battle.Weapon(active, u).Name.ToLower()}", ui.Small, ui.Faded);
                 if (!aiming && !battle.CanAttack(active, u)) Line(Threatened(active).Contains((u.X, u.Y)) ? "Walk closer to attack" : "Out of reach this turn", ui.Small, ui.Faded);
+            }
+            else if (!u.IsHero && spell is { Hexes: true, Area: 0 } && battle.ValidTarget(active, spell, u.X, u.Y))
+            {
+                Line($"Works {Battle.HexChance(active, spell, u)}%", ui.Body, ui.Ink);
+                Line(spell.Mental ? "If resisted: slowed for 1 round" : "If resisted: lasts 1 round", ui.Small, ui.Faded);
             }
             else if (u.IsHero && spell?.Kind == "heal") Line($"Heals up to {Battle.HealAmount(active.Hero!, spell)}", ui.Body, ui.Ink);
             if (u.IsHero) Line($"Blocks {battle.Blocks(u)}{(u.Braced ? ", braced" : "")}{(u.Charms.Count > 0 ? ", " + Charmed(u) : "")}", ui.Small, ui.Faded);
