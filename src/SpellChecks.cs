@@ -470,6 +470,7 @@ static class SpellChecks
         foes[0].Woken = foes[1].Woken = foes[2].Woken = true;
         Aim(healer, "Sleep", "60-sleep-small", small);
         Aim(healer, "Weaken", "60-weaken", normal);
+        Aim(healer, "Weaken", "60-weaken-large", new Size(2560, 1600));
         // Everything at once.
         TurnOf(b, wizard);
         fighter.Enchant(Charm.Ward, 3); fighter.Enchant(Charm.Thorns, 3); fighter.Enchant(Charm.Hold, 3);

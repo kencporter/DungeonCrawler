@@ -68,6 +68,8 @@ static class Checks
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var r = new Renderer();
         for (int i = 0; i < 60; i++) r.Render(g, MainForm.CameraFor(g) with { Angle = i * 0.1 }, 1000, 660, 0);
+        Size large = MainForm.StartSize(new Size(5120, 2088)), laptop = MainForm.StartSize(new Size(1366, 728));
+        Expect(large == new Size(2560, 1600) && laptop.Width < 1366 && laptop.Height < 700, $"the window starts at {large.Width}x{large.Height}, or smaller to fit the screen ({laptop.Width}x{laptop.Height} on a small laptop)");
         Console.WriteLine($"average frame: {sw.Elapsed.TotalMilliseconds / 60:0.0} ms");
         Console.WriteLine(failures == 0 ? "All checks passed." : $"{failures} FAILED");
         return failures;
@@ -165,6 +167,9 @@ static class Checks
         }
         var normal = new Size(1280, 800);
         Shot("20-title", normal, ui => MainForm.DrawTitle(ui, new Screen(), g, 1, true, "", () => { }, () => { }, () => { }));
+        var explorer = new Game(levels, Party.ReadyMade());
+        explorer.Turn(0);
+        Shot("20-explore-large", new Size(2560, 1600), ui => new Screen().Draw(ui, explorer, MainForm.CameraFor(explorer), 1, Overlay.None, 0, _ => { }));
         Shot("29-start", normal, ui => StartScreen.Draw(ui, true, () => { }, () => { }, () => { }));
         Shot("29-start-small", new Size(884, 600), ui => StartScreen.Draw(ui, true, () => { }, () => { }, () => { }));
         var magic = new CreateScreen(_ => { }, () => { });

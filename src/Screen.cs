@@ -26,7 +26,7 @@ sealed class Screen
     {
         var g = ui.G;
         g.Clear(Ui.BackColor);
-        int pad = ui.Pad, w = ui.Size.Width, h = ui.Size.Height, side = Math.Clamp(w / 4, 200, 460);
+        int pad = ui.Pad, w = ui.Size.Width, h = ui.Size.Height, side = Math.Max(200, Math.Min(w / 4, h * 2 / 5));
         int cards = (int)(ui.Bold.Height + ui.Small.Height * 2.3f + pad * 3), log = (int)(ui.Body.Height * 3.3f + pad);
         var view = Rectangle.FromLTRB(pad, pad, w - side - 2 * pad, h - cards - log - 3 * pad);
         if (view.Width < 50 || view.Height < 50) return;
