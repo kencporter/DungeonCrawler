@@ -39,7 +39,7 @@ static class ShopView
 
         ui.Text($"{c.Name} can buy", ui.Bold, ui.Gold, new RectangleF(x, y, column, line));
         y += line;
-        Row("Torch (for the party)", r.TorchPrice.ToString(), game.BuyTorch, game.Gold >= r.TorchPrice);
+        Row($"Torch (the party has {game.Torches})", r.TorchPrice.ToString(), game.BuyTorch, game.Gold >= r.TorchPrice);
         foreach (var item in wares)
             Row($"{item.Name} ({(c.Shortfall(item) > 0 ? "needs " : "")}{c.Describe(item)})", item.Price.ToString(), () => game.Buy(member, item), game.Gold >= item.Price, c.Shortfall(item) > 0);
 

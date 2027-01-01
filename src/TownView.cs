@@ -28,6 +28,7 @@ static class TownView
 
         float pad = ui.Pad, high = ui.Body.Height * 2;
         ui.Text("Town", ui.Title, ui.Gold, new RectangleF(area.X + pad, area.Y + pad, area.Width - 2 * pad, ui.Title.Height));
+        if (game.SpellsToChoose() is { } reminder) ui.Text(reminder, ui.Bold, ui.Gold, new RectangleF(area.X + pad, area.Y + pad + ui.Title.Height, area.Width - 2 * pad, ui.Bold.Height));
         var orders = new (string Text, Keys Key, bool Enabled)[]
         {
             ("R  Rest", Keys.R, true), ("V  Revive", Keys.V, game.Party.Any(c => c.Dead)), ("B  Shop", Keys.B, true), (game.Party.Any(c => c.Level < game.LevelEarned || c.CanLearn) ? "T  Train ●" : "T  Train", Keys.T, true), ("Esc  Menu", Keys.Escape, true), ("Enter  Dungeon", Keys.Enter, true)
