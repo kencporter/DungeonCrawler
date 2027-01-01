@@ -85,12 +85,10 @@ static class Checks
 
         var n = new Character { Name = "Test" };
         for (int i = 0; i < 20; i++) n.AdjustAttribute("Strength", 1);
-        Expect(n.Attribute("Strength") == 7 && n.AttributePointsLeft == 4, "a new character's attributes stop at 7, and cost more past 6");
-        n.AdjustAttribute("Endurance", 1);
+        Expect(n.Attribute("Strength") == 7 && n.AttributePointsLeft == 2, "a new character's attributes stop at 7, and cost more past 6");
         for (int i = 0; i < 20; i++) n.AdjustAttribute("Agility", 1);
-        Expect(n.AttributePointsLeft == 1 && n.Attribute("Agility") == 6, "points cannot be overspent");
-        n.AdjustAttribute("Endurance", 1);
-        var veteran = new Character { Name = "Old", Attributes = new() { ["Strength"] = 8, ["Endurance"] = 6 } };
+        Expect(n.AttributePointsLeft == 0 && n.Attribute("Agility") == 6, "points cannot be overspent");
+        var veteran = new Character { Name = "Old", Attributes = new() { ["Strength"] = 8, ["Endurance"] = 6 }, ExtraAttributePoints = 2 };
         Expect(veteran.AttributePointsLeft == 0 && !veteran.CanRaise(0) && veteran.Attribute("Strength") == 8, "a character made before that limit keeps an 8");
         veteran.Level = 2; Expect(!n.CanRaise(0) && n.AttributeLimit == 7 && veteran.AttributeLimit == 10, "and the limit is gone from level 2");
         n.AdjustSkill("Shields", 1); n.AdjustSkill("Bludgeons", 1); n.AdjustSkill("Bludgeons", 1);

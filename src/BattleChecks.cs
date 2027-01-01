@@ -98,7 +98,7 @@ static class BattleChecks
         }
         expect(fizzled is >= 33 and < 41, "almost every spell fizzles");
         wizard.Hero.Attributes["Strength"] = 8; wizard.Hero.Skills["Armor"] = 3;
-        expect(b.SpellFailure(wizard) == 0 && wizard.MaxSteps == 3, "a strong, trained one casts freely, and only feels the weight");
+        expect(b.SpellFailure(wizard) == 0 && wizard.MaxSteps == 4, "a strong, trained one casts freely, and only feels the weight");
         wizard.Hero.Attributes["Strength"] = 4; wizard.Hero.Skills["Armor"] = 0;
         (fighter.Hero.Weapon, wizard.Hero.Armor) = before;
         goblin.Hp = 18;
@@ -564,7 +564,7 @@ static class BattleChecks
             g.Save().Write(file);
             var save = SaveGame.Read(file);
             expect(!save.Unordered && Order(new Game(levels, save.Party, save)) == "Fighter Thief Wizard Healer", "the order is saved");
-            File.WriteAllText(file, File.ReadAllText(file).Replace("\"Version\": 5", "\"Version\": 3"));
+            File.WriteAllText(file, File.ReadAllText(file).Replace("\"Version\": 6", "\"Version\": 3"));
             save = SaveGame.Read(file);
             var older = new Game(levels, save.Party, save);
             expect(older.Log.Any(l => l.Text.Contains("now walk in front")) && Order(older) == "Fighter Thief Wizard Healer", "older saves are told who walks in front");

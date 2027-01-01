@@ -3,7 +3,7 @@
   // Weapons, armor, spells and monsters each have their own file beside this one.
 
   "startAttribute": 4,          // what each attribute begins at
-  "attributePoints": 8,         // points to spend on a new character
+  "attributePoints": 6,         // points to spend on a new character
   "minAttribute": 2,            // lowering an attribute gives its points back
   "maxStartAttribute": 7,       // a new character can go no higher, which leaves something to grow into
   "expensiveFrom": 6,           // raising an attribute beyond this costs 2 points instead of 1
@@ -106,16 +106,16 @@
 
   // Anything not listed stays at startAttribute, or rank 0. The first two walk in front. look is the color they wear.
   "readyMade": [
-    { "name": "Fighter", "look": 0, "attributes": { "Strength": 7, "Endurance": 7 },
+    { "name": "Fighter", "look": 0, "attributes": { "Strength": 7, "Endurance": 6 },
                          "skills": { "Blades": 1, "Shields": 1, "Armor": 1 },
                          "about": "Tough and strong. Stands in front and protects the others." },
-    { "name": "Thief",   "look": 3, "attributes": { "Perception": 7, "Agility": 6, "Endurance": 6 },
+    { "name": "Thief",   "look": 3, "attributes": { "Perception": 7, "Agility": 6 },
                          "skills": { "Ranged": 1, "Thievery": 1, "Stealth": 1 },
                          "about": "Quick on their feet, and shoots a bow from a distance." },
-    { "name": "Healer",  "look": 1, "attributes": { "Spirit": 7, "Perception": 6, "Intellect": 5, "Strength": 5 },
+    { "name": "Healer",  "look": 1, "attributes": { "Spirit": 7, "Endurance": 5, "Perception": 5 },
                          "skills": { "Restoration": 1, "Warding": 1, "Hexes": 1 },
                          "about": "Heals the wounded, shields allies and slows enemies." },
-    { "name": "Wizard",  "look": 2, "attributes": { "Intellect": 7, "Endurance": 7 },
+    { "name": "Wizard",  "look": 2, "attributes": { "Intellect": 7, "Agility": 6 },
                          "skills": { "Elemental": 1, "Arcane": 1, "Bludgeons": 1 },
                          "about": "Burns enemies from afar, with darts that never miss. Best kept at the back." }
   ]

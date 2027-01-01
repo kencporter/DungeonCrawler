@@ -118,6 +118,12 @@ static class SpellChecks
             File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(new SaveGame { Version = 4, Party = old }));
             var read = SaveGame.Read(file).Party;
             expect(read[3].Learned.Order().SequenceEqual(["Blink", "Firebolt", "Star Darts"]) && read[3].SpellPicks == 2 && read[2].Learned.Count == 3 && read[0] is { SpellPicks: 1, Learned.Count: 0 }, "older saves keep their spells, with one to choose for each level since");
+            old[0].Attributes = new() { ["Strength"] = 8, ["Endurance"] = 6 }; old[0].Level = 1; old[0].ExtraAttributePoints = 0;
+            File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(new SaveGame { Version = 5, Party = old }));
+            var kept = SaveGame.Read(file);
+            int owed = kept.Party[0].AttributePointsLeft;
+            kept.Write(file);
+            expect(owed == 0 && SaveGame.Read(file).Party[0] is { AttributePointsLeft: 0, ExtraAttributePoints: 2 }, "characters made with 8 attribute points keep them, and owe nothing");
         }
         finally { File.Delete(file); }
 

@@ -7,7 +7,7 @@ sealed class SaveGame
 {
     public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; public List<Pack>? Packs { get; set; } }
 
-    const int Latest = 5;
+    const int Latest = 6;
     public int Version { get; set; }        // missing, so 0, in the earliest saves
     public List<Character> Party { get; set; } = [];
     public int Bearer { get; set; }
@@ -55,6 +55,7 @@ sealed class SaveGame
             c.Level = Math.Clamp(c.Level, 1, Rules.Current.TopLevel);
             c.Hp = c.Dead ? 0 : Math.Clamp(c.Hp, 1, c.MaxHp);
             if (save.Version < 5) ChooseSpells(c);
+            if (save.Version < 6) c.ExtraAttributePoints = 2;       // they started with 8, not 6
             c.Learned = Rules.Current.Spells.Where(s => c.Opened(s) && c.Learned.Contains(s.Name)).Select(s => s.Name).ToList();
         }
         return save;

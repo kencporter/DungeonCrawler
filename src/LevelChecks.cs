@@ -33,7 +33,7 @@ static class LevelChecks
         g.Xp = 150; g.Gold = 9;
         expect(!t.Train(0) && t.Refusal(0)!.Contains("costs 10 gold"), "or without the gold");
         g.Gold = 25; fighter.Hp = 20;
-        expect(t.Train(0) && g.Gold == 15 && (fighter.Level, fighter.MaxHp, fighter.Hp) == (2, 34, 23), "level 2 costs 10 gold, and gives a fighter with Endurance 7 another 3 health");
+        expect(t.Train(0) && g.Gold == 15 && (fighter.Level, fighter.MaxHp, fighter.Hp) == (2, 31, 23), "level 2 costs 10 gold, and gives a fighter with Endurance 6 another 3 health");
         expect(!t.Train(0), "one level at a time, as the XP allows");
         expect((fighter.AttributePointsLeft, fighter.SkillPointsLeft) == (1, 3), "it gives 1 attribute point and 3 skill points");
         thief.Dead = true;
@@ -64,7 +64,7 @@ static class LevelChecks
         expect(new[] { 1, 2, 3, 4, 5, 6, 7, 12 }.Select(l => Highest(l, "Blades")).SequenceEqual([2, 2, 3, 3, 4, 4, 5, 5]), "ranks 3, 4 and 5 open at levels 3, 5 and 7");
         var master = new Character { Name = "Master", Level = 12 };
         while (master.Adjust(Row("Strength"), 1)) { }
-        expect(master.Attribute("Strength") == 10 && master.AttributePointsLeft == 9 && !master.CanRaise(Row("Strength")), "attributes stop at 10, which takes 10 of the 19 points there will ever be");
+        expect(master.Attribute("Strength") == 10 && master.AttributePointsLeft == 7 && !master.CanRaise(Row("Strength")), "attributes stop at 10, which takes 10 of the 17 points there will ever be");
         while (master.Adjust(Row("Blades"), 1) || master.Adjust(Row("Shields"), 1)) { }
         expect((master.Skill("Blades"), master.Skill("Shields"), master.SkillPointsLeft) == (5, 5, 6), "two masteries leave 6 skill points");
         var save = new Game(levels, Party.ReadyMade()).Save().Copy();

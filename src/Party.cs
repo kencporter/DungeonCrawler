@@ -13,6 +13,7 @@ sealed class Character
     public int SpellPicks { get; set; }     // spells still to choose, from training
     public int SpellChanges { get; set; }   // free swaps, also from training
     public Dictionary<string, int> CastsUsed { get; set; } = [];        // since the last rest, as "Intellect 2"
+    public int ExtraAttributePoints { get; set; }       // for those made when characters started with more
     public int Lantern { get; set; }        // turns left of a light that follows them
     public bool Dead { get; set; }
     public int Look { get; set; } = -1;     // the color they wear, wherever they walk
@@ -67,7 +68,7 @@ sealed class Character
 
     // ---- Points ----
 
-    public int AttributePointsLeft => R.AttributePoints + (Level - 1) * R.Leveling.AttributePoints - R.Attributes.Sum(a => R.AttributeCost(Attribute(a.Name)));
+    public int AttributePointsLeft => R.AttributePoints + ExtraAttributePoints + (Level - 1) * R.Leveling.AttributePoints - R.Attributes.Sum(a => R.AttributeCost(Attribute(a.Name)));
     public int SkillPointsLeft => R.SkillPoints + (Level - 1) * R.Leveling.SkillPoints - R.Skills.Sum(s => Rules.SkillCost(Skill(s.Name)));
 
     /// <summary>The most an attribute or skill can be raised to at their level.</summary>
