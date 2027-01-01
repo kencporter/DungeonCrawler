@@ -4,13 +4,13 @@
 [
   { "name": "Wooden Shield",   "kind": "shield", "blocks": 1, "skill": "Shields", "rank": 1, "price": 20 },
   { "name": "Travel Clothes",  "kind": "armor",  "blocks": 0, "price": 4 },
-  { "name": "Leather Armor",   "kind": "armor",  "blocks": 2, "skill": "Armor", "rank": 1, "price": 30 },
+  { "name": "Leather Armor",   "kind": "armor",  "blocks": 2, "skill": "Armor", "rank": 1, "needs": { "Strength": 5 }, "price": 30 },
   { "name": "Chain Shirt",     "kind": "armor",  "blocks": 3, "skill": "Armor", "rank": 2, "needs": { "Strength": 6 }, "slows": 1, "maxDodge": 6, "price": 60 },
 
   // Only from the shop.
   { "name": "Iron Shield",     "kind": "shield", "blocks": 2, "skill": "Shields", "rank": 2, "needs": { "Strength": 6 }, "price": 130, "shopOnly": true },
   { "name": "Padded Robe",     "kind": "armor",  "blocks": 1, "price": 50, "shopOnly": true },
-  { "name": "Studded Leather", "kind": "armor",  "blocks": 3, "skill": "Armor", "rank": 1, "needs": { "Strength": 5 }, "maxDodge": 7, "price": 110, "shopOnly": true },
+  { "name": "Studded Leather", "kind": "armor",  "blocks": 3, "skill": "Armor", "rank": 1, "needs": { "Strength": 6 }, "maxDodge": 7, "price": 110, "shopOnly": true },
   { "name": "Breastplate",     "kind": "armor",  "blocks": 4, "skill": "Armor", "rank": 2, "needs": { "Strength": 7 }, "slows": 1, "maxDodge": 5, "price": 200, "shopOnly": true },
   { "name": "Plate Armor",     "kind": "armor",  "blocks": 5, "skill": "Armor", "rank": 3, "needs": { "Strength": 8 }, "slows": 1, "maxDodge": 4, "price": 350, "shopOnly": true }
 ]

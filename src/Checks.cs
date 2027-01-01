@@ -114,6 +114,13 @@ static class Checks
         Expect(n.Hands(false) is ({ Name: "Maul" }, null), "a two-handed weapon leaves no room for a shield");
         Expect(n.TorchStows() == "Maul", "holding a torch puts it away");
 
+        // Armor takes some strength, which not everyone can spare.
+        Character Wearer(int strength) { var c = new Character { Name = "Wearer", Attributes = new() { ["Strength"] = strength }, Skills = new() { ["Armor"] = 1 } }; c.Outfit(); c.ToggleEquip(Rules.Current.Item("Travel Clothes")!); c.ToggleEquip(Rules.Current.Item("Leather Armor")!); return c; }
+        Character weak = Wearer(4), able = Wearer(5);
+        Expect((able.SpellFailure(false), able.ArmorSteps) == (0, 0) && (weak.SpellFailure(false), weak.ArmorSteps) == (15, 1) && weak.Armor == "Leather Armor", "leather needs Strength 5; without it, it can be worn but costs a step and spoils some spells");
+        weak.Outfit(); Expect(weak.Armor != "Leather Armor", "so new characters too weak for it don't start out wearing it");
+        Expect(able.Lacks(Rules.Current.Item("Studded Leather")!) is ["Strength 6"], "and studded leather needs Strength 6");
+
         var old = Party.ReadyMade();
         old[0].Skills = new() { ["Heavy Weapons"] = 1, ["Shields"] = 1 }; old[0].Pack = ["Cudgel", "Maul", "Wooden Shield"]; old[0].Weapon = "Maul";
         string oldFile = Path.GetTempFileName();
