@@ -84,6 +84,11 @@ All code, names, art, maps, monsters and spells in this project are original.
   | Warding | *Lantern:* light with no torch in hand<br>*Thorns:* hurts whoever attacks an ally | *Shield Circle:* wards everyone nearby<br>*Hold the Line:* enemies can't get past an ally |
   | Hexes | *Blind:* the target mostly misses<br>*Weaken:* its hits do less damage | *Dread:* a group of enemies runs away<br>*Sleep:* the target is out for 3 rounds, or until it is hurt |
 
+- **Spells and full hands (to be built):** until then, anyone can cast with both hands full.
+  - *Spirit spells* (healing, wards and hexes) work whatever the caster is holding, so a healer can carry a mace and shield.
+  - *Mending Touch* is the exception: it takes a hand, so a healer with a shield lowers it until their next turn. One with a torch and a weapon tucks the weapon away for a moment, at no cost.
+  - *Intellect spells* (fire, frost, lightning and the Arcane school) need a free hand or a staff. A wizard with a torch in one hand needs the other one empty. Later, a few spells will work with both hands full, for those who mix melee and magic.
+  - *A shield steadies Spirit spells:* with one they are trained for, an enemy beside the caster spoils a spell 15% of the time instead of 30%.
 - **Magic shows on the battlefield:** rings mark who has it on them, blue for wards, green for thorns, gold for holding the line and purple for hexes. Aiming a blast shows the tiles it fills, and warns when a friend is among them.
 - **Hexes can be resisted:** the mind resists Sleep and Dread, and the body resists Slow, Blind and Weaken. Monsters have a number for each, and characters will use Spirit for the mind and Endurance for the body once monsters can cast hexes. A hex has a 50% chance to work when the caster's Spirit matches that number, and each point of difference changes it by 5%. Each rank in Hexes above the spell's level adds 5%. The chance shows while aiming.
 - **Resisting isn't a total miss:** like a glancing blow, a resisted hex still does something. Slow, Blind and Weaken last 1 round instead of 3, and someone who resists Sleep or Dread is slowed for a round.
@@ -137,7 +142,7 @@ To test everything: `dotnet run --project src -- --check`. It also plays hundred
 
 The stairs up from the first level lead to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
-Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, then quick actions and reactions.
+Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, spells that need a free hand, then quick actions and reactions.
 
 ## Milestones
 
