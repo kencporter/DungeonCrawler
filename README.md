@@ -29,6 +29,12 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Full and quick actions:** everyone starts with one full action per turn. Quick actions are for melee fighters: rank 3 in Blades, Bludgeons or Shields earns one each round. (To be built with leveling up.) Mages grow through more magic and better spells instead.
 - **Each melee skill has its own quick action (to be built):** Blades strikes another enemy beside you after a kill, Bludgeons knocks an enemy back a tile after a solid hit, and Shields braces after attacking.
 - **Reactions use a quick action (to be built):** save it to strike an enemy that moves away from a tile next to you, so an experienced fighter controls the tiles around them. Using it on your own turn means not having it to stop someone slipping past.
+- **Each kind of monster picks its own targets (to be built):** today nearly all of them go for whoever they would hurt the most, so the healer gets little rest and the fighter is ignored. Instead, players can learn each kind's habits and use them.
+  - *Rats and oozes* attack whoever is closest, at random if several are.
+  - *Skeletons* attack whoever hit them last.
+  - *Goblins* are cunning, and still pick the weakest in reach.
+  - *Spiders* still run for whoever has the least armor.
+  - *Ogres* attack whoever has hurt them the most.
 - **Stronger monsters react too (to be built):** weak ones like rats and goblins never do, so slipping past them is safe. Tougher ones can strike when you move away from them, but only with a melee weapon: archers can't.
 - **Shadow spoils your aim:** shooting, slinging or casting at a monster in the dark is 20% less likely to hit, and the odds say so. Striking up close isn't affected, and neither are monsters. The torch only lights what its bearer can see, so where they stand matters.
 - **Bows need room:** nobody can shoot an enemy right beside them, so archers draw a hand weapon instead (goblin archers have a knife). Shooting past an enemy beside you at someone else is 30% less likely to hit. From rank 3 in Ranged an archer can shoot anyone, close or not, at the same -30%.
@@ -146,7 +152,7 @@ To test everything: `dotnet run --project src -- --check`. It also plays hundred
 
 A new party starts in town with 30 gold, and Enter takes it down into the dungeon. The stairs up from the first level lead back to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
-Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, spells that need a free hand, then quick actions and reactions.
+Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, monsters with their own habits, spells that need a free hand, then quick actions and reactions.
 
 ## Milestones
 
