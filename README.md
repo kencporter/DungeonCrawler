@@ -61,7 +61,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Bonuses stay small (like "bounded accuracy" in D&D):** a bonus to hit is worth the same at every level, there are few of them, and magic items stop at +3 and stay rare. Tougher monsters come from more health, better defenses and nastier tricks.
 - **Choices at level-up:** improve attributes and skills, and unlock new weapons, armor and spells.
 - **Leveling up happens in town and costs gold:** you earn the XP in the dungeon, but have to get home to use it. Level 2 takes 150 XP, level 3 takes 400, level 4 takes 800, and so on up to 13,500. Each character pays for their own training: 10 gold to leave level 1, 20 to leave level 2, and so on.
-- **Better skills open with levels:** rank 3 from level 3, rank 4 from level 5 and rank 5 from level 7. Points can be saved up. A point can be taken back until you leave the trainers, but not after that.
+- **Better skills open with levels:** rank 3 from level 3, rank 4 from level 5 and rank 5 from level 8. Points can be saved up. A point can be taken back until you leave the trainers, but not after that.
 - **Separate points:** attributes and skills each have their own points, so they never compete.
 - **Rising costs:** each improvement costs more than the last. A character can reach at most 2-3 capstone abilities, and a generalist won't max out any tree.
 - **Health grows with level:** each level adds half of Endurance, so the tough end up with far more health than the frail. Raising Endurance later counts for the levels already gained.
@@ -87,11 +87,10 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Mages always have something to do:** Firebolt is free to cast, but modest, a little better than a shortbow. Magic is for the spells that matter.
 - **Star Darts never miss:** three weak darts of light, aimed one at a time at the same enemy or different ones. Shadow, bracing and enemies close by don't spoil them. It is the first attack spell of the Arcane school.
 - **Magic staffs are the mages' capstone (to be built after leveling up):** they need Bludgeons 1, rank 5 in a school of magic, and Intellect or Spirit 8. Found deep in the dungeon, not bought. All of them glow like a torch, and each school's staff strengthens its own spells (a stronger Firebolt, for example).
-- **Casts for each spell level:** every spell uses one cast of its own level, and resting in town restores them all. Each rank in a school opens that level of its spells. The attribute sets how many casts come with it: half of it (rounded down) at level 1, and one fewer for each level above, but at least 1. With Intellect 8 and rank 3 that is 4, 3 and 2. Raising the attribute later counts for every rank already gained. Free spells such as Firebolt don't use a cast.
-- **Spells go up to level 6, and casts grow like a staircase (to be built):** until then, casts work as described above.
-  - *Spell levels* open at character levels 1, 2, 3, 5, 8 and 11, to those with the matching rank in a school. That takes a sixth rank, for 6 more points. Rank 5 moves from level 7 to level 8, and rank 6 opens at level 11.
-  - *Casts:* a newly opened spell level starts with 1 cast, and gains 1 with each character level after that. Level 1 spells start with as many as the ceiling allows.
+- **Casts for each spell level:** every spell uses one cast of its own level, and resting in town restores them all. Free spells such as Firebolt don't use a cast. Each rank in a school opens that level of its spells.
+- **Casts grow like a staircase:** level 1 spells start with as many casts as the ceiling allows. Casts for spell levels 2, 3, 4 and 5 start at 1, at character levels 2, 3, 5 and 8, and grow by 1 with each level after that. Somebody who gains the rank later has as many as their level gives, and somebody who has it early gets 1.
   - *The ceiling* is half of Intellect or Spirit (rounded down): nobody has more casts of any one spell level than that. So a higher attribute still means more magic.
+  - *Spell levels 4 to 6 (to be built)* come one at a time, two spells for each school, along with deeper floors and monsters worth casting them at. Level 6 takes a sixth rank, for 6 more points, which opens at level 11.
   - *For example,* a wizard who puts everything into Intellect and one school:
 
     | Level | Intellect | Casts for spell levels 1 to 6 | In all |
@@ -109,7 +108,6 @@ All code, names, art, maps, monsters and spells in this project are original.
     | 11 | 10 | 5, 5, 5, 5, 4, 1 | 25 |
     | 12 | 10 | 5, 5, 5, 5, 5, 2 | 27 |
 
-  - *New spells* come one level at a time, two for each school, along with deeper floors and monsters worth casting them at.
 - **Two kinds of magic, two sets of casts:** Elemental and Arcane use Intellect; Restoration, Warding and Hexes use Spirit. Schools that share an attribute share its casts, and the best rank among them decides which levels have any. A character can train in both kinds, but has to split their points.
 - **A new spell each level:** at every level-up a caster learns one spell, from any school and level they have opened. It can be saved for later. Someone who takes up magic late starts with one spell, however many levels they have. New characters pick their first spells by the points spent on Intellect or Spirit, whichever is higher, so points that cost double (beyond 6) give two. At average (4) they know none. Raising the attribute later gives more casts and stronger spells, not more spells known.
 - **Spells for levels 2 and 3:** two for each school at each level. Levels 4 to 6 come later. Cleanse and Unravel wait until monsters can poison or enchant the party, since until then they would do nothing.

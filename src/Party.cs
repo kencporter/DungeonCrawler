@@ -49,9 +49,10 @@ sealed class Character
         Learned.AddRange(Choices.OrderByDescending(s => Skill(s.Skill)).Select(s => s.Name).Take(Math.Max(0, FirstSpellsLeft)).ToList());
     }
 
-    /// <summary>The casts of a spell level they get from each rest: half the attribute, one fewer for each level above the first, but at least one. The best school of that attribute decides which levels they have.</summary>
+    /// <summary>The casts of a spell level they get from each rest: 1 when it opens and 1 more with each level since, up to half the attribute. Level 1 spells start with that many. The best school of that attribute decides which spell levels they have.</summary>
     public int MaxCasts(string attribute, int level) =>
-        R.Spells.Where(s => s.Attribute == attribute).Select(s => Skill(s.Skill)).DefaultIfEmpty(0).Max() < level ? 0 : Math.Max(1, Attribute(attribute) / 2 - (level - 1));
+        R.Spells.Where(s => s.Attribute == attribute).Select(s => Skill(s.Skill)).DefaultIfEmpty(0).Max() < level ? 0
+        : Math.Max(1, Math.Min(Attribute(attribute) / 2, level == 1 ? 99 : Level - R.Leveling.SpellsAt[level - 1] + 1));
     public int CastsLeft(string attribute, int level) => Math.Max(0, MaxCasts(attribute, level) - CastsUsed.GetValueOrDefault($"{attribute} {level}"));
     public bool HasCast(Spell s) => s.Free || CastsLeft(s.Attribute, s.Level) > 0;
     public void UseCast(Spell s, int by = 1) { if (!s.Free) CastsUsed[$"{s.Attribute} {s.Level}"] = Math.Max(0, CastsUsed.GetValueOrDefault($"{s.Attribute} {s.Level}") + by); }
