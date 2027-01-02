@@ -40,6 +40,9 @@ sealed class Pack
     [System.Text.Json.Serialization.JsonIgnore] public bool Heard;
     [System.Text.Json.Serialization.JsonIgnore] public Hearing Detail;      // how much they can tell while they hear it
 
+    /// <summary>Statues make no sound until they move.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Silent => !Hunting && (X, Y) == (HomeX, HomeY) && Members.All(m => m.Rule.Still);
+
     /// <summary>What the group sounds like. Only the best ears can pick out an archer among goblins.</summary>
     public string Guess(Hearing detail)
     {

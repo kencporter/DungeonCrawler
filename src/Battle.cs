@@ -768,6 +768,7 @@ sealed class Battle
     Unit? Prey(Unit u) => u.Foe!.Rule.Attacks switch
     {
         "least armored" => Heroes.Where(h => h.Standing).MinBy(h => (Blocks(h), h.Hp)),
+        "most wounded" => Heroes.Where(h => h.Standing && h.Hp < h.MaxHp).MinBy(h => (h.Hp / (double)h.MaxHp, h.Hp)),
         "last to hurt it" => u.LastHurtBy is { Standing: true } last ? last : null,
         "hurt it most" => u.HurtBy.Where(h => h.Key.Standing).OrderByDescending(h => h.Value).Select(h => h.Key).FirstOrDefault(),
         _ => null

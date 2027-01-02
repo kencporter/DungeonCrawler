@@ -54,6 +54,10 @@ static class Checks
         g.Move(0); g.Move(0); Expect(g.Depth == 1 && g.Here.Stairs == -1, "stairs lead down to the matching stairs");
         g.Turn(2); g.Move(0); Expect(g.Depth == 0, "and back up");
         g.Move(0); Place(1, 6, 2, Dir.North); Shot("9-level-2"); Shot("10-full-map", true);
+        Place(1, 4, 9, Dir.South); g.Move(0); Expect(g.Depth == 2 && g.Here.Stairs == -1, "the way down to the third level is in the ogre's lair"); Shot("10-level-3");
+        g.Turn(2); g.Move(0); Expect(g.Depth == 1, "and back up");
+        foreach (var (upper, lower) in g.Levels.Zip(g.Levels.Skip(1))) Expect(upper.ToText().Contains("\ndown ") && lower.ToText().Contains("\nup "), $"stairs join {upper.Name} and {lower.Name}");
+        Place(1, 6, 2, Dir.North);
 
         while (g.Torches > 0) { if (!g.TorchLit) g.ToggleTorch(); g.Search(); }
         g.ToggleTorch(); Expect(!g.TorchLit, "torches run out");

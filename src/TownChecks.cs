@@ -21,7 +21,7 @@ static class TownChecks
         Game Again(Game g) { var s = g.Save().Copy(); s.InTown = true; var back = new Game(levels, s.Party, s); back.LeaveTown(); return back; }
 
         var fresh = new Game(levels, Party.ReadyMade());
-        expect(fresh.Levels[0].Boss == null && fresh.Levels.Skip(1).All(l => l.Boss != null), "every level after the first has a boss");
+        expect(fresh.Levels[0].Boss == null && fresh.Levels[1].Boss != null, "the second level has a boss, and the first doesn't");
         var lost = Fought(false);
         expect(lost.InTown && Boss(lost) is { } hurt && hurt.Members.All(m => m.Hp == m.Rule.Hp) && !lost.Levels[1].BossBeaten, "a boss who wins is back at full health");
         expect(Boss(Again(lost)) != null, "and still waiting on the next visit");

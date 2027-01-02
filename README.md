@@ -20,11 +20,12 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Patrols:** some groups walk a fixed route through the level, opening and closing doors, so you can learn it and avoid or ambush them. Others stay near home, and go back there after a chase. Routes keep away from where the party comes in.
 - **Weak monsters run from a strong party (to be built):** groups the party has outgrown by 2 levels scatter when they notice it, so old halls don't mean the same easy fights again. Rats, spiders and goblins run; skeletons and oozes are mindless and never do, and ogres stand their ground. Running gives the party no XP or gold. The party can still catch them by surprise or chase them, and cornered monsters fight back.
 - **Cleared places stay quiet for a while (to be built after that):** each time the party leaves town, a place they cleared has about a 50% chance of being filled again. Half the time the old group is back, and otherwise something else from that level has moved in. Groups left alone stay where they were. The 50% is a first guess, to be checked against how much XP the party needs.
-- **A boss on every level after the first:** so far that is the ogre on the second. Each one is beaten only once: it never comes back, even if it was driven off rather than killed, so returning to the dungeon doesn't mean the same big fight again.
+- **A boss on every level after the first:** so far that is the ogre on the second, and the third is still waiting for its own. Each one is beaten only once: it never comes back, even if it was driven off rather than killed, so returning to the dungeon doesn't mean the same big fight again.
   - *Running away or losing* leaves the boss waiting, back at full health, so it can't be worn down over several trips.
   - *Its lair* (to be built with cleared places) doesn't stay empty forever: an ordinary group may move in later, but never the boss.
   - *It guards something worth having* (to be built with treasure), such as a magic weapon or a pile of gold.
   - *Each boss has a trick of its own,* with a warning, like the ogre raising its club, so players can learn how to beat it.
+- **The third floor, The Bone Vaults:** its stairs are in the ogre's lair. Ghouls, gargoyles and the restless dead live here, for a party of about level 4. Still to come: its boss, and goblins who cast hexes on the party.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
@@ -40,6 +41,9 @@ All code, names, art, maps, monsters and spells in this project are original.
   - *Goblins* are cunning, and still pick the weakest in reach.
   - *Spiders* still run for whoever has the least armor.
   - *Ogres* attack whoever has hurt them the most.
+  - *Ghouls* smell blood: they run past the others to whoever has lost the most of their health. Until somebody is hurt, they go for whoever is closest.
+  - *Gargoyles* attack whoever is closest.
+- **Gargoyles stand like statues:** nobody hears one from further than the next square until it moves, however sharp their ears. Their stone skin blocks 4 damage and resists slashing, so bring bludgeons or magic.
 - **Ogres are a match for a whole party:** they strike twice a turn. At half health an ogre gives up one attack to raise its club, as a warning, and its next blow does three times the damage. It does this once in a fight. Sleep or Dread makes it lower the club, and if nobody is in reach when it comes down, the blow is wasted.
 - **Stronger monsters react too (to be built):** weak ones like rats and goblins never do, so slipping past them is safe. Tougher ones can strike when you move away from them, but only with a melee weapon: archers can't.
 - **Shadow spoils your aim:** shooting, slinging or casting at a monster in the dark is 20% less likely to hit, and the odds say so. Striking up close isn't affected, and neither are monsters. The torch only lights what its bearer can see, so where they stand matters.

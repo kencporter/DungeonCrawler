@@ -639,7 +639,7 @@ sealed class Game
             double dx = p.X - X, dy = p.Y - Y, ahead = dx * fx + dy * fy, across = Math.Abs(dx * fy - dy * fx);
             bool visible = !Here.MagicDark && !Level[p.X, p.Y].MagicDark && ahead > 0 && across <= ahead * Math.Tan(FieldOfView / 2) + 0.4
                 && LightInCell(p.X, p.Y) > 0.07 && Level.Clear(X, Y, p.X, p.Y);
-            bool heard = walk[p.X, p.Y] >= 0 && walk[p.X, p.Y] <= HearingRange;
+            bool heard = walk[p.X, p.Y] >= 0 && walk[p.X, p.Y] <= (p.Silent ? Math.Min(1, HearingRange) : HearingRange);
             // Once they have seen or worked out something, they don't forget it until the sound is gone.
             bool known = p.Visible || p.Heard;
             var before = p.Visible ? Hearing.Exact : p.Heard ? p.Detail : Hearing.Noise;

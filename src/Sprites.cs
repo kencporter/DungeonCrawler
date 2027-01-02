@@ -15,7 +15,7 @@ sealed class Sprite
     {
         ['g'] = 0x6E9A44, ['G'] = 0x567A34, ['y'] = 0xFFE24A, ['d'] = 0x241E1C, ['b'] = 0x7A5230, ['k'] = 0x4A3322, ['w'] = 0xE4DEC8, ['W'] = 0xB4AD97,
         ['r'] = 0x7D6A5E, ['p'] = 0xD29A92, ['e'] = 0xFF4A32, ['h'] = 0x6B4426, ['s'] = 0xE0AC82, ['n'] = 0x54483E, ['m'] = 0xD4DAE2, ['o'] = 0x9A6A36,
-        ['f'] = 0xFFA834, ['F'] = 0xFFE68A, ['a'] = 0xA8B0BC
+        ['f'] = 0xFFA834, ['F'] = 0xFFE68A, ['a'] = 0xA8B0BC, ['u'] = 0x7FA68E, ['U'] = 0x4C6A5A, ['q'] = 0x6C82B0, ['Q'] = 0x414E74
     };
 
     /// <summary>Builds a figure from its left half, mirrored, with extra pixels such as weapons drawn over it.</summary>
@@ -144,6 +144,40 @@ sealed class Sprite
         ...ooo..
         ...ooo..
         ..oooo..
+        """, Ghoul = """
+        ........
+        ......uu
+        .....uuu
+        .....uuu
+        .....eUu
+        .....uud
+        ..uu.Uwd
+        .uuuuuUu
+        .uU.uudu
+        .uu.uuuu
+        .uU.uudu
+        uu...uuu
+        uU..nnnn
+        w.w.nn.n
+        ....uU..
+        ...uuu..
+        """, Gargoyle = """
+        ....q...
+        ....qq..
+        .Q...qqq
+        QQ..qqqq
+        QQQ.qyqq
+        QqQ.qqqd
+        QqQQqqdq
+        QqqQQqqq
+        QqqQqqqq
+        QqQqqqqq
+        QQ.qqQqq
+        Q..qqQQQ
+        ...qqqqq
+        ...qqq..
+        ...qq...
+        ..qqqq..
         """, Hero = """
         ......hh
         .....hhh
@@ -173,7 +207,9 @@ sealed class Sprite
         ["skeleton"] = new(Skeleton, 0, Blade) { Height = 0.8 },
         ["spider"] = new(Spider) { Height = 0.42 },
         ["ooze"] = new(Ooze) { Height = 0.65 },
-        ["ogre"] = new(Ogre, 0, "13,4,2,6,h 13,10,1,2,k") { Height = 0.95 }
+        ["ogre"] = new(Ogre, 0, "13,4,2,6,h 13,10,1,2,k") { Height = 0.95 },
+        ["ghoul"] = new(Ghoul) { Height = 0.78 },
+        ["gargoyle"] = new(Gargoyle) { Height = 0.9 }
     };
     static readonly Dictionary<string, Sprite> heroes = [];
     static readonly int[] Tunics = [0x3E6FB4, 0xD9CFA8, 0x8A4FB0, 0x4C8A58];

@@ -21,6 +21,7 @@
 +---+---+---+---+---+---+---+---+---+---+
 name The Lower Dark
 up 9,0 north
+down 4,9 south
 torch 1,0 north lit
 torch 6,1 north lit
 torch 4,4 north lit

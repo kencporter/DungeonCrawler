@@ -35,9 +35,9 @@ sealed record Spell(string Name, string Skill, string Attribute, int Level, stri
 }
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
     int Blocks = 0, int Range = 1, bool Painless = false, bool Mindless = false, bool Coward = false, bool OpensDoors = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
-    int Level = 1, int? Defense = null, int Mind = 4, int Body = 4, string Attacks = "weakest", int Strikes = 1, int Smash = 0)
+    int Level = 1, int? Defense = null, int Mind = 4, int Body = 4, string Attacks = "weakest", int Strikes = 1, int Smash = 0, bool Still = false)
 {
-    public static readonly string[] Habits = ["weakest", "nearest", "last to hurt it", "hurt it most", "least armored"];
+    public static readonly string[] Habits = ["weakest", "nearest", "last to hurt it", "hurt it most", "least armored", "most wounded"];
     public int Guard => Defense ?? Agility;
 }
 /// <summary>How characters grow. Xp is what each level after the first takes, RankAt the level that opens each skill rank, and SpellsAt the level where casts of each spell level start to grow.</summary>

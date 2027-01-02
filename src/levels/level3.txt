@@ -1,0 +1,43 @@
++---+---+---+---+---+---+---+---+---+---+---+---+
+|           |                           |       |
++   +   +   +   +   +   +   +   +   +   +   +   +
+|           S                           |       |
++   +   +   +   +   +   +   +   +   +   +   +   +
+|           |                           |       |
++---+---+ D +---+---+---+ D +---+---+---+   +   +
+|           D                           D       |
++   +   +   +---+---+---+---+---+---+   +   +   +
+|           |                       |   |       |
++ D +---+---+   +   +   +   +   +   +   +   +   +
+|           |                       D   |       |
++   +   +   +   +   +   +   +   +   +   +   +   +
+|           |                       |   |       |
++---+ D +---+---+ D +---+---+   +---+   +   +   +
+|                                               |
++---+ D +---+---+   +---+---+---+---+ D +---+---+
+|           |           S       |               |
++   +   +   +   +   +   +   +   +   +   +   +   +
+|           |           |       |               |
++   +   +   +---+---+---+ D +---+   +   +   +   +
+|           |                   |               |
++   +   +   +   +   +   +   +   +   +   +   +   +
+|           |                   D               |
++---+---+---+---+---+---+---+---+---+---+---+---+
+name The Bone Vaults
+up 4,9 south
+torch 3,8 west lit
+torch 0,7 west lit
+torch 11,7 east unlit
+torch 6,0 north lit
+torch 10,0 north lit
+torch 9,11 south lit
+torch 0,3 west unlit
+torch 4,11 south unlit
+dark 4,4 7,6
+monsters 1,10 ghoul*4
+monsters 10,10 gargoyle*2
+patrol 11,2 goblin*3 goblin_archer*2
+monsters 1,5 skeleton*5
+monsters 6,5 ooze*3
+monsters 1,1 ghoul*3 skeleton*2
+monsters 4,3 gargoyle*2

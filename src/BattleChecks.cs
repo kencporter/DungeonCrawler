@@ -217,7 +217,7 @@ static class BattleChecks
             var spots = from y in Enumerable.Range(0, g.Level.Height) from x in Enumerable.Range(0, g.Level.Width)
                         where walk[x, y] == squares && (x - g.X) * Dirs.Dx[(int)g.Facing] + (y - g.Y) * Dirs.Dy[(int)g.Facing] <= 0
                         select (x, y);
-            (pack.X, pack.Y) = spots.First();
+            (pack.X, pack.Y) = (pack.HomeX, pack.HomeY) = spots.First();
             pack.Hunting = false; pack.Resting = 100;
         }
         string Hear(int perception, int squares, params string[] kinds)
@@ -258,6 +258,13 @@ static class BattleChecks
         Told(Turn(), "Now you can make out 2 goblins and a goblin archer to the ", ".");
         Place(5);
         expect(Turn() == "" && pack.Detail == Hearing.Exact, "they remember what they heard, and aren't told twice");
+
+        // Gargoyles stand like statues.
+        expect(Hear(9, 2, "gargoyle", "gargoyle") == "" && !pack.Heard, "nobody hears a gargoyle standing still two squares away");
+        pack.HomeX = -1;
+        Told(Turn(), "You hear grinding stone to the ", ".");
+        Told(Hear(9, 1, "gargoyle", "gargoyle"), "You hear grinding stone to the ", ". It sounds like 2 gargoyles.");
+        expect(Hear(9, 2, "gargoyle", "goblin") != "", "but its company gives it away");
     }
 
     /// <summary>The green tiles must promise exactly what a character can really do this turn.</summary>
@@ -689,6 +696,19 @@ static class BattleChecks
         var ogre = Victims("ogre", (foe, who) => { foe.HurtBy[who("Fighter")] = 20; foe.HurtBy[who("Healer")] = 5; foe.LastHurtBy = who("Healer"); });
         expect(ogre.GetValueOrDefault("Fighter") == 60, $"an ogre attacks whoever has hurt it the most, not the last ({Told(ogre)})");
 
+        // Ghouls smell blood.
+        string Bitten(params (string Name, double Health)[] hurt)
+        {
+            var (b, foe, who) = Scene("ghoul");
+            Put(who("Healer"), 12, 7);
+            foreach (var (name, health) in hurt) who(name).Hp = (int)(who(name).MaxHp * health);
+            for (int n = 0; n < 12 && !foe.Acted && b.Active == foe; n++) b.MonsterStep();
+            return b.Heroes.MinBy(h => Battle.Distance(foe.X, foe.Y, h.X, h.Y))!.Name;
+        }
+        expect(Bitten() == "Fighter", "a ghoul attacks whoever is closest while nobody is hurt");
+        expect(Bitten(("Wizard", 0.5)) == "Wizard", "but runs past the fighter to a wounded wizard");
+        expect(Bitten(("Wizard", 0.7), ("Fighter", 0.4)) == "Fighter", "and picks whoever has lost the most of their health");
+
         // Real blows are remembered, and the fallen are forgotten.
         var (fight, brute, one) = Scene("ogre");
         var (fighter, healer) = (one("Fighter"), one("Healer"));
@@ -963,6 +983,9 @@ static class BattleChecks
         foreach (int level in new[] { 1, 3, 5, 12 })
             foreach (var f in new[] { band, ogre, ogre with { Name = "4 ogres", Kinds = ["ogre", "ogre", "ogre", "ogre"] } })
                 if (level >= 5 || f.Kinds.Length != 4) runs.Add(($"level {level}", () => GearedUp(LevelChecks.Grown(level)), f));
+        foreach (int level in new[] { 4, 5 })
+            foreach (var f in new[] { ogre with { Name = "4 ghouls", Kinds = ["ghoul", "ghoul", "ghoul", "ghoul"] }, ogre with { Name = "2 gargoyles", Kinds = ["gargoyle", "gargoyle"] } })
+                runs.Add(($"level {level}", () => GearedUp(LevelChecks.Grown(level)), f));
         foreach (var line in runs.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).Select(run =>
             {
                 var (who, make, f) = run;
@@ -1027,6 +1050,14 @@ static class BattleChecks
         Save("35-ooze", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "ogre"); g.Turn(0);
         Save("36-ogre", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "ghoul", "ghoul", "ghoul"); g.Turn(0);
+        Save("36-ghouls", g, normal, null);
+        g.Level.Packs[0] = Group(6, 8, "gargoyle", "gargoyle"); g.Turn(0);
+        Save("36-gargoyles", g, normal, null);
+        var vaults = NewGame(levels, Classic(), 2, 2, 10, 7);
+        Start(vaults, Group(1, 10, "ghoul", "ghoul", "gargoyle"), Dir.West);
+        Save("36-vaults-battle", vaults, normal, new BattleView(vaults));
+        Save("36-vaults-battle-small", vaults, new Size(884, 600), new BattleView(vaults));
         var smashing = NewGame(levels, Classic(), 0, 5, 4, 7);
         var duel = Start(smashing, Group(4, 4, "ogre"), Dir.West);
         duel.Foes.First().Raised = true;
