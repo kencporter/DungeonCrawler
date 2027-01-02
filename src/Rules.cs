@@ -18,7 +18,7 @@ sealed record Item(string Name, string Kind, int[]? Damage = null, int Blocks = 
 enum Charm { Ward, Thorns, Hold, Slow, Blind, Weaken, Dread, Sleep }
 
 sealed record Spell(string Name, string Skill, string Attribute, int Level, string Kind, string About, int Power = 0, int Range = 0, int Count = 1, int Area = 0,
-    bool Free = false, bool Steady = false, string Also = "", string Verb = "strikes")
+    bool Free = false, bool Steady = false, string Also = "", string Verb = "strikes", bool Square = false)
 {
     public static readonly string[] Kinds = ["damage", "darts", "heal", "ward", "thorns", "hold", "slow", "blind", "weaken", "dread", "sleep", "blink", "swap", "ice", "wind", "reveal", "light"];
     public bool Harms => Kind is "damage" or "darts";

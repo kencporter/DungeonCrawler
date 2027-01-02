@@ -279,9 +279,9 @@ sealed class BattleView
                 {
                     using var ice = new SolidBrush(Color.FromArgb(150, 170, 210, 255));
                     if (spell.Kind == "ice") foreach (var (x, y) in battle.IceTiles(active, spell, cursor.X, cursor.Y)) g.FillRectangle(ice, At(x, y));
-                    for (int y = cursor.Y - spell.Area; spell.Area > 0 && y <= cursor.Y + spell.Area; y++)
-                        for (int x = cursor.X - spell.Area; x <= cursor.X + spell.Area; x++)
-                            if (battle[x, y] is Tile.Floor or Tile.Exit && battle.Sees(cursor.X, cursor.Y, x, y)) g.FillRectangle(target, At(x, y));
+                    for (int y = 0; spell.Area > 0 && y < Battle.Size; y++)
+                        for (int x = 0; x < Battle.Size; x++)
+                            if (battle[x, y] is Tile.Floor or Tile.Exit && battle.Covers(spell, cursor.X, cursor.Y, x, y) && battle.Sees(cursor.X, cursor.Y, x, y)) g.FillRectangle(target, At(x, y));
                 }
             }
             else if (aiming || active.CanAct) foreach (var (x, y) in aiming ? Targets() : battle.Foes.Where(f => battle.CanAttack(active, f)).Select(f => (f.X, f.Y)).ToList()) g.FillRectangle(target, At(x, y));

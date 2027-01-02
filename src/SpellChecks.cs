@@ -201,14 +201,20 @@ static class SpellChecks
             if (!cast || one.Hp == one.MaxHp || two.Hp == two.MaxHp || thief.Hp == thief.MaxHp || three.Hp < three.MaxHp || fighter.Hp < fighter.MaxHp) low = -1;
             low = Math.Min(low, one.MaxHp - one.Hp); high = Math.Max(high, one.MaxHp - one.Hp);
         }
-        expect((low, high) == (5, 11), $"Fire Burst burns everyone in its 3 by 3 tiles for {low}-{high}, friends too, and nobody else");
+        expect((low, high) == (6, 13), $"Fire Burst burns everyone in its 4 by 4 tiles for {low}-{high}, friends too, and nobody else");
+        int tiles = Enumerable.Range(0, 256).Count(t => b.Covers(Named("Fire Burst"), 4, 7, t % 16, t / 16));
+        bool Burns(int x, int y) => b.Covers(Named("Fire Burst"), 4, 7, x, y);
+        expect(tiles == 16 && Burns(2, 6) && Burns(5, 9) && !Burns(6, 7), "the extra tiles are on the far side of where it is aimed");
+        int self = 0;
+        for (int t = 0; t < 256; t++) if (Battle.Distance(wizard.X, wizard.Y, t % 16, t / 16) >= 2 && b.Covers(Named("Fire Burst"), t % 16, t / 16, wizard.X, wizard.Y)) self++;
+        expect(self == 0, "so wherever it is aimed, the caster isn't burned");
         Scene();
         expect(!b.ValidTarget(wizard, Named("Fire Burst"), 8, 7) && !b.ValidTarget(wizard, Named("Fire Burst"), 6, 6), "it can't be aimed right beside the caster, or where it would catch no enemy");
 
         Scene();
-        for (int i = 0; i < 6; i++) b.Cast(Named("Star Storm"), ogre.X, ogre.Y);
+        for (int i = 0; i < 8; i++) b.Cast(Named("Star Storm"), ogre.X, ogre.Y);
         int dealt = ogre.MaxHp - ogre.Hp;
-        expect(dealt is >= 12 and <= 18 && !b.Cast(Named("Star Storm"), ogre.X, ogre.Y) && wizard.Hero!.CastsLeft("Intellect", 3) == 1, $"Star Storm throws six darts for one cast ({dealt} damage)");
+        expect(dealt is >= 16 and <= 24 && !b.Cast(Named("Star Storm"), ogre.X, ogre.Y) && wizard.Hero!.CastsLeft("Intellect", 3) == 1, $"Star Storm throws eight darts for one cast ({dealt} damage)");
         Scene(); b.Cast(Named("Star Storm"), ogre.X, ogre.Y);
         expect(!b.CanCast(wizard, Named("Star Darts")) && b.CanCast(wizard, Named("Star Storm")), "its darts aren't mixed up with Star Darts");
     }
@@ -467,7 +473,7 @@ static class SpellChecks
             for (int i = 0; i < at / 6; i++) view.Key(Keys.D0);
             view.Key(Keys.D1 + at % 6);
             Shot(shot, size, g, battle: view);
-            if (name == "Fire Burst") { view.Key(Keys.Right); Shot(shot + "-friend-small", small, g, battle: view); }
+            if (name == "Fire Burst") { view.Key(Keys.Right); view.Key(Keys.Right); Shot(shot + "-friend-small", small, g, battle: view); }
             if (name == "Trade Places") { view.Key(Keys.F); Shot(shot + "-second", normal, g, battle: view); }
         }
         Aim(wizard, "Fire Burst", "60-fire-burst", normal);
