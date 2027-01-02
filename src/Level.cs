@@ -65,6 +65,12 @@ sealed class Level
     readonly List<Pack> startPacks = [];
     public List<Pack> StartPacks => startPacks;
     public List<Pack> Packs = [];
+    string beaten = "";             // the boss the party has beaten here. A different one, put there later, is a new fight.
+
+    /// <summary>The one group here that is fought only once.</summary>
+    public Pack? Boss => startPacks.Find(p => p.Boss);
+    public bool BossBeaten => Boss is { } boss && beaten == boss.Describe();
+    public void BeatBoss() => beaten = Boss?.Describe() ?? "";
 
     public Cell this[int x, int y] => cells[x, y];
     public bool Contains(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
@@ -122,10 +128,11 @@ sealed class Level
             }
             var (cx, cy) = At(p[1]);
             var cell = level.cells[cx, cy];
-            if (p[0] is "monsters" or "patrol")
+            if (p[0] is "monsters" or "patrol" or "boss")
             {
                 if (cell.Stairs != 0) throw Bad($"'{line}' is on the stairs, which are kept safe");
-                var pack = new Pack { X = cx, Y = cy, HomeX = cx, HomeY = cy, Patrol = p[0] == "patrol" };
+                if (p[0] == "boss" && level.Boss != null) throw Bad("a level can only have one boss");
+                var pack = new Pack { X = cx, Y = cy, HomeX = cx, HomeY = cy, Patrol = p[0] == "patrol", Boss = p[0] == "boss" };
                 foreach (var group in p.Skip(2))
                 {
                     var parts = group.Split('*');
@@ -154,15 +161,15 @@ sealed class Level
                 default: throw Bad($"unknown line '{line}'");
             }
         }
-        level.oldSignature = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines.Where(l => !l.StartsWith("monsters") && !l.StartsWith("patrol"))))))[..16];
+        level.oldSignature = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines.Where(l => !l.StartsWith("monsters") && !l.StartsWith("patrol") && !l.StartsWith("boss"))))))[..16];
         level.signature = Hash(level.Structure());
         level.ResetPacks();
         level.UpdateLight();
         return level;
     }
 
-    /// <summary>Puts every monster back where the map says, unharmed.</summary>
-    public void ResetPacks() => Packs = startPacks.Select(p => p.Fresh()).ToList();
+    /// <summary>Puts every monster back where the map says, unharmed, except for a boss who has been beaten.</summary>
+    public void ResetPacks() => Packs = startPacks.Where(p => !(p.Boss && BossBeaten)).Select(p => p.Fresh()).ToList();
 
     public Pack? PackAt(int x, int y) => Packs.Find(p => p.X == x && p.Y == y);
 
@@ -246,7 +253,7 @@ sealed class Level
         var lines = comments.Concat(MapLines()).Append("name " + (Name.Trim() == "" ? "Unnamed" : Name.Trim()));
         if (StartX >= 0) lines = lines.Append($"start {StartX},{StartY} {Side(StartFacing)}");
         lines = lines.Concat(Features(true)).Concat(startPacks.Select(p =>
-            $"{(p.Patrol ? "patrol" : "monsters")} {p.X},{p.Y} " + string.Join(" ", p.Members.GroupBy(m => m.Kind).Select(g => $"{g.Key.Replace(' ', '_')}*{g.Count()}"))));
+            $"{(p.Boss ? "boss" : p.Patrol ? "patrol" : "monsters")} {p.X},{p.Y} " + string.Join(" ", p.Members.GroupBy(m => m.Kind).Select(g => $"{g.Key.Replace(' ', '_')}*{g.Count()}"))));
         return string.Join("\n", lines) + "\n";
     }
 
@@ -266,11 +273,14 @@ sealed class Level
         return true;
     }
 
-    public void SetPack(int x, int y, IEnumerable<string> kinds, bool patrol = false)
+    /// <summary>Places a group of monsters. A new boss takes over from the old one, who stays as an ordinary group.</summary>
+    public void SetPack(int x, int y, IEnumerable<string> kinds, bool patrol = false, bool boss = false)
     {
         startPacks.RemoveAll(p => p.X == x && p.Y == y);
         var members = kinds.Select(k => new Monster { Kind = k, Hp = Rules.Current.Monster(k)!.Hp }).ToList();
-        if (members.Count > 0 && cells[x, y].Stairs == 0) startPacks.Add(new Pack { X = x, Y = y, HomeX = x, HomeY = y, Patrol = patrol, Members = members });
+        if (members.Count == 0 || cells[x, y].Stairs != 0) return;
+        if (boss && Boss is { } old) old.Boss = false;
+        startPacks.Add(new Pack { X = x, Y = y, HomeX = x, HomeY = y, Patrol = patrol, Boss = boss, Members = members });
     }
 
     /// <summary>
@@ -350,6 +360,7 @@ sealed class Level
     {
         Map = signature,
         Packs = Packs,
+        Beaten = beaten,
         Cells = string.Concat(AllCells().Select(c => (c.Seen ? 1 : 0) + (c.Visited ? 2 : 0))),
         Edges = string.Concat(AllCells().SelectMany(c => c.Sides).Select(e => (e.Known ? 1 : 0) + (e.IsOpen ? 2 : 0) + (e.Kind == EdgeKind.Door ? 4 : 0))),
         Torches = string.Concat(AllCells().SelectMany(c => c.Torches).Select(t => t is { Lit: true } ? 1 : 0))
@@ -359,6 +370,8 @@ sealed class Level
     public bool Restore(SaveGame.LevelState s)
     {
         int n = Width * Height;
+        beaten = s.Beaten;      // even if the walls have changed
+        ResetPacks();
         if ((s.Map != signature && s.Map != oldSignature) || s.Cells.Length != n || s.Edges.Length != 4 * n || s.Torches.Length != 4 * n) return false;
         int i = 0;
         foreach (var c in AllCells())
@@ -376,7 +389,7 @@ sealed class Level
         }
         foreach (var p in s.Packs ?? []) p.Members.RemoveAll(m => m.Hp <= 0);       // a save from the middle of a fight
         if (s.Packs != null) Packs = s.Packs.Where(p => Contains(p.X, p.Y) && p.Members.Count > 0 && p.Members.All(m => Rules.Current.Monster(m.Kind) != null)).ToList();
-        foreach (var p in Packs) p.Patrol = startPacks.Any(o => o.Patrol && (o.HomeX, o.HomeY) == (p.HomeX, p.HomeY));
+        foreach (var p in Packs) (p.Patrol, p.Boss) = startPacks.Find(o => (o.HomeX, o.HomeY) == (p.HomeX, p.HomeY)) is { } home ? (home.Patrol, home.Boss) : (false, false);
         UpdateLight();
         return true;
     }

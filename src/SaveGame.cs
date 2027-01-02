@@ -5,7 +5,7 @@ namespace DungeonCrawler;
 /// <summary>Everything needed to carry on later. One save slot, with the previous party kept as a backup.</summary>
 sealed class SaveGame
 {
-    public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; public List<Pack>? Packs { get; set; } }
+    public sealed class LevelState { public string Map { get; set; } = ""; public string Cells { get; set; } = ""; public string Edges { get; set; } = ""; public string Torches { get; set; } = ""; public List<Pack>? Packs { get; set; } public string Beaten { get; set; } = ""; }
 
     const int Latest = 6;
     public int Version { get; set; }        // missing, so 0, in the earliest saves

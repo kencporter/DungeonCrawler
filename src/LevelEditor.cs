@@ -38,7 +38,8 @@ sealed class LevelEditor
     readonly Dictionary<string, int> group = [];
     int current;
     Tool tool = Tool.Wall;
-    bool showLight = true, naming, monstersInTest = true, patrol;
+    bool showLight = true, naming, monstersInTest = true;
+    int role;           // of the next monsters to be placed: 0 stays near home, 1 walks a route, 2 is the boss
     string message = "";
     RectangleF map;
     PointF mouse;
@@ -259,7 +260,7 @@ sealed class LevelEditor
                 break;
             case Tool.Monsters:
                 if (!erase && cell.Stairs != 0) { message = "Stairs are kept clear of monsters."; break; }
-                Level.SetPack(s.X, s.Y, erase ? [] : group.SelectMany(k => Enumerable.Repeat(k.Key, k.Value)), patrol);
+                Level.SetPack(s.X, s.Y, erase ? [] : group.SelectMany(k => Enumerable.Repeat(k.Key, k.Value)), role == 1, role == 2);
                 break;
             case Tool.Start when !erase:
                 if (current != 0) { message = "The party always starts on the first level."; break; }
@@ -289,7 +290,7 @@ sealed class LevelEditor
             case Keys.PageUp: Show(current - 1); return true;
             case Keys.PageDown: Show(current + 1); return true;
             case Keys.P: Test(true); return true;
-            case Keys.R when tool == Tool.Monsters: patrol = !patrol; return true;
+            case Keys.R when tool == Tool.Monsters: role = (role + 1) % 3; return true;
             case Keys.L: showLight = !showLight; return true;
             case Keys.Escape: leave(); return true;
             default: return false;
@@ -356,7 +357,7 @@ sealed class LevelEditor
                 ui.Button("+", new RectangleF(x + side - bh, y, bh, bh), () => group[m.Name] = n + 1, group.Values.Sum() < BiggestPack);
                 y += bh + 2;
             }
-            ui.Button(patrol ? "R  Walks a route" : "R  Stays near home", new RectangleF(x, y, side, bh), () => patrol = !patrol, true, patrol);
+            ui.Button(role switch { 1 => "R  Walks a route", 2 => "R  Boss, fought once", _ => "R  Stays near home" }, new RectangleF(x, y, side, bh), () => role = (role + 1) % 3, true, role > 0);
         }
         y = h - pad - 5 * (bh + 2);
         float halfWide = (side - 3) / 2;
@@ -372,7 +373,7 @@ sealed class LevelEditor
         float text = w - side - 3 * pad;
         string help = Tools.First(t => t.Tool == tool).Help + " Right-click removes.";
         ui.Text(message != "" ? message : help, ui.Body, message != "" ? ui.Gold : ui.Ink, new RectangleF(pad, bottom + pad / 2, text, ui.Body.Height));
-        string under = CellAt(mouse) is { } at ? $"{at.X},{at.Y}{(Level.StartPacks.Find(p => (p.X, p.Y) == at) is { } pack ? $": {pack.Describe()}{(pack.Patrol ? ", on patrol" : "")}" : "")}     " : "";
+        string under = CellAt(mouse) is { } at ? $"{at.X},{at.Y}{(Level.StartPacks.Find(p => (p.X, p.Y) == at) is { } pack ? $": {pack.Describe()}{(pack.Boss ? ", the boss" : pack.Patrol ? ", on patrol" : "")}" : "")}     " : "";
         ui.Text(under + (problems.Count > 0 ? string.Join("  ", problems) : "No problems found."), ui.Small, problems.Count > 0 ? ui.Red : ui.Faded, new RectangleF(pad, bottom + pad / 2 + ui.Body.Height, text, ui.Body.Height));
     }
 
@@ -461,6 +462,7 @@ sealed class LevelEditor
         foreach (var p in l.StartPacks)
         {
             float px = map.X + p.X * s, py = map.Y + p.Y * s;
+            if (p.Boss) using (var frame = new Pen(Ui.GoldColor, Math.Max(2, s / 18))) g.DrawRectangle(frame, px + s * 0.07f, py + s * 0.07f, s * 0.86f, s * 0.86f);
             Sprite.Of(p.Members[0].Kind).Draw(g, new RectangleF(px + s * 0.12f, py + s * 0.1f, s * 0.76f, s * 0.76f));
             ui.Centre(p.Members.Count.ToString(), ui.Bold, Brushes.Black, new RectangleF(px + s * 0.55f + 1, py + s * 0.55f + 1, s * 0.45f, s * 0.45f));
             ui.Centre(p.Members.Count.ToString(), ui.Bold, Brushes.White, new RectangleF(px + s * 0.55f, py + s * 0.55f, s * 0.45f, s * 0.45f));

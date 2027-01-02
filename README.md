@@ -20,10 +20,10 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Patrols:** some groups walk a fixed route through the level, opening and closing doors, so you can learn it and avoid or ambush them. Others stay near home, and go back there after a chase. Routes keep away from where the party comes in.
 - **Weak monsters run from a strong party (to be built):** groups the party has outgrown by 2 levels scatter when they notice it, so old halls don't mean the same easy fights again. Rats, spiders and goblins run; skeletons and oozes are mindless and never do, and ogres stand their ground. Running gives the party no XP or gold. The party can still catch them by surprise or chase them, and cornered monsters fight back.
 - **Cleared places stay quiet for a while (to be built after that):** each time the party leaves town, a place they cleared has about a 50% chance of being filled again. Half the time the old group is back, and otherwise something else from that level has moved in. Groups left alone stay where they were. The 50% is a first guess, to be checked against how much XP the party needs.
-- **A boss on every level after the first (to be built):** like the ogre on the second. Each one is beaten only once: it never comes back, so returning to the dungeon doesn't mean the same big fight again.
+- **A boss on every level after the first:** so far that is the ogre on the second. Each one is beaten only once: it never comes back, even if it was driven off rather than killed, so returning to the dungeon doesn't mean the same big fight again.
   - *Running away or losing* leaves the boss waiting, back at full health, so it can't be worn down over several trips.
-  - *Its lair* doesn't stay empty forever: an ordinary group may move in later, but never the boss.
-  - *It guards something worth having,* such as a magic weapon or a pile of gold.
+  - *Its lair* (to be built with cleared places) doesn't stay empty forever: an ordinary group may move in later, but never the boss.
+  - *It guards something worth having* (to be built with treasure), such as a magic weapon or a pile of gold.
   - *Each boss has a trick of its own,* with a warning, like the ogre raising its club, so players can learn how to beat it.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
@@ -166,7 +166,7 @@ All code, names, art, maps, monsters and spells in this project are original.
 
 **To publish a new test version:** on GitHub, open Actions, choose "Publish a download" and press "Run workflow". It's public, so anyone can download it.
 
-**Level editor:** press L on the title screen to draw levels, and P to walk around them. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
+**Level editor:** press L on the title screen to draw levels, and P to walk around them. With the monster tool, R makes a group walk a route or be the level's boss. It saves to `src/levels` as plain text files, which can also be edited by hand, and keeps the previous versions in `%LOCALAPPDATA%\DungeonCrawler\level-backups`. Changing walls, torches, stairs or darkness makes saved games start that level afresh; changing monsters or names does not.
 
 **Menu:** Esc opens it, to save, load the last save or go back to the title screen. In a fight you can't save, and leaving takes you back to just before it. Closing the window saves too.
 
@@ -178,7 +178,7 @@ All the numbers are in `src/data`: `monsters.json`, `weapons.json`, `armor.json`
 
 To test everything: `dotnet run --project src -- --check`. It also plays hundreds of automatic fights and prints how hard each group of monsters is.
 
-A new party starts in town with 30 gold, and Enter takes it down into the dungeon. The stairs up from the first level lead back to town, to rest, revive the dead, shop, train and save. The town reminds you of any spell still to choose, and if your torch is out when you leave, the game reminds you to light it. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
+A new party starts in town with 30 gold, and Enter takes it down into the dungeon. The stairs up from the first level lead back to town, to rest, revive the dead, shop, train and save. The town reminds you of any spell still to choose, and if your torch is out when you leave, the game reminds you to light it. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down, apart from bosses you have beaten.
 
 Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, spells that need a free hand, then quick actions and reactions.
 

@@ -27,6 +27,7 @@ sealed class Pack
     public int RouteStep { get; set; }          // which stop of its route a patrol is heading for
     public List<Monster> Members { get; set; } = [];
     [System.Text.Json.Serialization.JsonIgnore] public bool Patrol;     // the level decides this, not the save
+    [System.Text.Json.Serialization.JsonIgnore] public bool Boss;       // once beaten, never comes back. Also up to the level.
     [System.Text.Json.Serialization.JsonIgnore] public bool OpensDoors => Members.All(m => m.Rule.OpensDoors);
 
     [System.Text.Json.Serialization.JsonIgnore] public bool Uneasy;     // almost noticed the party last turn
@@ -48,7 +49,7 @@ sealed class Pack
         return detail < Hearing.Number ? $"{kind}s" : loudest.Count() switch { 1 => $"a single {kind}", <= 3 => $"a few {kind}s", _ => $"a lot of {kind}s" };
     }
 
-    public Pack Fresh() => new() { X = HomeX, Y = HomeY, HomeX = HomeX, HomeY = HomeY, Patrol = Patrol, Members = Members.Select(m => new Monster { Kind = m.Kind, Hp = m.Rule.Hp }).ToList() };
+    public Pack Fresh() => new() { X = HomeX, Y = HomeY, HomeX = HomeX, HomeY = HomeY, Patrol = Patrol, Boss = Boss, Members = Members.Select(m => new Monster { Kind = m.Kind, Hp = m.Rule.Hp }).ToList() };
 
     public string Describe() => string.Join(" and ", Members.GroupBy(m => m.Kind).Select(g => g.Count() == 1 ? $"{("aeiou".Contains(g.Key[0]) ? "an" : "a")} {g.Key}" : $"{g.Count()} {g.Key}s"));
 }
