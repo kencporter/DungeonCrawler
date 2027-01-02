@@ -44,6 +44,31 @@ static class TownChecks
         fresh.LeaveTown();
         expect(!fresh.InTown && fresh.Depth == 0 && fresh.Here.Stairs < 0 && fresh.TorchLit && fresh.Log.Any(l => l.Text.StartsWith("You descend into")) && !fresh.Log.Any(l => l.Text.Contains("stirred again")), "then goes down into the first level, torch in hand");
 
+        // Reminders.
+        string Leaving(Action<Game> change)
+        {
+            var s = fresh.Save().Copy();
+            s.InTown = true;
+            var back = new Game(levels, s.Party, s);
+            change(back);
+            back.LeaveTown();
+            return string.Join(" ", back.Log.Select(l => l.Text));
+        }
+        expect(!Leaving(b => b.TorchLit = true).Contains("torch is out"), "nobody is told to light a torch that is burning");
+        expect(Leaving(b => b.TorchLit = false).Contains("Your torch is out. Press T to light it."), "leaving town in the dark brings a reminder to light the torch");
+        expect(!Leaving(b => { b.TorchLit = false; b.Party[0].Lantern = 50; }).Contains("torch is out"), "but not with a lantern spell to see by");
+        expect(Leaving(b => { b.TorchLit = false; b.Torches = 0; }).Contains("You have no torches"), "without any torches, it says so");
+        foreach (var c in g.Party) c.SpellPicks = 0;
+        expect(g.SpellsToChoose() == null, "nobody is reminded of spells when there are none to choose");
+        var (healerKnew, wizardKnew) = (g.Party[2].Learned, g.Party[3].Learned);
+        (g.Party[2].Learned, g.Party[2].SpellPicks) = ([], 1);
+        expect(g.SpellsToChoose() == "Healer has a new spell to choose: press T, then S.", $"the town reminds you of a spell still to choose ({g.SpellsToChoose()})");
+        Shot("56-town-spell-reminder", new Size(884, 600));
+        (g.Party[3].Learned, g.Party[3].SpellPicks) = ([], 1);
+        expect(g.SpellsToChoose()?.StartsWith("Healer and Wizard have") == true, "or of several");
+        (g.Party[2].Learned, g.Party[3].Learned) = (healerKnew, wizardKnew);
+        foreach (var c in g.Party) c.SpellPicks = 0;
+
         // Shopping.
         var r = Rules.Current;
         Item rapier = r.Item("Rapier")!, robe = r.Item("Padded Robe")!, staff = r.Item("Staff")!, sword = r.Item("Broadsword")!, master = r.Item("Longsword")!;

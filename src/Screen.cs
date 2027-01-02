@@ -140,7 +140,7 @@ sealed class Screen
         bool train = game.Party.Any(c => c.Level < game.LevelEarned);
         Row(train ? $"XP: {game.Xp}     Ready for level {game.LevelEarned}" : game.LevelEarned > steps.Length ? $"XP: {game.Xp}" : $"XP: {game.Xp} of {steps[game.LevelEarned - 1]} for level {game.LevelEarned + 1}", ui.Body, train ? ui.Gold : ui.Ink);
         y += pad / 2f;
-        foreach (var help in overlay == Overlay.Shop ? ["Mouse   click to buy or sell", "1-4   choose who is shopping", "C   character sheet", "B   leave the shop"]
+        foreach (var help in overlay == Overlay.Shop ? ["Mouse   click to buy or sell", "1-4   choose who is shopping", "C   character sheet", "B   leave the shop", "In the dungeon, T lights a torch"]
                  : overlay == Overlay.Train ? ["Up/Down   choose what to learn", "Left/Right   take back or spend a point", "S   spells or skills", "Enter   train for the next level", "1-4   choose who is training", "T   leave the trainers"]
                  : game.InTown ? ["R   rest and restock torches", "V   revive the dead", "B   shop     T   train", "Enter   back to the dungeon", "1-4   pass the torch", "C   character sheet", "M   full map     L   all messages", "Esc   menu, save and load"]
                  : new[] { "Arrows or W/S, Q/E   move, turn", "A/D   sidestep", "Space   use door or wall torch", "F   search the wall ahead",

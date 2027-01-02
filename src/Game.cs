@@ -381,7 +381,15 @@ sealed class Game
         Gold -= Rules.Current.TorchPrice;
         Torches++;
         if (TorchLeft == 0) TorchLeft = Rules.Current.TorchSteps;
-        Say($"You buy a torch for {Rules.Current.TorchPrice} gold.");
+        Say($"You buy a torch for {Rules.Current.TorchPrice} gold. In the dungeon, T lights one.");
+    }
+
+    /// <summary>Who still has a new spell to choose, in words, or null if nobody does.</summary>
+    public string? SpellsToChoose()
+    {
+        var who = Party.Where(c => !c.Dead && c.CanLearn).Select(c => c.Name).ToList();
+        return who.Count == 0 ? null
+            : $"{(who.Count == 1 ? who[0] : $"{string.Join(", ", who.SkipLast(1))} and {who[^1]}")} {(who.Count == 1 ? "has" : "have")} a new spell to choose: press T, then S.";
     }
 
     /// <summary>Goes back down to the top of the dungeon, where the monsters have returned.</summary>
@@ -393,6 +401,7 @@ sealed class Game
                 if (Level[x, y].Stairs < 0) (X, Y, Facing) = (x, y, Level[x, y].StairsSide.Turn(2));
         foreach (var l in Levels) l.ResetPacks();
         Say(Turns == 0 ? $"You descend into {Level.Name}. {(TorchLit ? $"{TorchBearer.Name} holds the torch high." : "")}".TrimEnd() : $"You return to {Level.Name}. The dungeon has stirred again while you were gone.");
+        if (!CarriesLight) Say(Torches > 0 ? "Your torch is out. Press T to light it." : "You have no torches, and no light of your own.");
         EndTurn();
     }
 
