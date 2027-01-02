@@ -29,9 +29,9 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Full and quick actions:** everyone starts with one full action per turn. Quick actions are for melee fighters: rank 3 in Blades, Bludgeons or Shields earns one each round. (To be built with leveling up.) Mages grow through more magic and better spells instead.
 - **Each melee skill has its own quick action (to be built):** Blades strikes another enemy beside you after a kill, Bludgeons knocks an enemy back a tile after a solid hit, and Shields braces after attacking.
 - **Reactions use a quick action (to be built):** save it to strike an enemy that moves away from a tile next to you, so an experienced fighter controls the tiles around them. Using it on your own turn means not having it to stop someone slipping past.
-- **Each kind of monster picks its own targets (to be built):** today nearly all of them go for whoever they would hurt the most, so the healer gets little rest and the fighter is ignored. Instead, players can learn each kind's habits and use them.
+- **Each kind of monster picks its own targets:** players can learn each one's habits and use them.
   - *Rats and oozes* attack whoever is closest, at random if several are.
-  - *Skeletons* attack whoever hit them last.
+  - *Skeletons* attack whoever hit them last. Until somebody does, they go for whoever is closest.
   - *Goblins* are cunning, and still pick the weakest in reach.
   - *Spiders* still run for whoever has the least armor.
   - *Ogres* attack whoever has hurt them the most.
@@ -152,7 +152,7 @@ To test everything: `dotnet run --project src -- --check`. It also plays hundred
 
 A new party starts in town with 30 gold, and Enter takes it down into the dungeon. The stairs up from the first level lead back to town, to rest, revive the dead, shop, train and save. Slain monsters leave gold, and a beaten party loses half of theirs. Monsters return each time you go back down.
 
-Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, monsters with their own habits, spells that need a free hand, then quick actions and reactions.
+Still simplified: resting and reviving are free, and the fallen are carried along automatically. Next come weak monsters that run away and cleared places that stay quiet, spells that need a free hand, then quick actions and reactions.
 
 ## Milestones
 

@@ -39,6 +39,8 @@ sealed class Unit
     public int Agility => Hero?.Attribute("Agility") ?? Foe!.Rule.Agility;
     public int Dodge => Hero?.Dodge ?? Foe!.Rule.Guard;
     public int Dealt;           // damage done so far, to compare characters
+    public Unit? LastHurtBy;
+    public readonly Dictionary<Unit, int> HurtBy = [];      // how much each enemy has hurt them
     public bool Standing => !Gone && Hp > 0;
     public bool Down => IsHero && !Gone && Hp <= 0 && !Hero!.Dead;
 
@@ -523,7 +525,12 @@ sealed class Battle
     void Hurt(Unit u, int amount)
     {
         var before = u.Wound;
-        if (u.IsHero != Active.IsHero) Active.Dealt += Math.Min(u.Hp, amount);
+        if (u.IsHero != Active.IsHero)
+        {
+            Active.Dealt += Math.Min(u.Hp, amount);
+            u.LastHurtBy = Active;
+            u.HurtBy[Active] = u.HurtBy.GetValueOrDefault(Active) + Math.Min(u.Hp, amount);
+        }
         u.Hp = Math.Max(0, u.Hp - amount);
         if (u.Asleep && u.Hp > 0) Wake(u);
         Show(u.X, u.Y, $"-{amount}", Bad);
@@ -737,6 +744,24 @@ sealed class Battle
 
     // ---- Monsters ----
 
+    /// <summary>The one a monster is set on, whoever else is closer. Most only choose among those in reach.</summary>
+    Unit? Prey(Unit u) => u.Foe!.Rule.Attacks switch
+    {
+        "least armored" => Heroes.Where(h => h.Standing).MinBy(h => (Blocks(h), h.Hp)),
+        "last to hurt it" => u.LastHurtBy is { Standing: true } last ? last : null,
+        "hurt it most" => u.HurtBy.Where(h => h.Key.Standing).OrderByDescending(h => h.Value).Select(h => h.Key).FirstOrDefault(),
+        _ => null
+    };
+
+    /// <summary>Who a monster attacks among those in reach. Only the cunning work out whom they would hurt the most.</summary>
+    Unit Choose(Unit u, List<Unit> targets)
+    {
+        if (u.Foe!.Rule.Attacks == "weakest") return targets.MaxBy(h => { var o = AttackOdds(u, h); return o.Damage * (o.Solid + o.Glance / 2.0) / h.Hp + random.NextDouble() * 4; })!;
+        int near = targets.Min(h => Distance(u, h));
+        var closest = targets.Where(h => Distance(u, h) == near).ToList();
+        return closest[random.Next(closest.Count)];
+    }
+
     /// <summary>Does one thing for the active monster: a step, an attack, or ending its turn.</summary>
     public void MonsterStep()
     {
@@ -769,13 +794,13 @@ sealed class Battle
             if (u.Moved) { EndTurn(); return; }
         }
 
-        // Stalkers slip past the front line to whoever has the least armor.
-        if (rule.Stalks && u.CanAct && heroes.MinBy(h => (Blocks(h), h.Hp)) is { } prey)
+        // Some are set on one of the party, and slip past the others if they can get there.
+        if (u.CanAct && Prey(u) is { } prey)
         {
             if (CanAttack(u, prey)) { Attack(prey); return; }
             var spots = Reach(u, u.StepsLeft, false).Where(r => this[r.Key.X, r.Key.Y] == Tile.Floor && Distance(r.Key.X, r.Key.Y, prey.X, prey.Y) <= rule.Range
                 && Sees(r.Key.X, r.Key.Y, prey.X, prey.Y)).OrderBy(r => r.Value.Steps).ToList();
-            if (spots.Count > 0 && u.CanMove && u.Wound != Wound.Critical) { WalkToward(u, spots[0].Key, $"scurries toward {prey.Name}"); return; }
+            if (spots.Count > 0 && u.CanMove && u.Wound != Wound.Critical) { WalkToward(u, spots[0].Key, $"{(rule.Steps > 5 ? "scurries toward" : "goes for")} {prey.Name}"); return; }
         }
 
         var targets = u.CanAct ? heroes.Where(h => CanAttack(u, h)).ToList() : [];
@@ -788,7 +813,7 @@ sealed class Battle
                     && heroes.Any(h => Sees(r.Key.X, r.Key.Y, h.X, h.Y))).OrderBy(r => r.Value.Steps).ToList();
                 if (away.Count > 0) { WalkToward(u, away[0].Key, "backs away"); return; }
             }
-            Attack(targets.MaxBy(h => { var o = AttackOdds(u, h); return o.Damage * (o.Solid + o.Glance / 2.0) / h.Hp + random.NextDouble() * 4; })!);
+            Attack(Choose(u, targets));
             return;
         }
 
