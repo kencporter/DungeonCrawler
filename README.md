@@ -116,8 +116,8 @@ All code, names, art, maps, monsters and spells in this project are original.
 
   | School | Level 2 | Level 3 |
   |---|---|---|
-  | Elemental | *Frost Grip:* damages and slows one enemy<br>*Arc:* lightning that jumps to a second enemy | *Fire Burst:* burns everyone in an area, friends too<br>*Ice Wall:* blocks tiles for a few rounds |
-  | Arcane | *Wayfinding:* shows the map around you<br>*Unravel (to be built):* ends the magic on someone | *Trade Places:* swaps any two people in a fight<br>*Star Storm:* six darts instead of three |
+  | Elemental | *Frost Grip:* damages and slows one enemy<br>*Arc:* lightning that jumps to a second enemy | *Fire Burst:* burns everyone in 4 by 4 tiles, friends too<br>*Ice Wall:* blocks tiles for a few rounds |
+  | Arcane | *Wayfinding:* shows the map around you<br>*Unravel (to be built):* ends the magic on someone | *Trade Places:* swaps any two people in a fight<br>*Star Storm:* eight darts instead of three |
   | Restoration | *Cleanse (to be built):* cures poison and slowing<br>*Mending Touch:* a big heal for someone beside you | *Circle of Mending:* heals the whole party<br>*Second Wind:* an ally acts again this round |
   | Warding | *Lantern:* light with no torch in hand<br>*Thorns:* hurts whoever attacks an ally | *Shield Circle:* wards everyone nearby<br>*Hold the Line:* enemies can't get past an ally |
   | Hexes | *Blind:* the target mostly misses<br>*Weaken:* its hits do less damage | *Dread:* a group of enemies runs away<br>*Sleep:* the target is out for 3 rounds, or until it is hurt |

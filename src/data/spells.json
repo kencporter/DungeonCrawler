@@ -7,6 +7,7 @@
 //   blink, swap, ice, wind   move the caster, swap two people, block count tiles, give an ally another turn
 //   reveal, light        for exploring. power is how far in squares, or how long in turns.
 // range 0 works around the caster, without aiming. area reaches everyone that many tiles around; harmful ones catch friends too, except dread.
+// square makes an area one tile wider and taller, away from the caster, so area 1 becomes 4 by 4 and fills a whole square of the map.
 // steady spells work just as well with an enemy beside the caster. The others may be spoiled, and harmful ones can't be aimed at that enemy.
 // verb is how the log describes a hit.
 [
@@ -26,10 +27,10 @@
   { "name": "Blind",          "skill": "Hexes",       "attribute": "Spirit",    "level": 2, "kind": "blind",  "range": 7, "about": "An enemy misses most of the time, for 3 rounds." },
   { "name": "Weaken",         "skill": "Hexes",       "attribute": "Spirit",    "level": 2, "kind": "weaken", "range": 7, "about": "An enemy's hits do half damage, for 3 rounds." },
 
-  { "name": "Fire Burst",       "skill": "Elemental",   "attribute": "Intellect", "level": 3, "kind": "damage", "power": 8, "range": 9, "area": 1, "verb": "burns", "about": "Burns everyone in a 3 by 3 area, friends too. Those who duck still take half." },
+  { "name": "Fire Burst",       "skill": "Elemental",   "attribute": "Intellect", "level": 3, "kind": "damage", "power": 10, "range": 9, "area": 1, "square": true, "verb": "burns", "about": "Burns everyone in a 4 by 4 area, friends too. Those who duck still take half." },
   { "name": "Ice Wall",         "skill": "Elemental",   "attribute": "Intellect", "level": 3, "kind": "ice",    "range": 8, "count": 5, "about": "Raises a wall of ice, 5 tiles wide, for 3 rounds. Nothing gets past it or shoots through." },
   { "name": "Trade Places",     "skill": "Arcane",      "attribute": "Intellect", "level": 3, "kind": "swap",   "range": 9, "steady": true, "about": "Any two people you can see change places, friend or enemy." },
-  { "name": "Star Storm",       "skill": "Arcane",      "attribute": "Intellect", "level": 3, "kind": "darts",  "power": 2, "range": 9, "count": 6, "steady": true, "about": "Six star darts instead of three. They never miss." },
+  { "name": "Star Storm",       "skill": "Arcane",      "attribute": "Intellect", "level": 3, "kind": "darts",  "power": 2, "range": 9, "count": 8, "steady": true, "about": "Eight star darts instead of three. They never miss." },
   { "name": "Circle of Mending", "skill": "Restoration", "attribute": "Spirit",   "level": 3, "kind": "heal",   "power": 8, "area": 99, "about": "Heals the whole party, the fallen too, wherever they are." },
   { "name": "Second Wind",      "skill": "Restoration", "attribute": "Spirit",    "level": 3, "kind": "wind",   "range": 6, "about": "An ally takes another turn, right after yours." },
   { "name": "Shield Circle",    "skill": "Warding",     "attribute": "Spirit",    "level": 3, "kind": "ward",   "area": 3, "about": "You and every ally within 3 tiles block 3 more damage from each hit, for 3 rounds." },

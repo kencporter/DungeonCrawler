@@ -589,8 +589,15 @@ sealed class Battle
 
     /// <summary>Everyone an area spell reaches from a spot. Dread only troubles enemies with a mind to be afraid, and protection only helps friends.</summary>
     public List<Unit> Caught(Spell s, int x, int y) =>
-        Units.Where(c => c.Standing && Distance(c.X, c.Y, x, y) <= s.Area && Sees(x, y, c.X, c.Y) && (s.Harms || c.IsHero != s.Hexes)
+        Units.Where(c => c.Standing && Covers(s, x, y, c.X, c.Y) && Sees(x, y, c.X, c.Y) && (s.Harms || c.IsHero != s.Hexes)
             && !Immune(s, c)).ToList();
+
+    /// <summary>Whether an area spell aimed at one tile reaches another, walls aside. Square ones go a tile further on the sides away from the caster, so they fill a whole square of the map.</summary>
+    public bool Covers(Spell s, int x, int y, int tx, int ty)
+    {
+        bool Within(int from, int aim, int to) => (to - aim) * (aim >= from ? 1 : -1) is var far && far >= -s.Area && far <= s.Area + (s.Square ? 1 : 0);
+        return Within(Active.X, x, tx) && Within(Active.Y, y, ty);
+    }
 
     public static bool Immune(Spell s, Unit u) => s.Mental && u.Foe is { Rule.Mindless: true };
 
