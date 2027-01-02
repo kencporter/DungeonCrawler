@@ -40,8 +40,8 @@ sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damag
     public static readonly string[] Habits = ["weakest", "nearest", "last to hurt it", "hurt it most", "least armored"];
     public int Guard => Defense ?? Agility;
 }
-/// <summary>How characters grow. Xp is what each level after the first takes, and RankAt the level that opens each skill rank.</summary>
-sealed record LevelRules(int[] Xp, int GoldPerLevel, int AttributePoints, int SkillPoints, int MaxAttribute, int[] RankAt, int LessXp, int SpellChangeGold);
+/// <summary>How characters grow. Xp is what each level after the first takes, RankAt the level that opens each skill rank, and SpellsAt the level where casts of each spell level start to grow.</summary>
+sealed record LevelRules(int[] Xp, int GoldPerLevel, int AttributePoints, int SkillPoints, int MaxAttribute, int[] RankAt, int[] SpellsAt, int LessXp, int SpellChangeGold);
 sealed record CombatRules(int HitBase, int HitPerPoint, int HitPerRank, int DamagePerRank, int GlanceBand, int LeastMiss, int Steps, int[] ExtraStepAt, int WoundedAt, int CriticalAt,
     int WoundedHit, int CriticalHit, int SlowedHit, int BlindHit, int DarkHit, int CrowdedHit, int BracedHit, int SlowedSteps, int WardBlocks, int SpellRounds, int DreadRounds, int SleepRounds, int ResistedRounds, int HexBase, int HexPerPoint, int HexPerRank, int JumpRange, int DownRounds,
     int CrowdedSpell, int LeaveSteps, int PointBlankRank, int UntrainedHit, int UntrainedAim, int UntrainedSteps, int UntrainedSpell);
@@ -78,7 +78,7 @@ sealed record Rules(
         {
             Items = [.. weapons, .. armor], Spells = [.. Read<List<Spell>>("spells.json").OrderBy(s => s.Level)], Monsters = Read<List<MonsterRule>>("monsters.json")
         };
-        if (r.Attributes is null || r.Skills is null || r.Combat is null || r.Notice is null || r.Leveling?.Xp is null || r.Leveling.RankAt?.Length != r.MaxRank || r.ReadyMade is not { Count: Party.Size })
+        if (r.Attributes is null || r.Skills is null || r.Combat is null || r.Notice is null || r.Leveling?.Xp is null || r.Leveling.RankAt?.Length != r.MaxRank || r.Leveling.SpellsAt?.Length != r.MaxRank || r.ReadyMade is not { Count: Party.Size })
             throw new InvalidDataException($"rules.json needs attributes, skills, notice, combat, leveling with a level for each rank, and a readyMade party of {Party.Size}");
         static bool Range(int[]? d) => d is [var low, var high] && low >= 1 && high >= low;
         foreach (var i in weapons)

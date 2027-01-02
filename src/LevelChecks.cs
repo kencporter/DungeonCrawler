@@ -61,7 +61,7 @@ static class LevelChecks
 
         // Limits.
         int Highest(int level, string skill) { var c = new Character { Name = "Test", Level = level }; while (c.Adjust(Row(skill), 1)) { } return c.Skill(skill); }
-        expect(new[] { 1, 2, 3, 4, 5, 6, 7, 12 }.Select(l => Highest(l, "Blades")).SequenceEqual([2, 2, 3, 3, 4, 4, 5, 5]), "ranks 3, 4 and 5 open at levels 3, 5 and 7");
+        expect(new[] { 1, 2, 3, 4, 5, 7, 8, 12 }.Select(l => Highest(l, "Blades")).SequenceEqual([2, 2, 3, 3, 4, 4, 5, 5]), "ranks 3, 4 and 5 open at levels 3, 5 and 8");
         var master = new Character { Name = "Master", Level = 12 };
         while (master.Adjust(Row("Strength"), 1)) { }
         expect(master.Attribute("Strength") == 10 && master.AttributePointsLeft == 7 && !master.CanRaise(Row("Strength")), "attributes stop at 10, which takes 10 of the 17 points there will ever be");

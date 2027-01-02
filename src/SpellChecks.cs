@@ -61,14 +61,19 @@ static class SpellChecks
 
     static void Casts(string levels, Action<bool, string> expect)
     {
-        string Plan(int value, int rank) { var c = new Character { Attributes = new() { ["Intellect"] = value }, Skills = new() { ["Arcane"] = rank } }; return string.Join(" ", Enumerable.Range(1, 5).Select(l => c.MaxCasts("Intellect", l))); }
-        expect(Plan(8, 3) == "4 3 2 0 0" && Plan(8, 1) == "4 0 0 0 0" && Plan(5, 3) == "2 1 1 0 0" && Plan(10, 5) == "5 4 3 2 1", "Intellect 8 and rank 3 give 4, 3 and 2 casts; a poor mind still gets one of each");
-        var both = new Character { Name = "Both", Attributes = new() { ["Intellect"] = 6, ["Spirit"] = 6 }, Skills = new() { ["Elemental"] = 1, ["Arcane"] = 2, ["Hexes"] = 1 }, Learned = ["Star Darts", "Frost Grip", "Slow"] };
+        string Plan(int level, int value, int rank) { var c = new Character { Level = level, Attributes = new() { ["Intellect"] = value }, Skills = new() { ["Arcane"] = rank } }; return string.Join(" ", Enumerable.Range(1, rank).Select(l => c.MaxCasts("Intellect", l))); }
+        string[] plans = [Plan(1, 7, 1), Plan(2, 7, 2), Plan(3, 8, 3), Plan(4, 8, 3), Plan(5, 9, 4), Plan(6, 9, 4), Plan(7, 10, 4), Plan(8, 10, 5), Plan(9, 10, 5), Plan(10, 10, 5), Plan(11, 10, 5), Plan(12, 10, 5)];
+        expect(plans.SequenceEqual(["3", "3 1", "4 2 1", "4 3 2", "4 4 3 1", "4 4 4 2", "5 5 5 3", "5 5 5 4 1", "5 5 5 5 2", "5 5 5 5 3", "5 5 5 5 4", "5 5 5 5 5"]), $"casts grow with each level, as planned for a wizard ({string.Join(", ", plans)})");
+        expect(Plan(3, 7, 3) == "3 2 1" && Plan(4, 7, 3) == "3 3 2" && Plan(12, 4, 3) == "2 2 2" && Plan(12, 10, 1) == "5", "nobody has more casts of one spell level than half their Intellect, or any without the rank");
+        expect(Plan(1, 7, 2) == "3 1", "a new character with rank 2 has one level 2 cast");
+        var both = new Character { Name = "Both", Level = 3, Attributes = new() { ["Intellect"] = 6, ["Spirit"] = 6 }, Skills = new() { ["Elemental"] = 1, ["Arcane"] = 2, ["Hexes"] = 1 }, Learned = ["Star Darts", "Frost Grip", "Slow"] };
         expect(both.CastList == "Intellect 3/3 2/2   Spirit 3/3", "schools that share an attribute share its casts, and the other kind has its own");
         both.UseCast(Named("Star Darts")); both.UseCast(Named("Star Darts"));
         expect(both.CastList == "Intellect 1/3 2/2   Spirit 3/3" && both.AllCastsLeft == 6, "a spell uses a cast of its own level");
         both.Attributes["Intellect"] = 8;
-        expect(both.CastList == "Intellect 2/4 3/3   Spirit 3/3", "raising Intellect adds casts for every level");
+        expect(both.CastList == "Intellect 2/4 2/2   Spirit 3/3", "raising Intellect makes room for more casts");
+        both.Level = 5;
+        expect(both.CastList == "Intellect 2/4 4/4   Spirit 3/3", "and so does each new level, up to that");
         both.Exhaust(); bool none = both.AllCastsLeft == 0 && !both.HasCast(Named("Frost Grip")) && both.HasCast(Named("Firebolt"));
         both.Recover();
         expect(none && both.AllCastsLeft == both.AllCasts, "free spells never run out, and rest restores the others");
@@ -111,7 +116,7 @@ static class SpellChecks
             wizard.UseCast(Named("Arc")); wizard.Lantern = 40;
             g.Save().Write(file);
             var back = SaveGame.Read(file).Party[3];
-            expect(back.Learned.Order().SequenceEqual(wizard.Learned.Order()) && back.CastsLeft("Intellect", 2) == 1 && back.Lantern == 40, "spells, casts and lanterns are saved");
+            expect(back.Learned.Order().SequenceEqual(wizard.Learned.Order()) && back.CastsLeft("Intellect", 2) == wizard.CastsLeft("Intellect", 2) && back.CastsLeft("Intellect", 2) == back.MaxCasts("Intellect", 2) - 1 && back.Lantern == 40, "spells, casts and lanterns are saved");
             var old = Party.ReadyMade();
             foreach (var c in old) c.Learned = [];
             old[3].Level = 3; old[0].Level = 3;
@@ -145,7 +150,7 @@ static class SpellChecks
         int before = Seen();
         g.Cast(3, Named("Wayfinding"));
         bool dark = Enumerable.Range(0, g.Level.Width * g.Level.Height).Any(i => g.Level[i % g.Level.Width, i / g.Level.Width] is { MagicDark: true, Seen: true });
-        expect(Seen() > before + 10 && !dark && wizard.CastsLeft("Intellect", 2) == 1 && g.Turns == 1, $"Wayfinding maps the squares around you ({before} to {Seen()}), but not magical darkness");
+        expect(Seen() > before + 10 && !dark && wizard.CastsLeft("Intellect", 2) == wizard.MaxCasts("Intellect", 2) - 1 && g.Turns == 1, $"Wayfinding maps the squares around you ({before} to {Seen()}), but not magical darkness");
 
         g.ToggleTorch();
         bool unlit = !g.CarriesLight;
@@ -214,7 +219,7 @@ static class SpellChecks
         Scene();
         for (int i = 0; i < 8; i++) b.Cast(Named("Star Storm"), ogre.X, ogre.Y);
         int dealt = ogre.MaxHp - ogre.Hp;
-        expect(dealt is >= 16 and <= 24 && !b.Cast(Named("Star Storm"), ogre.X, ogre.Y) && wizard.Hero!.CastsLeft("Intellect", 3) == 1, $"Star Storm throws eight darts for one cast ({dealt} damage)");
+        expect(dealt is >= 16 and <= 24 && !b.Cast(Named("Star Storm"), ogre.X, ogre.Y) && wizard.Hero!.CastsLeft("Intellect", 3) == 2, $"Star Storm throws eight darts for one cast ({dealt} damage)");
         Scene(); b.Cast(Named("Star Storm"), ogre.X, ogre.Y);
         expect(!b.CanCast(wizard, Named("Star Darts")) && b.CanCast(wizard, Named("Star Storm")), "its darts aren't mixed up with Star Darts");
     }
