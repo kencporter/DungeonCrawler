@@ -151,6 +151,7 @@ static class BattleChecks
         MageSpells(levels, expect);
         Bracing(levels, expect);
         Habits(levels, expect);
+        Smashing(levels, expect);
         MarchingOrder(levels, expect);
 
         NewMonsters(levels, expect);
@@ -708,6 +709,69 @@ static class BattleChecks
         expect(Battle.Distance(brute.X, brute.Y, one("Wizard").X, one("Wizard").Y) == 1 && one("Wizard") is var w && fight.Effects.Any(e => (e.X, e.Y) == (w.X, w.Y)), "an ogre goes after a wizard who has hurt it");
     }
 
+    /// <summary>An ogre strikes twice a turn and, once it is hurt, gives a warning before one terrible blow.</summary>
+    static void Smashing(string levels, Action<bool, string> expect)
+    {
+        // The ogre's turn, with the fighter beside it and everyone else far off.
+        (Game, Battle, Unit Ogre, Unit Fighter) Scene(int hp)
+        {
+            var g = NewGame(levels, Classic(), 0, 5, 4, 3);
+            var b = Start(g, Group(4, 4, "ogre"), Dir.West);
+            var (ogre, fighter) = (b.Foes.First(), b.Heroes.First(h => h.Name == "Fighter"));
+            Put(ogre, 6, 7); Put(fighter, 7, 7);
+            int away = 0;
+            foreach (var h in b.Heroes) { h.Hero!.Attributes["Endurance"] = 60; h.Hp = h.MaxHp; if (h != fighter) Put(h, 8, 11 + away++); }
+            while (b.Active != ogre) b.EndTurn();
+            ogre.Hp = hp;
+            g.Log.Clear();
+            return (g, b, ogre, fighter);
+        }
+        void Turn(Battle b, Unit u) { for (int n = 0; n < 20 && b.Active == u; n++) b.MonsterStep(); }
+        int Blows(Game g) => g.Log.Count(l => l.Text.StartsWith("The ogre hits") || l.Text.StartsWith("The ogre grazes") || l.Text.StartsWith("The ogre misses"));
+        bool Said(Game g, string text) => g.Log.Any(l => l.Text.Contains(text));
+        void Again(Game g, Battle b, Unit u) { while (b.Active != u) b.EndTurn(); g.Log.Clear(); }
+
+        var (g, b, ogre, fighter) = Scene(120);
+        Turn(b, ogre);
+        expect(Blows(g) == 2 && !ogre.Raised, $"an ogre strikes twice a turn ({Blows(g)} blows)");
+        (g, b, ogre, fighter) = Scene(60);
+        var usual = b.AttackOdds(ogre, fighter);
+        Turn(b, ogre);
+        expect(Blows(g) == 1 && ogre.Raised && Said(g, "raises its club high"), "at half health it strikes once, then raises its club as a warning");
+        var smash = b.AttackOdds(ogre, fighter);
+        int armor = b.Blocks(fighter) / 2;
+        expect(smash.Low + armor == 3 * (usual.Low + armor) && smash.High + armor == 3 * (usual.High + armor) && smash.Solid == usual.Solid, $"its next blow does three times the damage ({usual.Low}-{usual.High}, then {smash.Low}-{smash.High})");
+        Again(g, b, ogre); Turn(b, ogre);
+        expect(Blows(g) == 1 && !ogre.Raised && Said(g, "crashing down"), "and is the only one that turn");
+        Again(g, b, ogre); Turn(b, ogre);
+        expect(Blows(g) == 2 && !ogre.Raised, "it only does that once in a fight");
+
+        (g, b, ogre, fighter) = Scene(60);
+        Turn(b, ogre);
+        Again(g, b, ogre);
+        foreach (var h in b.Heroes) Put(h, 13, 1 + h.Index);
+        Put(ogre, 1, 13);
+        Turn(b, ogre);
+        expect(Blows(g) == 0 && !ogre.Raised && Said(g, "bare stone"), "staying out of its reach wastes the blow");
+
+        // Sleep puts an end to it, if it works.
+        bool stopped = false, resisted = false;
+        for (int i = 0; i < 60 && !(stopped && resisted); i++)
+        {
+            (g, b, ogre, fighter) = Scene(60);
+            Turn(b, ogre);
+            var healer = b.Heroes.First(h => h.Name == "Healer");
+            healer.Hero!.Skills["Hexes"] = 3; healer.Hero.Learned.Add("Sleep"); healer.Hero.CastsUsed.Clear();
+            while (b.Active != healer) b.EndTurn();
+            if (!ogre.Raised) continue;
+            for (int skip = 0; skip < i; skip++) g.Random.Next();
+            Put(healer, 7, 9);
+            b.Cast(Rules.Current.Spells.First(s => s.Name == "Sleep"), ogre.X, ogre.Y);
+            if (ogre.Asleep) stopped = !ogre.Raised && Said(g, "sinks to the floor"); else resisted = ogre.Raised;
+        }
+        expect(stopped && resisted, "falling asleep stops the blow, but resisting Sleep doesn't");
+    }
+
     /// <summary>Only a shield in hand lets someone brace.</summary>
     static void Bracing(string levels, Action<bool, string> expect)
     {
@@ -963,6 +1027,13 @@ static class BattleChecks
         Save("35-ooze", g, normal, null);
         g.Level.Packs[0] = Group(6, 8, "ogre"); g.Turn(0);
         Save("36-ogre", g, normal, null);
+        var smashing = NewGame(levels, Classic(), 0, 5, 4, 7);
+        var duel = Start(smashing, Group(4, 4, "ogre"), Dir.West);
+        duel.Foes.First().Raised = true;
+        while (!duel.Active.IsHero) duel.EndTurn();
+        duel.Foes.First().Raised = true;
+        Save("37-ogre-raises-club", smashing, normal, new BattleView(smashing));
+        Save("37-ogre-raises-club-small", smashing, new Size(884, 600), new BattleView(smashing));
         g.Level.Packs.Clear();
 
         var b = Start(g, Group(6, 8, "goblin", "goblin", "goblin archer"), Dir.East);

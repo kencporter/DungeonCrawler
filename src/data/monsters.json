@@ -5,6 +5,8 @@
 // defense is how hard they are to hit. The same as agility if not given.
 // mind is how well they resist sleep and dread, and body how well they resist slow, blind and weaken. Both are compared with the caster's Spirit, and are 4 if not given.
 // mindless monsters feel no fear and never sleep. painless monsters ignore wounds. cowards run when critical.
+// strikes is how many times they attack in a turn, 1 if not given. smash is how many times the usual damage one blow does, once in a fight:
+// at half health they give up an attack to raise their club, and bring it down on their next turn.
 // attacks is whom they go for: "weakest" (whoever they would hurt most, and the default), "nearest" (at random if several are), "last to hurt it", "hurt it most" or "least armored".
 [
   { "name": "rat",           "hp": 9,  "aim": 4, "agility": 7, "mind": 2, "body": 2, "damage": [3, 7], "type": "piercing", "steps": 5, "xp": 5,  "sound": "scratching", "attacks": "nearest" },
@@ -14,5 +16,5 @@
                              "weakTo": "bludgeoning", "resists": "piercing" },
   { "name": "spider",        "level": 2, "hp": 14, "aim": 5, "agility": 7, "mind": 4, "body": 3, "damage": [5, 9], "type": "piercing", "steps": 7, "xp": 9,  "sound": "skittering", "attacks": "least armored" },
   { "name": "ooze",          "level": 2, "hp": 40, "aim": 5, "agility": 1, "body": 6, "damage": [7, 13], "type": "bludgeoning", "steps": 2, "xp": 18, "gold": 8, "sound": "a wet slithering", "attacks": "nearest", "painless": true, "mindless": true, "resists": "slashing" },
-  { "name": "ogre",          "level": 4, "hp": 90, "aim": 7, "agility": 3, "mind": 7, "body": 9, "damage": [13, 23], "type": "bludgeoning", "steps": 4, "xp": 60, "gold": 60, "sound": "heavy footsteps", "attacks": "hurt it most", "blocks": 1, "opensDoors": true }
+  { "name": "ogre",          "level": 4, "hp": 120, "aim": 7, "agility": 3, "mind": 7, "body": 9, "damage": [13, 23], "type": "bludgeoning", "steps": 4, "xp": 100, "gold": 60, "sound": "heavy footsteps", "attacks": "hurt it most", "strikes": 2, "smash": 3, "blocks": 1, "opensDoors": true }
 ]

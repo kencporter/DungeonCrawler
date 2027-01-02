@@ -35,6 +35,7 @@ All code, names, art, maps, monsters and spells in this project are original.
   - *Goblins* are cunning, and still pick the weakest in reach.
   - *Spiders* still run for whoever has the least armor.
   - *Ogres* attack whoever has hurt them the most.
+- **Ogres are a match for a whole party:** they strike twice a turn. At half health an ogre gives up one attack to raise its club, as a warning, and its next blow does three times the damage. It does this once in a fight. Sleep or Dread makes it lower the club, and if nobody is in reach when it comes down, the blow is wasted.
 - **Stronger monsters react too (to be built):** weak ones like rats and goblins never do, so slipping past them is safe. Tougher ones can strike when you move away from them, but only with a melee weapon: archers can't.
 - **Shadow spoils your aim:** shooting, slinging or casting at a monster in the dark is 20% less likely to hit, and the odds say so. Striking up close isn't affected, and neither are monsters. The torch only lights what its bearer can see, so where they stand matters.
 - **Bows need room:** nobody can shoot an enemy right beside them, so archers draw a hand weapon instead (goblin archers have a knife). Shooting past an enemy beside you at someone else is 30% less likely to hit. From rank 3 in Ranged an archer can shoot anyone, close or not, at the same -30%.

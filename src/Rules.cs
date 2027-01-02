@@ -35,7 +35,7 @@ sealed record Spell(string Name, string Skill, string Attribute, int Level, stri
 }
 sealed record MonsterRule(string Name, int Hp, int Aim, int Agility, int[] Damage, string Type, int Steps, int Xp, string Sound,
     int Blocks = 0, int Range = 1, bool Painless = false, bool Mindless = false, bool Coward = false, bool OpensDoors = false, string WeakTo = "", string Resists = "", int Gold = 0, int[]? CloseDamage = null,
-    int Level = 1, int? Defense = null, int Mind = 4, int Body = 4, string Attacks = "weakest")
+    int Level = 1, int? Defense = null, int Mind = 4, int Body = 4, string Attacks = "weakest", int Strikes = 1, int Smash = 0)
 {
     public static readonly string[] Habits = ["weakest", "nearest", "last to hurt it", "hurt it most", "least armored"];
     public int Guard => Defense ?? Agility;
@@ -95,6 +95,7 @@ sealed record Rules(
         foreach (var m in r.Monsters)
         {
             if (!Range(m.Damage)) throw new InvalidDataException($"monsters.json: {m.Name} needs damage like [4, 8]");
+            if (m.Strikes < 1 || m.Smash < 0) throw new InvalidDataException($"monsters.json: {m.Name} needs at least 1 strike, and a smash of 0 or more");
             if (!MonsterRule.Habits.Contains(m.Attacks)) throw new InvalidDataException($"monsters.json: {m.Name} attacks an unknown target, {m.Attacks}");
         }
         foreach (var (file, items) in new[] { ("weapons.json", weapons), ("armor.json", armor) })

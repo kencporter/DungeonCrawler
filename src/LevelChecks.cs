@@ -23,7 +23,7 @@ static class LevelChecks
         var worth = new[] { 0, 150, 400, 800, 1350, 13500 }.Select(xp => { g.Xp = xp; return g.XpFor(goblin); }).ToList();
         expect(worth.SequenceEqual([12, 9, 6, 3, 0, 0]), $"a goblin is worth less each level, and nothing from level 5 ({string.Join(", ", worth)})");
         g.Xp = 800; int hard = g.XpFor(ogre); g.Xp = 1350;
-        expect(hard == 60 && g.XpFor(ogre) == 45, "an ogre is worth full XP until level 4");
+        expect(hard == 100 && g.XpFor(ogre) == 75, "an ogre is worth full XP until level 4");
 
         // Paying for it.
         g = InTown(levels, 149, 100);

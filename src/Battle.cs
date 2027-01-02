@@ -38,6 +38,9 @@ sealed class Unit
     public int MaxHp => Hero?.MaxHp ?? Foe!.Rule.Hp;
     public int Agility => Hero?.Attribute("Agility") ?? Foe!.Rule.Agility;
     public int Dodge => Hero?.Dodge ?? Foe!.Rule.Guard;
+    public int StrikesLeft;     // attacks a monster can still make this turn
+    public bool Raised;         // about to smash someone on its next turn
+    public bool Smashed;        // has tried that in this fight, and won't again
     public int Dealt;           // damage done so far, to compare characters
     public Unit? LastHurtBy;
     public readonly Dictionary<Unit, int> HurtBy = [];      // how much each enemy has hurt them
@@ -315,6 +318,7 @@ sealed class Battle
     {
         u.Braced = u.Moved = u.Acted = false;
         u.Darts = 0;
+        u.StrikesLeft = u.Foe?.Rule.Strikes ?? 1;
         u.StepsLeft = u.MaxSteps;
     }
 
@@ -413,6 +417,7 @@ sealed class Battle
     public Item Weapon(Unit u, Unit? to = null)
     {
         bool close = to != null && Distance(u, to) <= 1;
+        if (u is { Raised: true, Foe.Rule: var big }) return new Item(big.Name, "weapon", [big.Damage[0] * big.Smash, big.Damage[1] * big.Smash], Type: big.Type, Range: big.Range);
         if (u.Foe is { Rule: var rule })
             return close && rule.Range > 1 ? new Item(rule.Name, "weapon", rule.CloseDamage ?? rule.Damage, Type: rule.Type) : new Item(rule.Name, "weapon", rule.Damage, Type: rule.Type, Range: rule.Range);
         var main = u.Hero!.Hands(game.HoldsTorch(u.Index)).Main;
@@ -499,7 +504,10 @@ sealed class Battle
         if (Outcome != Outcome.None || !u.CanAct || !CanAttack(u, to)) return false;
         var w = Weapon(u, to);
         var odds = AttackOdds(u, to);
-        u.Acted = true;
+        bool smash = u.Raised;
+        u.Raised = false;
+        u.Acted = smash || --u.StrikesLeft <= 0;
+        if (smash) Say($"{u.Title} brings its club crashing down!");
         Effects.Add(new Effect(to.X, to.Y, "", Plain, u.X, u.Y, w.Range <= 1));
         bool thorny = to.Has(Charm.Thorns) > 0 && Distance(u, to) <= 1;
         int roll = random.Next(100);
@@ -740,6 +748,11 @@ sealed class Battle
         if (s.Kind == "sleep") to.Braced = false;
         Put(u, to, s.Charm!.Value, shown);
         Say(said);
+        if (s.Mental && to.Raised)
+        {
+            to.Raised = false;
+            Say("The great club sinks to the floor.");
+        }
     }
 
     // ---- Monsters ----
@@ -760,6 +773,16 @@ sealed class Battle
         int near = targets.Min(h => Distance(u, h));
         var closest = targets.Where(h => Distance(u, h) == near).ToList();
         return closest[random.Next(closest.Count)];
+    }
+
+    /// <summary>An attack or, once in a fight when it is hurt, giving up the last one of a turn to make ready for a terrible blow.</summary>
+    void Strike(Unit u, Unit to)
+    {
+        if (u.Foe!.Rule.Smash == 0 || u.Smashed || u.StrikesLeft > 1 || u.Wound == Wound.Healthy) { Attack(to); return; }
+        u.Raised = u.Smashed = true;
+        Say($"{u.Title} raises its club high. Stop it, or get out of its way!");
+        Show(u.X, u.Y, "raises club", Bad);
+        EndTurn();
     }
 
     /// <summary>Does one thing for the active monster: a step, an attack, or ending its turn.</summary>
@@ -797,7 +820,7 @@ sealed class Battle
         // Some are set on one of the party, and slip past the others if they can get there.
         if (u.CanAct && Prey(u) is { } prey)
         {
-            if (CanAttack(u, prey)) { Attack(prey); return; }
+            if (CanAttack(u, prey)) { Strike(u, prey); return; }
             var spots = Reach(u, u.StepsLeft, false).Where(r => this[r.Key.X, r.Key.Y] == Tile.Floor && Distance(r.Key.X, r.Key.Y, prey.X, prey.Y) <= rule.Range
                 && Sees(r.Key.X, r.Key.Y, prey.X, prey.Y)).OrderBy(r => r.Value.Steps).ToList();
             if (spots.Count > 0 && u.CanMove && u.Wound != Wound.Critical) { WalkToward(u, spots[0].Key, $"{(rule.Steps > 5 ? "scurries toward" : "goes for")} {prey.Name}"); return; }
@@ -813,7 +836,7 @@ sealed class Battle
                     && heroes.Any(h => Sees(r.Key.X, r.Key.Y, h.X, h.Y))).OrderBy(r => r.Value.Steps).ToList();
                 if (away.Count > 0) { WalkToward(u, away[0].Key, "backs away"); return; }
             }
-            Attack(Choose(u, targets));
+            Strike(u, Choose(u, targets));
             return;
         }
 
@@ -826,7 +849,12 @@ sealed class Battle
             var goal = spots.Count > 0 ? spots[0].Key : ways.MinBy(r => heroes.Min(h => Distance(r.Key.X, r.Key.Y, h.X, h.Y)) * 100 + r.Value.Steps).Key;
             if (goal != (u.X, u.Y) && WalkToward(u, goal, range > 1 ? "looks for a clear shot" : "moves in")) return;
         }
-        if (!u.Moved && !u.Acted) Say($"{u.Title} waits.");
+        if (u.Raised)
+        {
+            u.Raised = false;
+            Say($"{u.Title} can't reach anyone, and its club comes down on bare stone.");
+        }
+        else if (!u.Moved && !u.Acted && u.StrikesLeft == u.Foe.Rule.Strikes) Say($"{u.Title} waits.");
         EndTurn();
     }
 
