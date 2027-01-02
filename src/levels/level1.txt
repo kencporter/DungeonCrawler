@@ -36,7 +36,7 @@ torch 5,7 east unlit
 torch 0,1 west unlit
 torch 3,9 west unlit
 dark 6,3 8,5
-# Monsters: a square, then how many of each. Changing these doesn't disturb saved games.
+# Monsters: a square, then how many of each. "patrol" walks a route, and "boss" is fought only once. Changing these doesn't disturb saved games.
 monsters 2,4 rat*3
 patrol 7,8 goblin*2 goblin_archer*1
 monsters 1,0 skeleton*1

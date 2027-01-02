@@ -592,13 +592,16 @@ sealed class Game
         if (b.Outcome == Outcome.Won)
         {
             Level.Packs.Remove(b.Pack);
+            if (b.Pack.Boss) Level.BeatBoss();
             foreach (var c in Party.Where(c => !c.Dead && c.Hp <= 0)) c.Hp = 1;
             Gold += b.EarnedGold;
             Say($"Victory!{gained}{(b.EarnedGold > 0 ? $" You find {b.EarnedGold} gold." : "")}");
+            if (b.Pack.Boss) Say($"The master of {Level.Name} is beaten, and will never trouble you again.");
         }
         else
         {
-            b.Pack.Members = b.Foes.Where(f => f.Standing).Select(f => f.Foe!).ToList();
+            // A boss can't be worn down by coming back again and again.
+            b.Pack.Members = b.Pack.Boss ? b.Pack.Fresh().Members : b.Foes.Where(f => f.Standing).Select(f => f.Foe!).ToList();
             (b.Pack.Resting, b.Pack.Wary) = (5, true);
             foreach (var c in Party.Where(c => c.Hp <= 0)) c.Dead = true;
             if (b.Outcome == Outcome.Fled)

@@ -3,6 +3,46 @@ namespace DungeonCrawler;
 /// <summary>Tests for coming home to town and going back down.</summary>
 static class TownChecks
 {
+    /// <summary>A boss is beaten only once, but until then is always waiting at full strength.</summary>
+    static void Bosses(string levels, Action<bool, string> expect)
+    {
+        Pack? Boss(Game g) => g.Levels[1].Packs.Find(p => p.Boss);
+        // A fight with the boss of the second level, decided by whoever is left standing.
+        Game Fought(bool won)
+        {
+            var g = Game.At(new Game(levels, Party.ReadyMade()).Levels, Party.ReadyMade(), 1, (6, 9));
+            g.Battle = new Battle(g, Boss(g)!, Dir.West, false, false, g.Random);
+            if (won) foreach (var f in g.Battle.Foes) f.Hp = 0; else foreach (var h in g.Battle.Heroes) h.Hp = 0;
+            foreach (var f in g.Battle.Foes.Where(f => f.Standing)) f.Hp = 5;
+            g.Battle.NextTurn();
+            g.FinishBattle();
+            return g;
+        }
+        Game Again(Game g) { var s = g.Save().Copy(); s.InTown = true; var back = new Game(levels, s.Party, s); back.LeaveTown(); return back; }
+
+        var fresh = new Game(levels, Party.ReadyMade());
+        expect(fresh.Levels[0].Boss == null && fresh.Levels.Skip(1).All(l => l.Boss != null), "every level after the first has a boss");
+        var lost = Fought(false);
+        expect(lost.InTown && Boss(lost) is { } hurt && hurt.Members.All(m => m.Hp == m.Rule.Hp) && !lost.Levels[1].BossBeaten, "a boss who wins is back at full health");
+        expect(Boss(Again(lost)) != null, "and still waiting on the next visit");
+        var won = Fought(true);
+        expect(Boss(won) == null && won.Levels[1].BossBeaten && won.Log.Any(l => l.Text.Contains("never trouble you again")), "a beaten boss is gone");
+        var back = Again(Again(won));
+        expect(Boss(back) == null && back.Levels[1].Packs.Count == back.Levels[1].StartPacks.Count - 1, "and never comes back, though everyone else does");
+
+        // Saves from before there were bosses, and levels changed since.
+        var old = fresh.Save().Copy();
+        old.Levels[1].Packs!.RemoveAll(p => p.Members.Any(m => m.Kind == "ogre"));
+        expect(Boss(Again(new Game(levels, old.Party, old))) != null, "a save from before bosses finds one waiting");
+        string text = fresh.Levels[1].ToText();
+        Level Changed(Action<Level> change) { var l = Level.Parse(text.Split('\n'), "a"); change(l); l = Level.Parse(l.ToText().Split('\n'), "b"); l.Restore(won.Levels[1].Capture()); return l; }
+        expect(Changed(l => l.SetEdge(5, 9, Dir.North, EdgeKind.Wall)) is { BossBeaten: true } rebuilt && !rebuilt.Packs.Any(p => p.Boss), "moving walls doesn't bring a beaten boss back");
+        expect(Changed(l => l.SetPack(5, 9, ["ooze", "ooze"], boss: true)) is { BossBeaten: false } other, "but a different boss is a new fight");
+        bool refused = false;
+        try { Level.Parse((text + "boss 0,0 rat*1").Split('\n'), "two"); } catch (InvalidDataException) { refused = true; }
+        expect(refused, "a level can't have two bosses");
+    }
+
     public static void Run(string levels, Action<bool, string> expect, string? shots)
     {
         var g = new Game(levels, Party.ReadyMade());
@@ -109,6 +149,8 @@ static class TownChecks
         expect(g.Gold == gold, "the shop is only open in town");
         expect(!g.InTown && (g.X, g.Y) == door && g.Facing == outward.Turn(2) && g.Turns == turns + 1, "going back down starts at the stairs, facing the dungeon");
         expect(top.Packs.Count == packs && g.Battle == null, "and the monsters have returned");
+
+        Bosses(levels, expect);
 
         void Shot(string name, Size size, Overlay overlay = Overlay.None, int member = 0)
         {
