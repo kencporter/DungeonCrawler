@@ -333,6 +333,16 @@ sealed class BattleView
         if (aiming) { using var pick = new Pen(Color.White, 2); var r = At(cursor.X, cursor.Y); g.DrawRectangle(pick, r.X, r.Y, s, s); }
         if (first != null) { var r = At(first.X, first.Y); g.DrawRectangle(gold, r.X, r.Y, s, s); }
         foreach (var u in battle.Units.Where(u => u.Standing && u.Asleep)) ui.Centre("z z", ui.Bold, ui.Ink, At(u.X, u.Y));
+        foreach (var u in battle.Units.Where(u => u.Standing && u.Raised))
+        {
+            var r = At(u.X, u.Y);
+            using var danger = new Pen(Color.FromArgb(240, 70, 55), 3);
+            g.DrawRectangle(danger, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
+            var tag = new RectangleF(r.Right - ui.Bold.Height * 0.8f, r.Y, ui.Bold.Height * 0.8f, ui.Bold.Height);
+            using var back = new SolidBrush(danger.Color);
+            g.FillRectangle(back, tag);
+            ui.Centre("!", ui.Bold, Brushes.White, tag);
+        }
 
         foreach (var e in battle.Effects.Where(e => e.Born >= 0))
         {
@@ -457,6 +467,7 @@ sealed class BattleView
                 Line(spell.Mental ? "If resisted: slowed for 1 round" : "If resisted: lasts 1 round", ui.Small, ui.Faded);
             }
             else if (u.IsHero && spell?.Kind == "heal") Line($"Heals up to {Battle.HealAmount(active.Hero!, spell)}", ui.Body, ui.Ink);
+            if (u.Raised) Line("Club raised: a terrible blow is coming", ui.Small, ui.Red);
             if (u.IsHero) Line($"Blocks {battle.Blocks(u)}{(u.Braced ? ", braced" : "")}{(u.Charms.Count > 0 ? ", " + Charmed(u) : "")}", ui.Small, ui.Faded);
             else if (u.Charms.Count > 0) Line(char.ToUpper(Charmed(u)[0]) + Charmed(u)[1..], ui.Small, ui.Faded);
         }
