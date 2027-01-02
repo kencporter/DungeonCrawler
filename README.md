@@ -21,6 +21,10 @@ All code, names, art, maps, monsters and spells in this project are original.
 - **Weak monsters run from a strong party (to be built):** groups the party has outgrown by 2 levels scatter when they notice it, so old halls don't mean the same easy fights again. Rats, spiders and goblins run; skeletons and oozes are mindless and never do, and ogres stand their ground. Running gives the party no XP or gold. The party can still catch them by surprise or chase them, and cornered monsters fight back.
 - **Cleared places stay quiet for a while (to be built after that):** each time the party leaves town, a place they cleared has about a 50% chance of being filled again. Half the time the old group is back, and otherwise something else from that level has moved in. Groups left alone stay where they were. The 50% is a first guess, to be checked against how much XP the party needs.
 - **A boss on every level after the first (to be built):** like the ogre on the second. Each one is beaten only once: it never comes back, so returning to the dungeon doesn't mean the same big fight again.
+  - *Running away or losing* leaves the boss waiting, back at full health, so it can't be worn down over several trips.
+  - *Its lair* doesn't stay empty forever: an ordinary group may move in later, but never the boss.
+  - *It guards something worth having,* such as a magic weapon or a pile of gold.
+  - *Each boss has a trick of its own,* with a warning, like the ogre raising its club, so players can learn how to beat it.
 - **Every step is a turn:** the world only moves when you do.
 - **Awareness:** you may sense monsters around you before you meet them. Skills and attributes change how much you can tell.
 - **Tactical combat:** fights move to a top-down, turn-based grid where positioning matters.
